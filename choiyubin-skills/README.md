@@ -1,0 +1,119 @@
+# choiyubin-skills
+
+🌐 **English** | [한국어](README.ko.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-orange)](https://github.com/anthropics/claude-code)
+
+> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks.
+> **This is a personal project, not an official Anthropic product.**
+
+## Skills
+
+| Skill           | Invocation                                                               | Purpose                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt-refine` | `/choiyubin-skills:prompt-refine <text>`                                 | Turns a draft prompt into one an agent can finish in one pass: keeps the intent and terms, fills in missing goal, target, done criteria, verification and scope by reading the project or asking you. |
+| `skill-tree`    | `/choiyubin-skills:skill-tree [<lang>] [<query>]`                        | Prints a Markdown table of all active plugin, user, and project skills. Supports keyword filtering and ISO language description translation.                                               |
+| `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <repo path>] [dry-run] [no-fetch]`   | Finds git worktrees and branches (local and remote) of finished work, shows them in a table, and deletes only the ones you pick. Handles worktrees made by the CLI, paseo, orca, and Claude desktop. |
+| `impl-check`    | `/choiyubin-skills:impl-check [doc paths…] [scope] [requirements]`       | Checks and fixes a finished change in order: simplify → code-review (plus a requirements check when you pass docs) → lint·typecheck·test → runtime verification. A separate subagent runs the checks. |
+
+All four skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
+
+## Installation
+
+### From the marketplace (recommended)
+
+Open Claude Code and run inside a session:
+
+```shell
+/plugin marketplace add cyb9701/claude-plugins
+/plugin install choiyubin-skills@choiyubin
+/reload-plugins
+```
+
+### Local development
+
+```bash
+git clone https://github.com/cyb9701/claude-plugins.git
+claude --plugin-dir ./claude-plugins/choiyubin-skills
+```
+
+Run `/reload-plugins` to apply changes without restarting.
+
+## Prerequisites
+
+| Skill           | Needs                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt-refine` | Nothing. It only reads and searches the project and asks with `AskUserQuestion`. It never edits files or runs commands.                                                |
+| `skill-tree`    | `python3` (standard library only)                                                                                                                                      |
+| `git-tidy`      | `python3`, `git`. It uses `gh`, `paseo`, `orca`, and `lsof` when present. Worktrees of a tool that does not answer are marked "leave alone".                            |
+| `impl-check`    | `git`. Runtime verification uses ego-browser for web targets and `adb` / `xcrun simctl` for mobile targets. The runner agent `choiyubin-skills:impl-check-runner` ships with the plugin. |
+
+## Permissions
+
+`skill-tree` uses the `` !`<command>` `` pre-execution syntax. The Python script runs before Claude reads the skill, so no permission prompt appears.
+
+`git-tidy` allows only its own `scripts/scan.py` and `scripts/apply.py` through `allowed-tools`. Every deletion goes through `apply.py`, which re-checks state right before deleting and keeps deleted branches under `refs/git-tidy/trash/` for 30 days.
+
+The other skills follow Claude Code's standard permission flow.
+
+## Usage
+
+```shell
+# Refine a prompt
+/choiyubin-skills:prompt-refine Rewrite this: "please review my code"
+
+# List active skills (keyword filter, translated descriptions)
+/choiyubin-skills:skill-tree
+/choiyubin-skills:skill-tree crashlytics
+/choiyubin-skills:skill-tree ja prompt
+
+# Clean up finished worktrees and branches
+/choiyubin-skills:git-tidy
+/choiyubin-skills:git-tidy all dry-run
+
+# Check staged changes against a design doc
+/choiyubin-skills:impl-check docs/plan.md staged
+```
+
+`skill-tree` scans three locations and merges them into one table. When a language code is the first argument, only the **Description** column is translated; plugin and skill names stay as-is.
+
+| Source         | Location                                                           |
+| -------------- | ------------------------------------------------------------------ |
+| Plugin skills  | `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/` |
+| User skills    | `~/.claude/skills/`                                                |
+| Project skills | `.claude/skills/` (current working directory)                      |
+
+`impl-check` keeps its records (`decisions.tsv`, evidence, `report.md`) under `.git/impl-check/` of the checked repository. git does not track that folder, so the records never enter the next check's scope.
+
+## Directory Structure
+
+```
+choiyubin-skills/
+├── .claude-plugin/
+│   └── plugin.json
+├── agents/
+│   └── impl-check-runner.md   # check runner that impl-check spawns
+├── README.md
+├── README.ko.md
+└── skills/
+    ├── git-tidy/
+    │   ├── SKILL.md
+    │   ├── references/
+    │   ├── scripts/           # scan.py, apply.py, tidylib.py
+    │   └── tests/             # run_tests.py (runs against temporary fixture repos)
+    ├── impl-check/
+    │   ├── SKILL.md
+    │   ├── references/        # pipeline.md and per-stage docs
+    │   └── scripts/
+    ├── prompt-refine/
+    │   ├── SKILL.md
+    │   └── evals/
+    └── skill-tree/
+        ├── SKILL.md
+        └── list-skills.py
+```
+
+## License
+
+MIT

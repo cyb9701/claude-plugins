@@ -12,7 +12,8 @@
 
 | 플러그인                                 | 설명                                                                    | 문서                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`easy-claude-code`](./easy-claude-code) | 프롬프트 개선, Firebase Crashlytics 자동화, 스킬 탐색을 위한 스킬 모음. | [English](./easy-claude-code/README.md) · [한국어](./easy-claude-code/README.ko.md) |
+| [`choiyubin-skills`](./choiyubin-skills) | 직접 만들어 쓰는 스킬 모음: 프롬프트 정제, 스킬 탐색, git 워크트리 정리, 구현 후 검사. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
+| [`crashlytics-flow`](./crashlytics-flow) | Firebase Crashlytics 크래시 → GitHub Issue → 수정 PR. | [English](./crashlytics-flow/README.md) · [한국어](./crashlytics-flow/README.ko.md) |
 
 ## 빠른 시작
 
@@ -25,14 +26,14 @@ Claude Code를 열고 마켓플레이스를 한 번 추가합니다:
 위 표에서 플러그인을 골라 설치하고 다시 로드합니다:
 
 ```shell
-/plugin install <plugin>@cyb9701-claude-plugins
+/plugin install <plugin>@choiyubin
 /reload-plugins
 ```
 
-예를 들어 다음 명령은 `easy-claude-code`를 설치합니다:
+예를 들어 다음 명령은 `choiyubin-skills`를 설치합니다:
 
 ```shell
-/plugin install easy-claude-code@cyb9701-claude-plugins
+/plugin install choiyubin-skills@choiyubin
 ```
 
 플러그인 스킬은 `/<plugin>:<skill>` 형식으로 호출합니다. 스킬 목록, 사전 요구사항, 사용 예시는 각 플러그인의 README를 참고하세요.

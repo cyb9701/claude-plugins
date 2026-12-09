@@ -1,0 +1,9 @@
+{
+  "name": "crashlytics-flow",
+  "description": "Firebase Crashlytics to GitHub Issues to fix PRs.",
+  "version": "2.0.0",
+  "author": {
+    "name": "cyb9701",
+    "email": "cyb9701@gmail.com"
+  }
+}

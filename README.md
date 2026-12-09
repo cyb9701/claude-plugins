@@ -12,7 +12,8 @@
 
 | Plugin                                   | Description                                                                         | Docs                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`easy-claude-code`](./easy-claude-code) | Skills for prompt refinement, Firebase Crashlytics automation, and skill discovery. | [English](./easy-claude-code/README.md) · [한국어](./easy-claude-code/README.ko.md) |
+| [`choiyubin-skills`](./choiyubin-skills) | Skills I build for my own workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
+| [`crashlytics-flow`](./crashlytics-flow) | Firebase Crashlytics crashes → GitHub Issues → fix PRs. | [English](./crashlytics-flow/README.md) · [한국어](./crashlytics-flow/README.ko.md) |
 
 ## Quick Start
 
@@ -25,14 +26,14 @@ Open Claude Code and add the marketplace once:
 Install a plugin from the table above, then reload:
 
 ```shell
-/plugin install <plugin>@cyb9701-claude-plugins
+/plugin install <plugin>@choiyubin
 /reload-plugins
 ```
 
-For example, this command installs `easy-claude-code`:
+For example, this command installs `choiyubin-skills`:
 
 ```shell
-/plugin install easy-claude-code@cyb9701-claude-plugins
+/plugin install choiyubin-skills@choiyubin
 ```
 
 Plugin skills use the `/<plugin>:<skill>` format. Each plugin README lists its skills, prerequisites, and usage examples.

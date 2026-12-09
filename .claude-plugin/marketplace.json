@@ -1,14 +1,20 @@
 {
-  "name": "cyb9701-claude-plugins",
+  "name": "choiyubin",
+  "description": "cyb9701's personal Claude Code plugins.",
   "owner": {
     "name": "cyb9701",
     "email": "cyb9701@gmail.com"
   },
   "plugins": [
     {
-      "name": "easy-claude-code",
-      "source": "./easy-claude-code",
-      "description": "Practical tools for getting more out of Claude Code."
+      "name": "choiyubin-skills",
+      "source": "./choiyubin-skills",
+      "description": "Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks."
+    },
+    {
+      "name": "crashlytics-flow",
+      "source": "./crashlytics-flow",
+      "description": "Firebase Crashlytics to GitHub Issues to fix PRs."
     }
   ]
 }

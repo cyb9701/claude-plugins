@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""테스트용 가짜 paseo CLI.
+
+실제 paseo 는 daemon 이 떠 있는지에 따라 답이 달라져 테스트 결과가 흔들린다. 그래서 테스트는
+PATH 맨 앞에 이 파일을 두고 GIT_TIDY_STUB_PASEO 로 상태를 고른다.
+
+  GIT_TIDY_STUB_PASEO = up    워크스페이스·에이전트가 하나도 없는 상태 (기본)
+                      = down  daemon 이 응답하지 않는 상태
+"""
+
+import os
+import sys
+
+
+def main():
+    args = sys.argv[1:]
+    path = os.environ.get("GIT_TIDY_STUB_LOG")
+    if path:
+        with open(path, "a") as fh:
+            fh.write("paseo " + " ".join(args) + "\n")
+    if os.environ.get("GIT_TIDY_STUB_PASEO", "up") == "down":
+        sys.stderr.write("daemon not running\n")
+        return 1
+    if args[:2] == ["workspace", "ls"] or args[:1] == ["ls"]:
+        print("[]")
+        return 0
+    sys.stderr.write("unsupported in stub\n")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

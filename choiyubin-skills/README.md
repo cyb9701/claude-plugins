@@ -55,7 +55,7 @@ Run `/reload-plugins` to apply changes without restarting.
 
 `skill-tree` uses the `` !`<command>` `` pre-execution syntax. The Python script runs before Claude reads the skill, so no permission prompt appears.
 
-`git-tidy` allows only its own `scripts/scan.py` and `scripts/apply.py` through `allowed-tools`. Every deletion goes through `apply.py`, which re-checks state right before deleting and keeps deleted branches under `refs/git-tidy/trash/` for 30 days.
+`git-tidy` allows only its own `scripts/scan.py` and `scripts/apply.py` through `allowed-tools`. Every deletion goes through `apply.py`, which re-checks state right before deleting and keeps deleted branches under `refs/git-tidy/trash/` for 30 days. Its skill-scoped hooks (`scripts/show_report.py`) make the table show up in the chat: after a scan they tell Claude to write the table into its reply, continue that reply into the question step (`Stop`), and block a question asked before the table is shown (`PreToolUse`). They never run git or delete anything.
 
 The other skills follow Claude Code's standard permission flow.
 

@@ -40,74 +40,188 @@ def assign_ids(results):
                 it["id"] = "B%d" % b
 
 
-def remote_text(rm):
-    a = rm.get("action")
-    if a == "delete":
-        return "원격 지움(%s)" % rm.get("ref")
-    if a == "keep":
-        return "원격 남김(%s)" % rm.get("reason")
-    return "원격 없음"
+SECTION_ORDER = ("safe", "review", "keep")
+NEXT_STEP = ("NEXT: 사용자는 이 도구 출력을 볼 수 없습니다. 첫 줄('git-tidy ·')부터 PLAN 줄 앞까지를 "
+             "본문에 코드 블록 하나로 그대로 쓰세요. 질문하는 때는 SKILL.md 1장 '표는 항상 먼저 보여 준다'를 따르세요.")
+RULE_WIDTH = 44
 
 
-def render(results, elapsed):
+def section_rule(title):
+    head = "━━ %s " % title
+    return head + "━" * max(4, RULE_WIDTH - len(head))
+
+
+def scope_text(br):
+    """브랜치를 고르면 무엇이 지워지는지. 질문의 '로컬만 지우기' 와 헷갈리지 않게 '로컬만' 이라는 말은 쓰지 않는다."""
+    rm = br.get("remote") or {}
+    if rm.get("action") == "delete":
+        return "로컬+원격(%s)" % rm.get("ref")
+    if rm.get("action") == "keep":
+        return "로컬 · 원격 남김: %s" % rm.get("reason")
+    return "로컬 · 원격 없음"
+
+
+def repo_names(results):
+    """all 에서는 저장소 이름(폴더 이름)만 보여 준다. 이름이 겹치면 홈 기준 경로로 보여 준다."""
+    base = {}
+    for r in results:
+        base.setdefault(os.path.basename(r["repo"]), []).append(r["repo"])
+    return {r["repo"]: (os.path.basename(r["repo"]) if len(base[os.path.basename(r["repo"])]) == 1
+                        else T.short_home(r["repo"])) for r in results}
+
+
+def repo_notes(r):
+    notes = []
+    if r["fetched"] is False:
+        notes.append("fetch 실패: 원격은 지우지 않음")
+    elif r["fetched"] is None:
+        notes.append("fetch 생략: 원격 판정이 오래된 정보일 수 있음")
+    if r["pr_system"] and not r["gh_ok"]:
+        notes.append("gh 조회 실패: squash merge·열린 PR 판정 불가")
+    return notes
+
+
+def current_mark(br):
+    cur = br.get("current") or {}
+    if cur.get("where") == "main":
+        return "⚑ 현재 브랜치 — 지우면 main checkout 이 같은 커밋의 detached HEAD 가 됩니다"
+    return "⚑ 현재 브랜치 — 지우면 이 세션의 워크트리가 detached HEAD 가 됩니다(폴더는 남음)"
+
+
+def branch_lines(br, indent, wt_ids, nested):
+    """선택할 수 있는 브랜치 한 개. 이름 줄, 무엇을 지우는지, 이유 순서다."""
+    pad = " " * indent
+    out = ["%s%-4s %s" % (pad, br["id"], br["name"])]
+    reasons = list(br["reasons"])
+    body = pad + "     "
+    if br.get("current"):
+        # 첫 이유는 mark_current 가 붙인 설명이다. 같은 내용을 표시 줄로 짧게 보여 준다.
+        reasons = reasons[1:]
+        out.append(body + current_mark(br))
+    wp = br.get("worktree_path")
+    if nested:
+        reasons = [x for x in reasons if "함께 골라야" not in x]
+    if br["class"] == "safe" and len(reasons) <= 1:
+        out.append(body + " · ".join([scope_text(br)] + reasons))
+        return out
+    out.append(body + scope_text(br))
+    for x in reasons:
+        out.append(body + "· " + x)
+    if wp and wp != "main" and not br.get("current"):
+        out.append(body + "· %s 도 골라야 지워집니다" % wt_ids.get(wp, T.short_home(wp)))
+    return out
+
+
+def worktree_lines(wt, indent):
+    pad = " " * indent
+    owner = OWNER[wt["owner"]]
+    label = wt["details"].get("paseo_name")
+    tag = "[%s: %s]" % (owner, label) if label else "[%s]" % owner
+    out = ["%s%-4s %s %s" % (pad, wt["id"], os.path.basename(wt["path"]), tag)]
+    body = pad + "     "
+    out.append(body + "폴더 " + T.short_home(wt["path"]))
+    for x in wt["reasons"]:
+        out.append(body + "· " + x)
+    return out
+
+
+def keep_lines(r):
+    """'건드리지 않음'은 고를 수 없으니 한 줄에 이름과 첫 이유만 쓴다. 왜 목록에서 빠졌는지만 알면 된다."""
     out = []
-    totals = {"safe": 0, "review": 0, "keep": 0}
+    keep_wt = [w for w in r["worktrees"] if w["class"] == "keep"]
+    keep_br = [b for b in r["branches"] if b["class"] == "keep"]
+    by_wt = {}
+    for b in keep_br:
+        if b.get("worktree_path") in {w["path"] for w in keep_wt}:
+            by_wt[b["worktree_path"]] = b
+    for w in keep_wt:
+        b = by_wt.get(w["path"])
+        name = "워크트리 %s [%s]" % (os.path.basename(w["path"]), OWNER[w["owner"]])
+        if b:
+            name += " + 브랜치 " + b["name"]
+        out.append("  %s — %s" % (name, first_reason(w)))
+    for b in keep_br:
+        if b.get("worktree_path") not in by_wt:
+            out.append("  브랜치 %s — %s" % (b["name"], first_reason(b)))
+    return out
+
+
+def first_reason(it):
+    rs = it["reasons"] or ["이유 없음"]
+    return rs[0] + (" (외 %d개)" % (len(rs) - 1) if len(rs) > 1 else "")
+
+
+def render(results, elapsed, scanned=None, roots=()):
+    """사람이 읽는 표. 분류(지워도 됨 → 확인 필요 → 건드리지 않음)를 큰 제목으로, 그 아래 저장소별 항목을 둔다.
+
+    질문도 같은 순서로 묻기 때문에 표와 질문의 순서를 맞췄다(2026-12-10 사용자 요청: 예전 표는 저장소 >
+    종류 > 분류 > 항목 > 이유 5단 들여쓰기라 읽기 어려웠다). 워크트리가 체크아웃한 브랜치는 워크트리 바로
+    아래에 붙여 보여 준다. 선택은 여전히 W·B id 로 따로 한다.
+    """
+    names = repo_names(results)
+    totals = {c: 0 for c in SECTION_ORDER}
     wt_ids = {}
     for r in results:
-        for it in r["worktrees"]:
-            if it.get("id"):
+        for it in r["worktrees"] + r["branches"]:
+            totals[it["class"]] += 1
+            if it["kind"] == "worktree" and it.get("id"):
                 wt_ids[it["path"]] = it["id"]
-    for r in results:
-        wts, brs = r["worktrees"], r["branches"]
-        head = "%s — 워크트리 %d개, 브랜치 %d개" % (T.short_home(r["repo"]), len(wts), len(brs))
-        notes = []
-        if r["fetched"] is False:
-            notes.append("fetch 실패: 원격은 지우지 않음")
-        elif r["fetched"] is None:
-            notes.append("fetch 생략")
-        if r["pr_system"] and not r["gh_ok"]:
-            notes.append("gh 조회 실패: squash merge·열린 PR 판정 불가")
-        out.append(head + (" (" + "; ".join(notes) + ")" if notes else ""))
-        if not wts and not brs:
-            out.append("  정리할 것 없음")
-            out.append("")
-            continue
-        for kind, items in (("워크트리", wts), ("브랜치 (로컬 + 원격)", brs)):
-            if not items:
-                continue
-            out.append(" " + kind)
-            for cls in ("safe", "review", "keep"):
-                group = [i for i in items if i["class"] == cls]
-                if not group:
-                    continue
-                totals[cls] += len(group)
-                out.append("  " + LABEL[cls])
-                for i in group:
-                    iid = i.get("id", "--")
-                    if i["kind"] == "worktree":
-                        line = "   %-4s %s  [%s]" % (iid, T.short_home(i["path"]), OWNER[i["owner"]])
-                        if i.get("branch"):
-                            line += "  %s" % i["branch"]
-                        out.append(line)
-                    else:
-                        line = "   %-4s %s  로컬 지움  %s" % (iid, i["name"], remote_text(i["remote"]))
-                        wp = i.get("worktree_path")
-                        cur = i.get("current")
-                        if cur:
-                            line += "  [현재 브랜치: %s detach 한 뒤]" % (
-                                "main checkout 을" if cur.get("where") == "main" else "워크트리를")
-                        elif wp and wp != "main" and cls != "keep":
-                            line += "  ← %s 삭제 시" % wt_ids.get(wp, T.short_home(wp))
-                        if cls == "keep":
-                            line = "   %-4s %s" % (iid, i["name"])
-                        out.append(line)
-                    for reason in i["reasons"]:
-                        out.append("          · " + reason)
-        for e in r["errors"]:
-            out.append("  ! " + e)
+
+    count = scanned if scanned is not None else len(results)
+    # all 은 정리할 것이 없는 저장소를 표에서 뺀다. 검사한 수와 표에 나온 수가 다르면 둘 다 쓴다.
+    repos = "저장소 %d개" % count if count == len(results) else "저장소 %d개 검사(후보 있는 저장소 %d개)" % (
+        count, len(results))
+    out = ["git-tidy · %s · 지워도 됨 %d · 확인 필요 %d · 건드리지 않음 %d  (%.1f초)" % (
+        repos, totals["safe"], totals["review"], totals["keep"], elapsed)]
+    if roots:
+        out.append("탐색 폴더: " + ", ".join(T.short_home(x) for x in roots))
+    elif len(results) == 1:
+        out.append("저장소: " + T.short_home(results[0]["repo"]))
+
+    if not any(totals.values()):
         out.append("")
-    out.append("합계: 지워도 됨 %d · 확인 필요 %d · 건드리지 않음 %d  (%.1f초)" % (
-        totals["safe"], totals["review"], totals["keep"], elapsed))
+        out.append("정리할 워크트리와 브랜치가 없습니다.")
+
+    for cls in SECTION_ORDER:
+        if not totals[cls]:
+            continue
+        out.append("")
+        out.append(section_rule("%s (%d)" % (LABEL[cls], totals[cls])))
+        for r in results:
+            if cls == "keep":
+                lines = keep_lines(r)
+            else:
+                lines = []
+                wts = [w for w in r["worktrees"] if w["class"] == cls]
+                nested = set()
+                for w in wts:
+                    lines += worktree_lines(w, 2)
+                    for b in r["branches"]:
+                        if b["class"] == cls and b.get("worktree_path") == w["path"] and not b.get("current"):
+                            nested.add(b["name"])
+                            sub = branch_lines(b, 7, wt_ids, True)
+                            sub[0] = " " * 5 + "└ " + sub[0][7:]
+                            lines += sub
+                for b in r["branches"]:
+                    if b["class"] == cls and b["name"] not in nested:
+                        lines += branch_lines(b, 2, wt_ids, False)
+            if lines:
+                out.append(names[r["repo"]] if len(results) > 1 else "")
+                if out[-1] == "":
+                    out.pop()
+                out += lines
+
+    # 같은 알림이 여러 저장소에 붙으면 한 줄로 모은다(no-fetch 면 모든 저장소에 'fetch 생략'이 붙는다).
+    alerts = {}
+    for r in results:
+        for n in repo_notes(r) + r["errors"]:
+            alerts.setdefault(n, []).append(names[r["repo"]])
+    if alerts:
+        out.append("")
+        out.append(section_rule("알림"))
+        for n, where in alerts.items():
+            out.append("  ! " + n + ("" if len(results) == 1 or len(where) == len(results)
+                                     else " (%s)" % ", ".join(where)))
     return "\n".join(out), totals
 
 
@@ -155,11 +269,14 @@ def main():
     if a.json:
         print(json.dumps(plan, ensure_ascii=False, indent=1))
     else:
-        text, _ = render(results, elapsed)
-        if roots:
-            print("탐색 폴더: " + ", ".join(T.short_home(r) for r in roots) + "\n")
+        text, _ = render(results, elapsed, scanned=len(repos), roots=roots)
         print(text)
     print("PLAN: %s" % plan_path)
+    if not a.json:
+        # 사용자는 도구 출력을 볼 수 없다(Claude Code 는 Bash·REPL 출력을 접어 둔다). SKILL.md 에 같은 규칙이
+        # 있어도 표 없이 바로 질문을 띄운 세션이 있었다(2026-12-10, REPL 모드). 모델은 다음 행동을 정하기 직전에
+        # 이 출력을 읽으므로, 여기서 한 번 더 알린다.
+        print(NEXT_STEP)
     return 0
 
 

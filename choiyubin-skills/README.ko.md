@@ -55,7 +55,7 @@ claude --plugin-dir ./claude-plugins/choiyubin-skills
 
 `skill-tree` 는 `` !`<command>` `` 사전 실행 syntax 를 씁니다. Python 스크립트가 Claude 가 스킬 본문을 읽기 _전에_ 실행되므로 권한 프롬프트가 뜨지 않습니다.
 
-`git-tidy` 는 `allowed-tools` 로 자기 `scripts/scan.py`, `scripts/apply.py` 실행만 허용합니다. 삭제는 반드시 `apply.py` 를 거칩니다. `apply.py` 는 삭제 직전에 상태를 다시 계산하고, 지운 브랜치를 `refs/git-tidy/trash/` 에 30일 남깁니다.
+`git-tidy` 는 `allowed-tools` 로 자기 `scripts/scan.py`, `scripts/apply.py` 실행만 허용합니다. 삭제는 반드시 `apply.py` 를 거칩니다. `apply.py` 는 삭제 직전에 상태를 다시 계산하고, 지운 브랜치를 `refs/git-tidy/trash/` 에 30일 남깁니다. 스킬 전용 hook(`scripts/show_report.py`)은 표가 대화 본문에 나오게 돕습니다. 스캔 뒤 Claude 에게 표를 본문에 쓰라고 알리고, 표를 쓴 응답을 질문 단계로 이어 주며(`Stop`), 표 없이 부른 질문은 막습니다(`PreToolUse`). git 을 실행하거나 무언가를 지우지 않습니다.
 
 나머지 스킬은 Claude Code 의 표준 권한 흐름을 따릅니다.
 

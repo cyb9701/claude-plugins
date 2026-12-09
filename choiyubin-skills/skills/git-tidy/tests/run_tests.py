@@ -6,6 +6,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -188,6 +189,129 @@ def test_no_selection(work):
     res = apply(env, plan_path, "W99,B99")
     check(res["unknown"] == ["W99", "B99"] and not res["done"], "없는 id 는 무시하고 아무것도 지우지 않음")
     check(git(exp["repo"], "for-each-ref") == before, "저장소 변화 없음")
+
+
+def test_report(work):
+    """사람이 읽는 표와 apply 결과 요약. SKILL.md 는 이 두 출력을 그대로 사용자에게 보여 준다."""
+    print("[8] 표 형식 / 남김 목록")
+    exp, env = fixture(work, "f8")
+    rc, out, err = run([os.path.join(SCRIPTS, "scan.py"), "--no-fetch", exp["repo"]], cwd=exp["fixture"], env=env)
+    lines = out.splitlines()
+    check(rc == 0 and lines[0].startswith("git-tidy · 저장소 1개 · 지워도 됨 "), "첫 줄은 합계: " + (lines[0] if lines else err))
+    pi = next((i for i, l in enumerate(lines) if l.startswith("PLAN: ")), -1)
+    check(pi > 0 and lines[-1].startswith("NEXT: "), "표 뒤에 PLAN 줄, 마지막에 NEXT 안내 줄")
+    check(not any("━━" in l for l in lines[pi:]), "PLAN 뒤에는 표가 다시 나오지 않음")
+    heads = [l for l in lines if l.startswith("━━ ")]
+    order = [h.split(" ")[1] for h in heads]
+    check(order[:3] == ["지워도", "확인", "건드리지"], "분류 순서: 지워도 됨 → 확인 필요 → 건드리지 않음: %s" % order)
+    nested = [i for i, l in enumerate(lines) if l.startswith("     └ B")]
+    check(bool(nested) and lines[nested[0] - 1].startswith("       ") , "워크트리 아래에 그 브랜치를 └ 로 붙임")
+    keep = lines[lines.index(heads[2]) + 1:]
+    keep = keep[:next((i for i, l in enumerate(keep) if l == "" or l.startswith("━━")), len(keep))]
+    check(keep and all(" — " in l and l.startswith("  ") and not l.startswith("   ") for l in keep),
+          "건드리지 않음은 항목마다 한 줄: %s" % keep[:2])
+    check("· " not in "\n".join(keep), "건드리지 않음에는 · 이유 줄이 없음")
+    plan_path = lines[pi][len("PLAN: "):]
+    rc, out, _ = run([os.path.join(SCRIPTS, "apply.py"), "--plan", plan_path, "--select", ""], env=env)
+    check(rc == 0 and out.startswith("지운 항목이 없습니다.") and "\n남김\n" in "\n" + out and "  W1 " in out,
+          "아무것도 고르지 않아도 남긴 항목 목록을 보여 줌")
+    check(out.rstrip().splitlines()[-1].startswith("NEXT: "), "apply 출력 끝에 NEXT 안내 줄")
+
+    # hook post: 스캔·apply 가 끝나면 Claude 에게 "본문에 코드 블록으로 쓰라"는 추가 맥락만 보낸다.
+    # 표를 직접 띄우면 'PostToolUse:Bash says:' 로 나와 채팅 본문처럼 보이지 않았다(사용자 피드백).
+    hook = os.path.join(SCRIPTS, "show_report.py")
+    def run_hook(mode, payload):
+        p = subprocess.run([hook, mode], input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           universal_newlines=True)
+        return p.returncode, p.stdout
+    def post(command, stdout):
+        return run_hook("post", json.dumps({"tool_name": "Bash", "tool_input": {"command": command},
+                                            "tool_response": {"stdout": stdout, "stderr": ""}}))
+    scan_out = "\n".join(lines)
+    rc, hout = post("/x/skills/git-tidy/scripts/scan.py --no-fetch", scan_out)
+    msg = json.loads(hout) if hout.strip() else {}
+    ctx = msg.get("hookSpecificOutput", {}).get("additionalContext", "")
+    check(rc == 0 and "systemMessage" not in msg and "코드 블록" in ctx and "질문" in ctx,
+          "post: 스캔 뒤 본문에 표를 쓰고 질문하라는 맥락만 보냄")
+    rc, hout = post("/x/skills/git-tidy/scripts/apply.py --plan p --select ''", out)
+    msg = json.loads(hout) if hout.strip() else {}
+    check(rc == 0 and "systemMessage" not in msg and "apply" in msg.get("hookSpecificOutput", {}).get("additionalContext", ""),
+          "post: apply 뒤에도 본문에 쓰라는 맥락만 보냄")
+    for cmd in ("git status", "/x/skills/git-tidy/scripts/scan.py --json"):
+        rc, hout = post(cmd, "anything")
+        check(rc == 0 and not hout.strip(), "post: 관계없는 명령과 --json 에는 아무것도 내보내지 않음: " + cmd)
+    for mode in ("post", "ask"):
+        rc, hout = run_hook(mode, "not json")
+        check(rc == 0 and not hout.strip(), "%s: 잘못된 입력에도 조용히 0 으로 끝남" % mode)
+
+    # hook ask·stop: 기록 파일로 마지막 스캔 뒤 상황을 본다. 스캔은 PLAN 경로로 구분한다.
+    # ask: 본문에 표가 없으면 질문을 막는다(스캔마다 두 번까지).
+    # stop: 표를 쓰고 응답을 끝냈는데 아직 질문하지 않았으면 질문 단계로 이어 준다(스캔마다 한 번).
+    tdir = tempfile.mkdtemp(prefix="git-tidy-ask-")
+    transcript = os.path.join(tdir, "t.jsonl")
+    session = "test-%d" % os.getpid()
+    states = [os.path.join(tempfile.gettempdir(), "git-tidy", "%s-%s.json" % (n, session)) for n in ("ask", "stop")]
+    def clear_states():
+        for f in states:
+            if os.path.exists(f):
+                os.remove(f)
+    clear_states()
+    def write_transcript(*items):
+        with open(transcript, "w") as fh:
+            for it in items:
+                fh.write(json.dumps(it, ensure_ascii=False) + "\n")
+    def result(text):
+        return {"type": "user", "message": {"content": [{"type": "tool_result", "content": text}]}}
+    tool_result = result(scan_out)
+    def said(text):
+        return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+    question = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "REPL",
+                                                              "input": {"code": "await tools.AskUserQuestion({})"}}]}}
+    table = said("```\n" + scan_out.split("PLAN:")[0] + "```")
+    def hook_input():
+        return json.dumps({"session_id": session, "transcript_path": transcript})
+    def ask():
+        rc, hout = run_hook("ask", hook_input())
+        msg = json.loads(hout) if hout.strip() else {}
+        return rc, msg.get("hookSpecificOutput", {}).get("permissionDecision")
+    def stop():
+        rc, hout = run_hook("stop", hook_input())
+        msg = json.loads(hout) if hout.strip() else {}
+        return rc, msg.get("decision")
+    write_transcript(said("시작합니다"), tool_result, said("아직 아무것도 지우지 않았습니다."))
+    check(ask() == (0, "deny"), "ask: 스캔 뒤 본문에 표가 없으면 질문을 막음")
+    check(ask() == (0, "deny"), "ask: 같은 스캔에서 두 번째도 막음")
+    check(ask() == (0, None), "ask: 같은 스캔에서 세 번째는 통과(무한 반복 방지)")
+    check(stop() == (0, None), "stop: 표를 쓰지 않았으면 이어 주지 않음")
+    rc, hout = run_hook("stop", json.dumps({"session_id": session, "transcript_path": transcript,
+                                            "last_assistant_message": "```\n" + scan_out.split("PLAN:")[0] + "```"}))
+    check(rc == 0 and json.loads(hout or "{}").get("decision") == "block",
+          "stop: 기록 파일에 아직 없어도 last_assistant_message 에 표가 있으면 이어 줌")
+    clear_states()
+    write_transcript(said("시작합니다"), tool_result, table)
+    check(ask() == (0, None), "ask: 본문에 표를 썼으면 통과")
+    check(stop() == (0, "block"), "stop: 표를 쓰고 끝냈으면 질문 단계로 이어 줌")
+    check(stop() == (0, None), "stop: 같은 스캔에서는 한 번만 이어 줌")
+    clear_states()
+    blob = {"type": "api-request-blob", "message": {"content": [{"type": "text", "text": scan_out}]}}
+    meta = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": scan_out}]}}
+    write_transcript(said("시작합니다"), tool_result, table, blob, meta, tool_result)
+    check(ask() == (0, None), "ask: 같은 PLAN 의 출력·요청 기록·SKILL.md 본문은 새 스캔으로 세지 않음")
+    write_transcript(said("시작합니다"), tool_result, table, question)
+    check(stop() == (0, None), "stop: 이미 질문했으면 이어 주지 않음")
+    other = scan_out.replace(plan_path, plan_path + ".2.json")
+    write_transcript(said("시작합니다"), tool_result, table, question, result(other))
+    check(ask() == (0, "deny"), "ask: PLAN 이 다른 새 스캔 뒤에는 표를 다시 요구함")
+    empty = "git-tidy · 저장소 1개 · 지워도 됨 0 · 확인 필요 0 · 건드리지 않음 0  (0.1초)\nPLAN: /t/plan-x.json\n"
+    write_transcript(result(empty), said("```\n" + empty.split("PLAN:")[0] + "```"))
+    check(stop() == (0, None), "stop: 고를 항목이 없으면 이어 주지 않음")
+    write_transcript(said("시작합니다"))
+    check(ask() == (0, None) and stop() == (0, None), "ask·stop: 스캔이 없는 대화에는 아무것도 하지 않음")
+    shutil.rmtree(tdir, ignore_errors=True)
+    clear_states()
+    res = apply(env, plan_path, "B99")
+    ids = [k[0] for k in res["kept"]]
+    check("W1" in ids and "B99" not in ids and not res["done"], "고르지 않은 id 는 kept 에 들어감")
 
 
 def test_current(work):
@@ -451,7 +575,7 @@ def test_discovery(work):
 def main():
     work = sys.argv[1] if len(sys.argv) > 1 else os.path.join(tempfile.gettempdir(), "git-tidy-tests")
     os.makedirs(work, exist_ok=True)
-    for t in (test_classification, test_apply, test_lease, test_no_selection, test_tool_state, test_discovery, test_current):
+    for t in (test_classification, test_apply, test_lease, test_no_selection, test_tool_state, test_discovery, test_current, test_report):
         t(work)
     print("\n%s: 실패 %d개" % ("FAILED" if FAILS else "PASSED", len(FAILS)))
     for f in FAILS:

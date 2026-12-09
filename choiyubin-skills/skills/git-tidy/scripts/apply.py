@@ -57,6 +57,28 @@ def prune_trash(repo, dry, log):
             sh(["git", "-C", repo, "update-ref", "-d", ref], dry, log)
 
 
+def id_order(i):
+    return (0 if i.startswith("W") else 1, int(re.sub(r"\D", "", i) or 0))
+
+
+def describe(it):
+    repo = os.path.basename(it["repo"])
+    if it["kind"] == "worktree":
+        return "워크트리 %s (%s)" % (T.short_home(it["path"]), repo)
+    return "브랜치 %s (%s)" % (it["name"], repo)
+
+
+def print_kept(kept):
+    print("남김")
+    for iid, d in kept or [("-", "없음")]:
+        print("  %-4s %s" % (iid, d))
+
+
+# scan.py 의 NEXT 줄과 같은 이유다. 결과도 본문에 옮기지 않으면 사용자가 보지 못한다.
+NEXT_STEP = ("NEXT: 사용자는 이 도구 출력을 볼 수 없습니다. 이 NEXT 줄을 뺀 위 출력을 본문에 코드 블록 하나로 "
+             "그대로 쓰세요.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plan", required=True)
@@ -74,16 +96,24 @@ def main():
     want = parse_ids(a.select)
     local_only = set(parse_ids(a.local_only))
     current_ok = set(parse_ids(a.current))
-    if not want:
-        print("선택한 항목이 없습니다. 아무것도 지우지 않았습니다.")
-        return 0
-
     by_id = {}
     for r in plan["repos"]:
         for it in r["worktrees"] + r["branches"]:
             if it.get("id"):
                 by_id[it["id"]] = it
     unknown = [i for i in want if i not in by_id]
+    # 고르지 않은 항목도 결과에 적는다. 사용자가 '무엇이 남았는지'를 표를 다시 보지 않고 알게 하기 위해서다.
+    # 아무것도 고르지 않았을 때도 이 목록을 보여 주므로, SKILL.md 는 질문 뒤에 항상 apply 를 실행한다.
+    kept = [(iid, describe(by_id[iid])) for iid in sorted(by_id, key=id_order) if iid not in want]
+    if not want:
+        if a.json:
+            print(json.dumps({"dry_run": a.dry_run, "done": [], "skipped": [], "unknown": [], "kept": kept,
+                              "restore": [], "commands": []}, ensure_ascii=False, indent=1))
+            return 0
+        print("지운 항목이 없습니다.")
+        print_kept(kept)
+        print(NEXT_STEP)
+        return 0
 
     env = T.Env().collect()
     cache, log = {}, []
@@ -92,7 +122,7 @@ def main():
     today = time.strftime("%Y%m%d")
 
     # 워크트리를 먼저 지운다. 브랜치는 워크트리가 체크아웃하고 있으면 지울 수 없기 때문이다.
-    order = sorted(want, key=lambda i: (0 if i.startswith("W") else 1, int(re.sub(r"\D", "", i) or 0)))
+    order = sorted(want, key=id_order)
     for iid in order:
         it = by_id.get(iid)
         if not it:
@@ -218,7 +248,7 @@ def main():
 
     if a.json:
         print(json.dumps({"dry_run": a.dry_run, "done": done, "skipped": skipped, "unknown": unknown,
-                          "restore": restore, "commands": log}, ensure_ascii=False, indent=1))
+                          "kept": kept, "restore": restore, "commands": log}, ensure_ascii=False, indent=1))
         return 0
     title = "실행 예정 (dry-run)" if a.dry_run else "지움"
     print(title)
@@ -229,6 +259,7 @@ def main():
         print("  %-4s %s" % (iid, d))
     if unknown:
         print("알 수 없는 id: " + ", ".join(unknown))
+    print_kept(kept)
     if restore and not a.dry_run:
         print("복구 (30일 동안)")
         for c in restore:
@@ -237,6 +268,7 @@ def main():
         print("명령")
         for c in log:
             print("  " + c)
+    print(NEXT_STEP)
     return 0
 
 

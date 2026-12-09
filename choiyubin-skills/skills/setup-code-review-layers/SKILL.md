@@ -18,12 +18,14 @@ disable-model-invocation: true
 ├── SKILL.md
 ├── scripts/      section.sh, preflight.sh, install.sh, merge-settings.sh,
 │                 put-token.sh, wait-for.sh, check-layer1.sh
-└── playbook/     원본의 사본이다. 고치지 않는다.
+└── playbook/     플레이북의 원본이다. 설정을 실행하는 동안에는 고치지 않는다.
     ├── code-review-layer-playbook.md    절차서. 2,700줄이 넘는다.
     ├── playbook-test-records.md         테스트의 표와 실행 기록
+    ├── trunk-based-rules.md             TBD 전환 규칙의 템플릿. 설정 단계에서는 쓰지 않는다.
     ├── templates/                       프로젝트의 같은 경로로 복사하는 파일
     │   └── reference/                   예시다. 복사하지 않는다.
     └── assets/review-flow.svg           변경 하나가 지나는 순서의 그림
+        assets/trunk-release-flow.svg    trunk-based-rules.md의 출시 흐름 그림
 ```
 
 - **절 단위로 읽는다.** `bash <skill>/scripts/section.sh <절>`이 그 절만 출력한다. 예: `section.sh 6.4`, `section.sh 1.1`, `section.sh "부록 B"`. 제목의 목록은 `--toc`, 테스트 기록은 `--records <절>`이다. 플레이북 전체를 한 번에 읽지 않는다. 길어서 컨텍스트를 크게 쓴다.
@@ -31,7 +33,7 @@ disable-model-invocation: true
 - **이 파일과 플레이북이 다르면 플레이북을 따른다.** 다만 아래 "역할", "기본값", "commit과 push"는 사용자가 이 스킬을 만들면서 따로 정했다. 사용자가 끼어드는 곳을 최소로 줄이기 위해서다. 이 셋은 이 파일을 따른다.
 - **플레이북에 없는 값을 지어내지 않는다.** 플레이북이 다루지 않는 경우는 사용자에게 묻는다. 플레이북이 "추정", "실행하지 않았습니다", "확인하지 못한 것"이라고 쓴 내용은 사용자에게도 그렇게 전한다.
 - 결정의 이유를 답할 때는 `section.sh "결정 기록"`에서 ID(예: D1-24)와 절을 찾는다.
-- 원본이 바뀌면 `playbook/` 폴더를 통째로 바꾼다. 이 스킬은 절 번호와 제목으로 플레이북을 가리킨다. 줄 번호가 바뀌어도 고칠 곳이 없다.
+- 플레이북을 바꿀 때는 `playbook/`의 파일을 직접 고친다. 따로 관리하는 원본은 없다. 이 스킬은 절 번호와 제목으로 플레이북을 가리킨다. 줄 번호가 바뀌어도 고칠 곳이 없다. 절 번호나 제목을 바꾸면 이 파일과 `scripts/`에서 그 절을 가리키는 곳도 함께 고친다.
 
 ## 역할
 
@@ -285,7 +287,7 @@ preflight를 다시 실행하고 아래를 보고한다.
 | Claude Team이나 Enterprise 요금제다 | 부록 A. 문서만 읽고 쓴 내용이다. 실행으로 확인하지 않았다고 알린다. |
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
-| merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. |
+| merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
 
 ## 이미 설정된 저장소
 

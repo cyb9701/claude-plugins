@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1820 930" width="1820" height="930" role="img" aria-labelledby="t d">
+<title id="t">Trunk 기반 앱 출시 흐름 (버전 1.5 예시)</title>
+<desc id="d">작업 브랜치는 PR로 main에 merge하고, merge마다 내부 빌드를 배포합니다. 출시 며칠 전 green 커밋에서 release/1.5를 자르고 v1.5.0-rc.1 태그로 베타 빌드를 만듭니다. QA 버그는 main에서 먼저 고치고 release로 cherry-pick한 뒤 rc.2 태그로 다시 빌드합니다. QA를 통과한 빌드를 심사에 제출하고, 승인되면 같은 커밋에 v1.5.0 태그를 붙여 단계적으로 출시합니다. 출시 후 버그는 main에서 고치고 cherry-pick한 뒤 v1.5.1-rc.1로 빌드해 제출하고, 승인되면 v1.5.1 태그를 붙입니다. release 브랜치는 main으로 merge하지 않습니다.</desc>
+<rect width="1820" height="930" fill="#FFFFFF"/>
+<text x="40" y="52" font-size="28" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">Trunk 기반 앱 출시 흐름 (버전 1.5 예시)</text>
+<text x="40" y="80" font-size="14" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">release/x.y 형식의 예입니다. 채널, 태그 형식, 빌드 번호 방식은 프로젝트에 맞게 고치세요.</text>
+<circle cx="1040" cy="48" r="10" fill="#151B26"/>
+<text x="1058" y="53" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">커밋</text>
+<rect x="1111" y="39" width="18" height="18" transform="rotate(45 1120 48)" fill="#8A94A6"/>
+<text x="1138" y="53" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">이벤트 (커밋 아님)</text>
+<line x1="1285" y1="48" x2="1325" y2="48" stroke="#D93A3A" stroke-width="2.2" stroke-dasharray="7 5"/><polygon points="1325,41 1340,48 1325,55" fill="#D93A3A"/>
+<text x="1348" y="53" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">cherry-pick</text>
+<rect x="1462.0" y="34" width="56" height="28" rx="14" fill="#2F6FEB"/>
+<text x="1490" y="53" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">내부</text>
+<rect x="1527.0" y="34" width="56" height="28" rx="14" fill="#E0601A"/>
+<text x="1555" y="53" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">베타</text>
+<rect x="1586.0" y="34" width="68" height="28" rx="14" fill="#3E9B4F"/>
+<text x="1620" y="53" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">스토어</text>
+<text x="1664" y="53" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">빌드 채널</text>
+<circle cx="1040" cy="78" r="8" fill="#7C3AED"/>
+<text x="1058" y="83" font-size="13" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">release 커밋</text>
+<circle cx="1170" cy="78" r="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="3.5"/>
+<text x="1188" y="83" font-size="13" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">브랜치 시작점 (새 커밋 아님)</text>
+<text x="1420" y="83" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">보라색 글자 = 태그</text>
+<rect x="155" y="108" width="460" height="36" rx="6" fill="#E6E8EC"/>
+<text x="385.0" y="132" font-size="16" font-weight="bold" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">① 개발 · 통합 테스트</text>
+<rect x="620" y="100" width="160" height="470" fill="#F3F4F6"/>
+<rect x="625" y="108" width="150" height="36" rx="6" fill="#E6E8EC"/>
+<text x="700.0" y="132" font-size="16" font-weight="bold" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">② cut</text>
+<rect x="785" y="108" width="290" height="36" rx="6" fill="#E6E8EC"/>
+<text x="930.0" y="132" font-size="16" font-weight="bold" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">③ RC QA</text>
+<rect x="1080" y="100" width="340" height="470" fill="#F3F4F6"/>
+<rect x="1085" y="108" width="330" height="36" rx="6" fill="#E6E8EC"/>
+<text x="1250.0" y="132" font-size="16" font-weight="bold" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">④ 스토어 제출 · 출시</text>
+<rect x="1425" y="108" width="360" height="36" rx="6" fill="#E6E8EC"/>
+<text x="1605.0" y="132" font-size="16" font-weight="bold" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">⑤ 핫픽스</text>
+<line x1="150" y1="290" x2="1770" y2="290" stroke="#151B26" stroke-width="5"/><polygon points="1770,276 1800,290 1770,304" fill="#151B26"/>
+<text x="1760" y="268" font-size="13" font-weight="normal" fill="#57606A" text-anchor="end" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">1.6 개발 계속</text>
+<rect x="20" y="268" width="115" height="44" rx="22" fill="#151B26"/>
+<text x="77" y="296" font-size="17" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">main</text>
+<rect x="20" y="428" width="115" height="44" rx="22" fill="#7C3AED"/>
+<text x="77" y="456" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">release/1.5</text>
+<path d="M538,296 C600,330 610,440 690,450" fill="none" stroke="#7C3AED" stroke-width="4"/>
+<text x="588" y="400" font-size="17" font-weight="bold" fill="#57606A" text-anchor="end" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">cut</text>
+<line x1="700" y1="450" x2="1770" y2="450" stroke="#7C3AED" stroke-width="4"/><line x1="1770" y1="438" x2="1770" y2="462" stroke="#7C3AED" stroke-width="4"/>
+<text x="1765" y="430" font-size="12" font-weight="normal" fill="#57606A" text-anchor="end" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">다음 출시 후 태그 확인하고 삭제</text>
+<rect x="154.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="200" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">401 · 내부</text>
+<line x1="200" y1="224" x2="200" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="200" cy="290" r="11" fill="#151B26"/>
+<text x="200" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">작업 A</text>
+<rect x="264.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="310" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">402 · 내부</text>
+<line x1="310" y1="224" x2="310" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="310" cy="290" r="11" fill="#151B26"/>
+<text x="310" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">작업 B</text>
+<rect x="374.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="420" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">403 · 내부</text>
+<line x1="420" y1="224" x2="420" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="420" cy="290" r="11" fill="#151B26"/>
+<text x="420" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">작업 C</text>
+<rect x="484.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="530" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">404 · 내부</text>
+<line x1="530" y1="224" x2="530" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="530" cy="290" r="11" fill="#151B26"/>
+<text x="530" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">작업 D</text>
+<rect x="654.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="700" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">406 · 내부</text>
+<line x1="700" y1="224" x2="700" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="700" cy="290" r="11" fill="#151B26"/>
+<text x="700" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">작업 E</text>
+<rect x="814.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="860" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">407 · 내부</text>
+<line x1="860" y1="224" x2="860" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="860" cy="290" r="11" fill="#151B26"/>
+<text x="860" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">수정 F</text>
+<text x="860" y="340" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">(QA 버그)</text>
+<rect x="1204.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="1250" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">409 · 내부</text>
+<line x1="1250" y1="224" x2="1250" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="1250" cy="290" r="11" fill="#151B26"/>
+<text x="1250" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">1.6 작업</text>
+<rect x="1434.0" y="196" width="92" height="28" rx="14" fill="#2F6FEB"/>
+<text x="1480" y="215" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">410 · 내부</text>
+<line x1="1480" y1="224" x2="1480" y2="279" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<circle cx="1480" cy="290" r="11" fill="#151B26"/>
+<text x="1480" y="322" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">수정 H</text>
+<text x="1480" y="340" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">(출시 후 버그)</text>
+<path d="M868,290 C970,300 990,350 990,420" fill="none" stroke="#D93A3A" stroke-width="2.2" stroke-dasharray="7 6"/>
+<polygon points="982,418 998,418 990,434" fill="#D93A3A"/>
+<path d="M1488,290 C1540,300 1560,350 1560,420" fill="none" stroke="#D93A3A" stroke-width="2.2" stroke-dasharray="7 6"/>
+<polygon points="1552,418 1568,418 1560,434" fill="#D93A3A"/>
+<circle cx="700" cy="450" r="11" fill="#FFFFFF" stroke="#7C3AED" stroke-width="3.5"/>
+<text x="700" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">브랜치 생성</text>
+<text x="700" y="504" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">v1.5.0-rc.1 (작업 D 커밋)</text>
+<line x1="700" y1="512" x2="700" y2="530" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="630.0" y="532" width="140" height="28" rx="14" fill="#E0601A"/>
+<text x="700" y="551" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">405 · RC1 · 베타</text>
+<circle cx="990" cy="450" r="11" fill="#7C3AED"/>
+<text x="990" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">F′ cherry-pick</text>
+<text x="990" y="504" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">v1.5.0-rc.2</text>
+<line x1="990" y1="512" x2="990" y2="530" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="920.0" y="532" width="140" height="28" rx="14" fill="#E0601A"/>
+<text x="990" y="551" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">408 · RC2 · 베타</text>
+<rect x="1121" y="441" width="18" height="18" transform="rotate(45 1130 450)" fill="#8A94A6"/>
+<text x="1130" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">QA 통과</text>
+<rect x="1231" y="441" width="18" height="18" transform="rotate(45 1240 450)" fill="#3E9B4F"/>
+<text x="1240" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">심사 제출</text>
+<text x="1240" y="502" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">(빌드 408)</text>
+<rect x="1351" y="441" width="18" height="18" transform="rotate(45 1360 450)" fill="#3E9B4F"/>
+<text x="1360" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">승인 → 단계적 출시</text>
+<text x="1360" y="504" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">v1.5.0 (rc.2와 같은 커밋)</text>
+<circle cx="1560" cy="450" r="11" fill="#7C3AED"/>
+<text x="1560" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">H′ cherry-pick</text>
+<text x="1560" y="504" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">v1.5.1-rc.1</text>
+<line x1="1560" y1="512" x2="1560" y2="530" stroke="#57606A" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="1495.0" y="532" width="130" height="28" rx="14" fill="#3E9B4F"/>
+<text x="1560" y="551" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">411 · 심사 제출</text>
+<rect x="1681" y="441" width="18" height="18" transform="rotate(45 1690 450)" fill="#3E9B4F"/>
+<text x="1690" y="484" font-size="14" font-weight="normal" fill="#151B26" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">승인 → 출시</text>
+<text x="1690" y="504" font-size="13" font-weight="bold" fill="#7C3AED" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">v1.5.1</text>
+<rect x="40" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
+<text x="62" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">① 개발 · 통합 테스트</text>
+<text x="62" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 작업 브랜치 → PR → main (1–2일)</text>
+<text x="62" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 미완성 기능은 나눠서 merge (flag는 선택)</text>
+<text x="62" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· merge마다 내부 빌드 자동 배포</text>
+<text x="62" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 내부 빌드는 빌드 번호로 구분</text>
+<rect x="391" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
+<text x="413" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">② cut</text>
+<text x="413" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 출시 며칠 전, green 커밋 선택</text>
+<text x="413" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 그 커밋에서 release/1.5 생성</text>
+<text x="413" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· v1.5.0-rc.1 태그 → 빌드</text>
+<text x="413" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 베타 채널에 배포</text>
+<rect x="742" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
+<text x="764" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">③ RC QA</text>
+<text x="764" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· RC 빌드로 회귀 테스트</text>
+<text x="764" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 버그는 main에서 먼저 수정</text>
+<text x="764" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· cherry-pick -x 해서 release로 PR</text>
+<text x="764" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· rc 번호를 올린 태그 → 빌드 → 다시 QA</text>
+<rect x="1093" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
+<text x="1115" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">④ 스토어 제출 · 출시</text>
+<text x="1115" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· QA를 통과한 RC 빌드를 심사 제출</text>
+<text x="1115" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 거절되면 ③ 반복</text>
+<text x="1115" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 승인 후 같은 커밋에 v1.5.0 태그</text>
+<text x="1115" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 단계적 출시로 비율을 올림</text>
+<rect x="1444" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
+<text x="1466" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">⑤ 핫픽스</text>
+<text x="1466" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· main 수정 → release로 cherry-pick PR</text>
+<text x="1466" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 베타·QA는 생략</text>
+<text x="1466" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· v1.5.1-rc.1 태그 → 빌드 → 심사 제출</text>
+<text x="1466" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 승인 후 v1.5.1 태그 → 출시</text>
+<rect x="40" y="830" width="504" height="50" rx="25" fill="#FDF3D3" stroke="#E7C66A" stroke-width="1.5"/>
+<text x="292.0" y="861" font-size="15" font-weight="bold" fill="#7A5200" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">수정은 항상 main 먼저 → release로 cherry-pick</text>
+<rect x="564" y="830" width="648" height="50" rx="25" fill="#FDF3D3" stroke="#E7C66A" stroke-width="1.5"/>
+<text x="888.0" y="861" font-size="15" font-weight="bold" fill="#7A5200" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">release에는 cherry-pick한 커밋만 PR로, main으로 merge하지 않음</text>
+<rect x="1232" y="830" width="432" height="50" rx="25" fill="#FDF3D3" stroke="#E7C66A" stroke-width="1.5"/>
+<text x="1448.0" y="861" font-size="15" font-weight="bold" fill="#7A5200" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">버전은 태그에서, 빌드 번호는 CI 전역 카운터 하나에서</text>
+</svg>

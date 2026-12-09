@@ -127,5 +127,27 @@ ok "commit -v 에서도 표시가 남는다" "$(git log -1 --format=%s)/$(stamp)
 CLAUDE_CODE_SESSION_ID=s1 git commit -q --amend --no-edit
 ok "amend 는 표시를 하나로 바꾼다" "$(git log -1 --format=%B | grep -c '^Verification:')/$(stamp)" "1/code-review, verify"
 
+# 이미 있는 commit 을 다시 적용하는 commit. TBD 의 release 브랜치는 trunk 의 commit 을 cherry-pick 으로 받는다.
+# 충돌이 있으면 git 이 hook 을 실행한다. 그때도 막지 않고 원래 표시를 둔다.
+echo base >c.txt && git add c.txt && git commit -q -m "c base"
+git switch -q -c side
+echo side >c.txt && git commit -q -am "c side"
+git switch -q main
+echo main >c.txt && git commit -q -am "c main" -m "Verification: verify"
+git switch -q side
+git cherry-pick -x main >/dev/null 2>&1
+echo main >c.txt && git add c.txt
+CLAUDE_CODE_SESSION_ID=s6 COMMIT_GATE=enforce GIT_EDITOR=true git cherry-pick --continue >/dev/null 2>&1
+ok "충돌을 푼 cherry-pick 은 막지 않고 원래 표시를 둔다" "$?/$(stamp)/$(git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && echo 진행 중 || echo 끝남)" "0/verify/끝남"
+CLAUDE_CODE_SESSION_ID=s7 COMMIT_GATE=enforce GIT_SEQUENCE_EDITOR="sed -i.bak 1s/^pick/reword/" GIT_EDITOR=true git rebase -q -i HEAD~1 >/dev/null 2>&1
+ok "rebase -i 의 reword 는 막지 않는다" "$?/$(stamp)/$([ -d .git/rebase-merge ] && echo 진행 중 || echo 끝남)" "0/verify/끝남"
+git switch -q main
+git switch -q -c sq
+change && git commit -q -m "sq1"
+git switch -q main
+git merge -q --squash sq >/dev/null 2>&1
+CLAUDE_CODE_SESSION_ID=s8 COMMIT_GATE=enforce git commit -q -m "squash" 2>/dev/null
+ok "merge --squash 뒤의 commit 은 막지 않고 세션의 값으로 표시한다" "$?/$(stamp)" "0/none"
+
 echo "결과: PASS $PASS, FAIL $FAIL"
 [ "$FAIL" -eq 0 ]

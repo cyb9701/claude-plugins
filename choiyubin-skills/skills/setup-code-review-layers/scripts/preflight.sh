@@ -64,6 +64,21 @@ else
   echo "origin/HEAD: 없음  → 6.4 의 1번(git remote set-head origin -a)"
 fi
 
+# 플레이북은 TBD 를 다룬다(머리말의 "브랜치 방식"). 장치가 default branch 하나를 기준으로 들어간다.
+# Git Flow 의 통합 브랜치(develop)가 있으면 TBD 로 옮길 때 deny 규칙과 CLAUDE.md 를 다시 맞춰야 한다. 그래서 시작 전에 알린다.
+GF=""
+case "$DEF" in develop | development | dev) GF="default branch 가 '$DEF' 입니다" ;; esac
+if [ -z "$GF" ]; then
+  if git show-ref -q --verify refs/remotes/origin/develop 2>/dev/null; then GF="원격에 develop 브랜치가 있습니다"
+  elif git show-ref -q --verify refs/heads/develop 2>/dev/null; then GF="로컬에 develop 브랜치가 있습니다"
+  fi
+fi
+if [ -n "$GF" ]; then
+  echo "브랜치 방식: Git Flow 로 보입니다($GF).  → 플레이북은 TBD 를 다룹니다. SKILL.md 의 준비 3번대로 사용자에게 묻습니다."
+else
+  echo "브랜치 방식: develop 브랜치 없음"
+fi
+
 if have jq; then echo "jq: 있음"; else echo "jq: 없음  → hook 스크립트와 merge-settings.sh 가 씁니다(1.2 의 설정 절차 1번)."; fi
 GITV=$(git version | sed 's/[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
 echo "git: $GITV  (commit gate 는 2.31 이상이 필요합니다. 1.6)"
@@ -105,7 +120,8 @@ if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
       esac
     fi
     if SECRETS=$(gh secret list --repo "$REPO" 2>/dev/null); then
-      if printf '%s\n' "$SECRETS" | grep -q '^CLAUDE_CODE_OAUTH_TOKEN'; then
+      # 이름이 같은 secret 만 본다. CLAUDE_CODE_OAUTH_TOKEN_OLD 같은 이름은 맞지 않게 한다.
+      if printf '%s\n' "$SECRETS" | grep -qE '^CLAUDE_CODE_OAUTH_TOKEN([[:space:]]|$)'; then
         echo "secret CLAUDE_CODE_OAUTH_TOKEN: 이름이 있음 (값이 비어 있어도 이름은 보입니다. 3.2 의 '인증 오류의 뜻')"
       else
         echo "secret CLAUDE_CODE_OAUTH_TOKEN: 없음  → 3.2 의 1–3번은 사용자가 합니다."
@@ -166,7 +182,7 @@ if [ -f "$V" ]; then
 else
   echo "[6] $V: 없음"
 fi
-echo "[7] push 전 절차의 실행: 파일로 알 수 없습니다. 스킬의 "계층 1 확인"(scripts/check-layer1.sh)에서 실행해서 확인합니다(절차는 1.4 의 설정 절차)."
+echo "[7] push 전 절차의 실행: 파일로 알 수 없습니다. 스킬의 '계층 1 확인'(scripts/check-layer1.sh)에서 실행해서 확인합니다(절차는 1.4 의 설정 절차)."
 echo "[8] REVIEW.md: $(cmp_tpl REVIEW.md) ($(on_remote REVIEW.md))"
 
 MODE=$(sed -n 's/^DEFAULT_MODE=//p' .githooks/commit-msg 2>/dev/null | head -n 1)

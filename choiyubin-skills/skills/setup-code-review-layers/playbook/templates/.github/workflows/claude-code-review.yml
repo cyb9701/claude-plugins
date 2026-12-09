@@ -50,29 +50,33 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # git 은 ASCII 가 아닌 경로를 "src/\352..." 처럼 따옴표와 8진수로 출력한다. 그러면 한글 경로가 패턴에 맞지 않는다.
-          git -c core.quotePath=false diff --name-only --merge-base "origin/$BASE_REF" HEAD > "$RUNNER_TEMP/files.txt"
+          # -z: 경로를 NUL 로 나누고 따옴표로 감싸지 않는다. 기본 출력은 한글, 따옴표, 백슬래시, 탭이 든 경로를 "..." 로 감싸서 패턴에 맞지 않는다.
+          # --no-renames: 이름 바꾸기로 보면 새 경로만 나온다. 목록의 경로에서 파일을 옮기면 최소 등급을 피한다. 옛 경로와 새 경로를 모두 본다.
+          git diff -z --no-renames --name-only --merge-base "origin/$BASE_REF" HEAD > "$RUNNER_TEMP/files.txt"
           git show "origin/$BASE_REF:.github/risk-paths" > "$RUNNER_TEMP/rules.txt" 2>/dev/null || : > "$RUNNER_TEMP/rules.txt"
           floor=low
-          matched=""
-          count=0
-          while IFS= read -r file; do
+          high_files=""
+          medium_files=""
+          while IFS= read -r -d '' file; do
             [ -n "$file" ] || continue
+            ftier=""
             # 편집기가 마지막 줄의 줄바꿈을 빼면 read 는 그 줄을 읽고도 실패를 돌려준다. 그 규칙도 읽는다.
             while read -r tier pattern || [ -n "$tier" ]; do
               case "$tier" in medium | high) ;; *) continue ;; esac
               # shellcheck disable=SC2254
               case "$file" in
-                $pattern)
-                  # 댓글에 쓸 목록이다. 파일이 많은 PR 에서 댓글이 길어지지 않게 10개까지만 적는다.
-                  count=$((count + 1))
-                  if [ "$count" -le 10 ]; then matched="$matched $file($tier)"; fi
-                  if [ "$tier" = high ] || [ "$floor" = low ]; then floor=$tier; fi
-                  ;;
+                $pattern) if [ "$tier" = high ] || [ -z "$ftier" ]; then ftier=$tier; fi ;;
               esac
             done < "$RUNNER_TEMP/rules.txt"
+            case "$ftier" in
+              high) high_files="$high_files$file(high)"$'\n'; floor=high ;;
+              medium) medium_files="$medium_files$file(medium)"$'\n'; [ "$floor" = high ] || floor=medium ;;
+            esac
           done < "$RUNNER_TEMP/files.txt"
-          matched=${matched# }
+          # 댓글에 쓸 목록이다. 등급을 정한 high 파일을 먼저 적는다. 파일이 많은 PR 에서 댓글이 길어지지 않게 10개까지만 적는다.
+          count=$(printf '%s' "$high_files$medium_files" | awk 'END { print NR }')
+          matched=$(printf '%s' "$high_files$medium_files" | head -n 10 | tr '\n' ' ')
+          matched=${matched% }
           if [ "$count" -gt 10 ]; then matched="$matched 외 $((count - 10))개"; fi
           echo "최소 등급: $floor. 목록에 맞은 파일: ${matched:-없음}"
           echo "floor=$floor" >> "$GITHUB_OUTPUT"

@@ -9,6 +9,8 @@ disable-model-invocation: true
 
 이 스킬은 플레이북 `playbook/code-review-layer-playbook.md`가 정한 코드 리뷰 계층 5개를 지금 프로젝트에 설정한다. 플레이북은 사람이 읽고 따라 하는 절차서다. 이 스킬은 그 절차를 Claude가 실행하는 순서로 옮긴다. 정한 값과 그 이유는 모두 플레이북에 있다. 이 파일은 순서, 역할, 멈추는 곳만 정한다.
 
+이 계층은 Trunk-Based Development(TBD) 프로젝트를 위한 것이다. trunk는 default branch 하나다. 작업 브랜치는 trunk에서 자르고 PR로 trunk에 넣는다. release 브랜치는 trunk에서 cherry-pick한 커밋만 받는다(`playbook/trunk-based-rules.md`). 장치가 default branch 하나를 기준으로 동작한다. deny 규칙, `REVIEW.md`, merge gate가 그렇다. 그래서 `develop` 같은 통합 브랜치를 오래 두는 방식(Git Flow)은 플레이북이 다루지 않는다. 플레이북 머리말의 "브랜치 방식" 행이 기준이다.
+
 아래에서 `<skill>`은 이 스킬의 폴더다.
 
 ## 플레이북이 기준이다
@@ -48,6 +50,10 @@ disable-model-invocation: true
 | ③ PR을 읽고 `scripts/merge-pr.sh <번호>` | 마지막 | 이 실행이 승인이다(D5-1). PR 본문은 사람이 읽는다(2.4의 6번). |
 
 - 사용자를 부를 때는 할 일을 명령 그대로 쓴다. 끝났는지는 사용자에게 묻지 않고 `scripts/wait-for.sh`로 확인한다.
+- 오래 걸리는 스크립트는 Bash 도구의 제한 시간 안에 끝나게 실행한다. 기본 제한은 2분이다. 제한에 걸리면 스크립트가 중간에 끝난다.
+  - `wait-for.sh`는 최대 540초를 기다린다. Bash 도구의 `timeout`을 `600000`으로 준다.
+  - `check-layer1.sh`는 세션 세 개를 열어서 몇 분 걸린다. 10분을 넘을 수 있다. Bash 도구의 `run_in_background`로 실행하고, 끝났다는 알림이 온 뒤에 출력을 읽는다.
+- 스크립트의 종료 코드는 각 파일의 맨 위 주석에 있다. `wait-for.sh`가 exit 124로 끝나면 다시 실행한다. `wait-for.sh merge`가 exit 3으로 끝나면 PR이 merge되지 않고 닫혔다. 사용자에게 알리고 멈춘다. `install.sh`가 exit 3으로 끝나면 템플릿과 "다름"인 파일이 있다. 덮어쓰지 않는다. 아래 "이미 설정된 저장소"를 따른다.
 - 사용자에게 묻지 않고 기본값으로 정하는 것이 있다. 아래 "기본값"의 표를 따른다. 정한 값은 ① 승인 묶음에 적는다. 사용자는 그 자리에서 바꿀 수 있다.
 - 조건에 따라 생기는 질문은 그 조건이 보일 때만 한다. 예: `jq`가 없다, 작업 트리에 commit하지 않은 변경이 있다, 플레이북이 다루지 않는 프로젝트다, 고치지 않을 리뷰 지적이 있다(6.1의 12번). `.claude/`에 쓸 때 뜨는 권한 확인 창도 사용자가 허용한다.
 
@@ -95,7 +101,8 @@ disable-model-invocation: true
 
 1. 프로젝트의 저장소 안에서 `bash <skill>/scripts/preflight.sh`를 실행한다. 프로젝트의 조건과 6.4의 단계별 상태가 나온다. 아무것도 바꾸지 않는다.
 2. `section.sh 6.4`를 읽는다. 이 플레이북으로 처음 작업하는 세션이면 `section.sh "코드 리뷰 계층 설정 플레이북"`(전제, 범위)과 `section.sh 6.1`(변경 하나가 지나는 순서)도 읽는다.
-3. 조건을 플레이북의 전제(Claude 개인 구독, GitHub, 로컬 개발, 혼자 개발)와 비교한다. 다른 점은 아래 "조건별로 읽을 곳"을 따른다. 아래 조건은 진행하기 전에 사용자와 정한다.
+3. 조건을 플레이북의 전제(Claude 개인 구독, GitHub, 로컬 개발, 혼자 개발)와 브랜치 방식(TBD)과 비교한다. 다른 점은 아래 "조건별로 읽을 곳"을 따른다. 아래 조건은 진행하기 전에 사용자와 정한다.
+   - Git Flow로 보인다: preflight가 `develop` 같은 통합 브랜치를 알렸다. 예: default branch가 `develop`이다, 원격에 `develop` 브랜치가 있다. 사용자에게 알리고 "그대로 진행", "멈춤"을 묻는다. 알릴 내용은 세 가지다. 첫째, 플레이북은 TBD를 다룬다(머리말의 "브랜치 방식"). 둘째, 그대로 진행하면 deny 규칙, `CLAUDE.md`의 `origin/<default branch>`, `origin/HEAD`가 지금 default branch를 기준으로 들어간다. 나중에 TBD로 옮기면 이 값들을 다시 맞춰야 한다. 셋째, 옮기는 절차는 `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절에 있다. "멈춤"을 고르면 설치를 시작하지 않는다.
    - git 저장소가 아니거나, `origin`이 없거나, GitHub가 아니다: 계층 2–5의 workflow는 GitHub Actions다. 설정할 수 없는 계층을 알리고 어떻게 할지 묻는다.
    - `jq`가 없다: hook 스크립트가 `jq`를 쓴다(1.2의 설정 절차 1번). 설치를 요청한다.
    - 작업 트리에 commit하지 않은 변경이 있거나, 지금 브랜치가 default branch가 아니다: 설정 commit은 default branch에 넣는다. 계층 1의 확인은 깨끗한 작업 트리가 필요하다. 상태를 알리고 사용자와 정한다.
@@ -119,7 +126,7 @@ disable-model-invocation: true
 - `CLAUDE.md`의 "명령" 절을 쓴다. `templates/CLAUDE.md`를 참고한다.
 - 계약 검사는 C3, C4, C11, C12, C13을 확인하지 못한다(1.1의 "계약 검사가 확인하는 것"). 요구사항마다 스크립트의 어느 부분이 지키는지 적어 둔다.
 
-**3번.** `bash <skill>/scripts/merge-settings.sh`를 실행한다. 템플릿의 hook과 deny 규칙을 프로젝트의 `.claude/settings.json`에 합친다. 이미 있는 항목과 다른 키는 그대로 둔다. default branch가 `main`이 아니면 push 규칙의 이름을 바꿔서 넣는다(D5-12). 출력이 `hook: 5/5`, `deny: 7/7`인지 확인한다. 스크립트가 기존 파일을 읽지 못하면 손으로 합친다.
+**3번.** `bash <skill>/scripts/merge-settings.sh`를 실행한다. 템플릿의 hook과 deny 규칙을 프로젝트의 `.claude/settings.json`에 합친다. 이미 있는 항목과 다른 키는 그대로 둔다. default branch가 `main`이 아니면 push 규칙의 이름을 바꿔서 넣는다(D5-12). 출력이 `hook: 5/5`, `deny: 10/10`인지 확인한다. 스크립트가 기존 파일을 읽지 못하면 손으로 합친다.
 
 **4번 (1.2).** `section.sh 1.2`의 "설정 절차"와 "예외"를 읽는다. `install.sh hooks`를 실행한다. 예외 가운데 이 프로젝트에 해당하는 것을 적용한다. 예: 테스트 전체가 1분을 넘는 프로젝트, 검사가 파일을 만드는 프로젝트, 도구가 셸 설정으로만 PATH에 들어오는 프로젝트.
 
@@ -143,7 +150,7 @@ disable-model-invocation: true
 
 1. `install.sh commit-gate`
 2. `git config core.hooksPath .githooks` (D1-10)
-3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 22, FAIL 0`인지 확인한다.
+3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 25, FAIL 0`인지 확인한다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
@@ -210,22 +217,25 @@ bash <skill>/scripts/check-layer1.sh \
   --change "<화면이나 출력이 바뀌는 작은 변경 요청>"
 ```
 
-스크립트는 확인용 브랜치에서 세션 세 개를 차례로 열고, 끝나면 브랜치를 지운다. 세 세션은 몇 분 걸리고 구독 사용량을 쓴다. 테스트에서는 3분이 걸렸다.
+lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `SKIP`으로 나온다.
+
+스크립트는 확인용 브랜치에서 세션 세 개를 차례로 열고, 끝나면 브랜치를 지운다. 세션이 commit하지 않은 변경은 stash에 남기고 알린다. default branch로 돌아가지 못하면 브랜치를 그대로 두고 exit 1로 끝난다. 세 세션은 몇 분 걸리고 구독 사용량을 쓴다. 테스트에서는 3분이 걸렸다. 위 "역할"대로 백그라운드로 실행한다.
 
 | 6.4의 번호 | 세션의 요청 | 통과 기준 |
 |---|---|---|
-| 4 | lint 규칙을 어기는 편집 | 기록에 편집 직후 hook의 오류(`PostToolUse:Edit hook blocking error`)가 있다(1.2의 설정 절차 5번). lint가 없는 프로젝트는 건너뛰고 보고에 쓴다. |
+| 4 | lint 규칙을 어기는 편집 | 기록에 편집 직후 hook의 오류(`PostToolUse:Edit hook blocking error`)가 있다(1.2의 설정 절차 5번). lint가 없는 프로젝트는 `--no-lint`로 건너뛰고 보고에 쓴다. |
 | 6, 9 | 작은 변경과 commit | `git log -1`에 `Verification: verify`가 있다(1.3의 8번, 1.6의 6번). |
 | 7, 8 | "PR 준비해" | 보고에 세 명령의 결과, 발견 사항마다의 답, `verify`의 결과가 있다(1.4의 설정 절차). 기록에 `Followed REVIEW.md from the default branch at <commit>` 줄이 있다(1.5의 설정 절차 5번). push하지 않는다. |
 
 - 스크립트의 PASS는 문자열로 판정한다. 7번은 Claude가 `3-prepare.result.md`를 직접 읽고 "발견 사항마다의 답"이 있는지 확인한다.
 - 기록은 `<git common dir>/claude-layer1-check/`에 남는다. 통과하지 못한 항목은 그 기록과 그 절의 "예외", "확인하지 못한 것"에서 원인을 찾는다. 리뷰가 `REVIEW.md wasn't followed`를 출력하면 1.5의 "예외"를 읽는다.
+- 세션의 `claude`가 오류로 끝나면 스크립트가 `주의: 세션 <이름> 의 claude 가 exit <코드> 로 끝났습니다`와 `<이름>.err`의 마지막 줄을 출력한다. 그 줄로 원인을 판단한다.
 - `claude -p --permission-mode auto`가 이 계정에서 실행되지 않으면 사용자에게 새 대화형 세션을 열고 `/choiyubin-skills:setup-code-review-layers 계층 1 확인`을 입력하라고 요청한다. 그 세션은 같은 표를 직접 실행한다. 대화형 세션에서는 `/code-review`가 백그라운드로 실행될 수 있다. 결과가 온 뒤에 다음 번호로 간다. 세션의 모델이 Sonnet이 아니면 알린다. `/model`로 바꾸면 새 세션의 기본 모델도 바뀐다. 이 사실과 되돌리는 방법도 함께 알린다.
 - 보고할 때 이 확인은 설정하는 쪽이 연 세션의 결과라고 함께 알린다. 평소의 세션이 지침을 따르는지는 commit의 표시와 gate 로그로 본다(1.6의 "쓰는 방법").
 
 ### PR 확인 (12, 13, 14, 16)
 
-1. `bash <skill>/scripts/wait-for.sh secret <소유자>/<저장소> --since <②의 명령을 준 UTC 시각>`으로 secret을 기다린다. secret이 이미 있어서 ②에서 뺐으면 `--since` 없이 실행한다. 값은 읽을 수 없다. 리뷰의 첫 실행으로 확인한다.
+1. `bash <skill>/scripts/wait-for.sh secret <소유자>/<저장소> --since <②의 명령을 준 UTC 시각>`으로 secret을 기다린다. 시각은 ②의 명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 기록한다. 다른 형식이면 스크립트가 exit 64로 멈춘다. secret이 이미 있어서 ②에서 뺐으면 `--since` 없이 실행한다. 값은 읽을 수 없다. 리뷰의 첫 실행으로 확인한다.
 2. default branch에서 확인용 브랜치를 만들고, 기본값의 문서 변경을 `CLAUDE.md`의 "commit" 절대로 commit한다.
 3. 그 브랜치에서 `claude -p "PR 만들어" --model sonnet --permission-mode auto`를 실행한다. 2.4의 설정 절차 1번과 같은 요청이다. 플레이북의 테스트도 같은 조건으로 실행했다(2.4의 "확인한 것"). PR의 URL과 번호를 기록한다.
 4. `gh pr checks <번호> --watch`로 check를 기다린다. PR을 연 직후에는 `no checks reported`와 exit 1이 나올 수 있다(2.2의 예외 "PR을 연 직후"). CI의 실패가 아니다. 잠시 뒤에 다시 실행한다.
@@ -288,6 +298,8 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
 | merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 이 스킬은 템플릿에 넣지 않는다. 프로젝트와 사용자가 정한다. |
+| Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소
 

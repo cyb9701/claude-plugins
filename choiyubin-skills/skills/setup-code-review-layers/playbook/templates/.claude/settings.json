@@ -5,9 +5,12 @@
       "Bash(gh api *pulls/*/merge*)",
       "Bash(git push * main)",
       "Bash(git push * main *)",
+      "Bash(git push * +main)",
+      "Bash(git push * +main *)",
       "Bash(git push *:main)",
       "Bash(git push *:main *)",
-      "Bash(git push *:refs/heads/main*)"
+      "Bash(git push *refs/heads/main)",
+      "Bash(git push *refs/heads/main *)"
     ]
   },
   "hooks": {

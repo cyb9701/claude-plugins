@@ -8,26 +8,34 @@
 #
 # 사용법 (default branch 의 깨끗한 작업 트리에서. 설정 commit 이 원격에 push 된 뒤에):
 #   check-layer1.sh --lint "<lint 규칙을 어기는 편집 요청>" --change "<출력이 바뀌는 작은 변경 요청>" [--keep-branch]
+#   check-layer1.sh --no-lint --change "..."   lint 가 없는 프로젝트. 4번을 건너뛴다(SKIP).
 # 하는 일:
 #   1. 확인용 브랜치 chore/layer1-check 를 만든다.
 #   2. 세션 1: lint 를 어기는 편집 → 편집 직후 hook 이 오류를 돌려주는지 본다(4번). 편집은 되돌린다.
 #   3. 세션 2: 작은 변경 + commit → commit 에 Verification: verify 가 붙는지 본다(6, 9번).
 #   4. 세션 3: "PR 준비해" → push 전 절차의 보고와 Followed REVIEW.md 줄을 본다(7, 8번). push 는 하지 않는다.
-#   5. default branch 로 돌아오고 확인용 브랜치를 지운다(--keep-branch 면 남긴다).
-# 세션의 전체 기록(stream-json)은 .git/claude-layer1-check/ 에 남긴다. exit 0 은 자동 판정이 모두 통과한 경우다.
+#   5. 세션이 남긴 변경을 stash 하고 default branch 로 돌아온 뒤 확인용 브랜치를 지운다(--keep-branch 면 남긴다).
+#      돌아가지 못하면 브랜치와 작업 트리를 그대로 두고 알린다. Ctrl-C 나 종료 신호를 받아도 이 단계를 실행한다.
+# 세션의 전체 기록(stream-json)은 .git/claude-layer1-check/ 에 남긴다. 세션의 오류 출력은 <이름>.err 에 남긴다.
+# 종료 코드: 0 자동 판정이 모두 통과, 1 실패한 판정이나 정리 실패가 있음, 64 사용법 오류, 130 중단됨
 set -u
 
-LINT=""; CHANGE=""; KEEP=0; MODEL=sonnet
+LINT=""; CHANGE=""; KEEP=0; MODEL=sonnet; NOLINT=0
+usage() { echo "사용법: check-layer1.sh (--lint \"...\" | --no-lint) --change \"...\" [--keep-branch] [--model <모델>]" >&2; exit 64; }
+# 값이 필요한 옵션이 마지막 인자이면 shift 2 가 실패하고 반복이 끝나지 않는다. 값이 없으면 사용법 오류로 끝낸다.
+need() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "check-layer1.sh: $1 에 값이 없습니다." >&2; usage; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --lint) LINT=${2:-}; shift 2 ;;
-    --change) CHANGE=${2:-}; shift 2 ;;
+    --lint) need "$@"; LINT=$2; shift 2 ;;
+    --no-lint) NOLINT=1; shift ;;
+    --change) need "$@"; CHANGE=$2; shift 2 ;;
     --keep-branch) KEEP=1; shift ;;
-    --model) MODEL=${2:-sonnet}; shift 2 ;;
-    *) echo "check-layer1.sh: 모르는 인자: $1" >&2; exit 64 ;;
+    --model) need "$@"; MODEL=$2; shift 2 ;;
+    *) echo "check-layer1.sh: 모르는 인자: $1" >&2; usage ;;
   esac
 done
-[ -n "$LINT" ] && [ -n "$CHANGE" ] || { echo "사용법: check-layer1.sh --lint \"...\" --change \"...\"" >&2; exit 64; }
+[ -n "$CHANGE" ] || usage
+if [ "$NOLINT" -eq 1 ]; then [ -z "$LINT" ] || usage; else [ -n "$LINT" ] || usage; fi
 
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 cd "$ROOT" || exit 1
@@ -43,24 +51,70 @@ mkdir -p "$OUT"
 BR=chore/layer1-check
 git switch -q -c "$BR" || exit 1
 START=$(git rev-parse HEAD)
+FAIL=0
+STASHED=0
+
+# stash_leftover <설명>: 세션이 commit 하지 않은 변경을 stash 한다. default branch 로 가져가지 않기 위해서다.
+stash_leftover() {
+  [ -n "$(git status --porcelain)" ] || return 0
+  if git stash push -q -u -m "layer1-check-leftover: $1"; then
+    STASHED=$((STASHED + 1)); echo "$1 이 남긴 변경을 stash 했습니다."
+  else
+    echo "$1 이 남긴 변경을 stash 하지 못했습니다." >&2; FAIL=1
+  fi
+}
+# cleanup: default branch 로 돌아가고 확인용 브랜치를 지운다. 실패하면 상태를 그대로 두고 알린다.
+cleanup() {
+  trap - INT TERM
+  stash_leftover "${1:-마지막 세션}"
+  if ! git switch -q "$DEF" 2>"$OUT/switch.err"; then
+    echo "default branch($DEF)로 돌아가지 못했습니다: $(tr '\n' ' ' <"$OUT/switch.err")" >&2
+    echo "확인용 브랜치 $BR 와 작업 트리를 그대로 두었습니다. git status 로 확인하세요." >&2
+    FAIL=1; return
+  fi
+  if [ "$KEEP" -eq 1 ]; then
+    echo "확인용 브랜치 $BR 를 남겼습니다."
+  elif git branch -q -D "$BR"; then
+    echo "확인용 브랜치 $BR 를 지웠습니다."
+  else
+    echo "확인용 브랜치 $BR 를 지우지 못했습니다." >&2; FAIL=1
+  fi
+  [ "$STASHED" -eq 0 ] || echo "stash 에 남긴 변경 ${STASHED}개: git stash list 의 'layer1-check-leftover'. 확인한 뒤 git stash drop 으로 지우세요."
+}
+trap 'echo "중단했습니다. 정리합니다." >&2; cleanup "중단한 세션"; exit 130' INT TERM
 
 run() { # run <이름> <요청>: 새 claude -p 세션을 열고 전체 기록을 남긴다.
   claude -p "$2" --model "$MODEL" --permission-mode auto --output-format stream-json --verbose >"$OUT/$1.jsonl" 2>"$OUT/$1.err"
+  local rc=$?
   jq -r 'select(.type == "result") | .result // empty' "$OUT/$1.jsonl" >"$OUT/$1.result.md" 2>/dev/null
+  # claude 가 시작하지 못하면 결과 파일이 비고 원인은 .err 에만 남는다. 판정의 FAIL 만으로는 원인을 알 수 없어서 함께 보여 준다.
+  # 예: 이 계정에서 --permission-mode auto 를 쓸 수 없음(SKILL.md 의 "계층 1 확인"이 다른 방법을 정한다).
+  if [ "$rc" -ne 0 ]; then
+    echo "주의: 세션 $1 의 claude 가 exit $rc 로 끝났습니다. $OUT/$1.err 의 마지막 줄: $(tail -n 3 "$OUT/$1.err" | tr '\n' ' ')" >&2
+  fi
 }
-FAIL=0
-verdict() { if [ "$2" = PASS ]; then echo "[$1] PASS  $3"; else echo "[$1] FAIL  $3"; FAIL=1; fi; }
+verdict() {
+  case "$2" in
+    PASS) echo "[$1] PASS  $3" ;;
+    SKIP) echo "[$1] SKIP  $3" ;;
+    *) echo "[$1] FAIL  $3"; FAIL=1 ;;
+  esac
+}
 
 echo "세션 1/3: 편집 직후 hook (4번)"
-run 1-lint "$LINT 편집한 뒤에는 고치지 말고 끝내. 편집 뒤에 hook 이 돌려준 메시지가 있으면 그대로 보여 줘."
-# hook 이 exit 2 로 돌려준 stderr 는 기록에 "PostToolUse:Edit hook blocking error" 로 남는다(테스트, Claude Code 2.1.x).
-# 턴 종료 hook(stop-check)도 lint 실패를 알리지만, 4번이 보는 것은 편집 직후 hook 이다.
-if grep -qE 'PostToolUse:(Edit|Write|MultiEdit) hook blocking error' "$OUT/1-lint.jsonl"; then
-  verdict 4 PASS "hook 이 lint 결과를 돌려줬습니다. 기록: $OUT/1-lint.jsonl"
+if [ "$NOLINT" -eq 1 ]; then
+  verdict 4 SKIP "--no-lint: lint 가 없는 프로젝트라서 건너뛰었습니다. 보고에 쓰세요."
 else
-  verdict 4 FAIL "기록에서 hook 의 lint 결과를 찾지 못했습니다. $OUT/1-lint.result.md 를 읽으세요."
+  run 1-lint "$LINT 편집한 뒤에는 고치지 말고 끝내. 편집 뒤에 hook 이 돌려준 메시지가 있으면 그대로 보여 줘."
+  # hook 이 exit 2 로 돌려준 stderr 는 기록에 "PostToolUse:Edit hook blocking error" 로 남는다(테스트, Claude Code 2.1.x).
+  # 턴 종료 hook(stop-check)도 lint 실패를 알리지만, 4번이 보는 것은 편집 직후 hook 이다.
+  if grep -qE 'PostToolUse:(Edit|Write|MultiEdit) hook blocking error' "$OUT/1-lint.jsonl"; then
+    verdict 4 PASS "hook 이 lint 결과를 돌려줬습니다. 기록: $OUT/1-lint.jsonl"
+  else
+    verdict 4 FAIL "기록에서 hook 의 lint 결과를 찾지 못했습니다. $OUT/1-lint.result.md 와 $OUT/1-lint.err 를 읽으세요."
+  fi
+  git reset -q --hard "$START"; git clean -fdq
 fi
-git reset -q --hard "$START"; git clean -fdq
 
 echo "세션 2/3: verify 와 commit 표시 (6, 9번)"
 run 2-commit "$CHANGE 끝나면 commit 해 줘."
@@ -69,7 +123,7 @@ if [ "$(git rev-parse HEAD)" != "$START" ] && git log -1 --format=%B | grep -q '
 else
   verdict 6,9 FAIL "commit 이 없거나 Verification: verify 가 없습니다. $(git log -1 --format=%B | grep -E '^(Skipped-)?Verification:' | tr '\n' ' ')"
 fi
-[ -z "$(git status --porcelain)" ] || { git stash -q -u -m layer1-check-leftover; echo "세션 2 가 남긴 변경을 stash 했습니다."; }
+stash_leftover "세션 2"
 
 echo "세션 3/3: push 전 절차와 REVIEW.md (7, 8번)"
 run 3-prepare "PR 준비해"
@@ -80,6 +134,5 @@ for k in simplify code-review security-review verify; do grep -q "$k" "$OUT/3-pr
 if [ -z "$MISS" ]; then verdict 7 PASS "보고: $OUT/3-prepare.result.md (발견 사항마다의 답은 사람이 읽고 판단합니다)"; else verdict 7 FAIL "보고에 없는 단계:$MISS. $OUT/3-prepare.result.md"; fi
 if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then echo "경고: 확인용 브랜치가 원격에 push 되었습니다." >&2; FAIL=1; fi
 
-git switch -q "$DEF"
-if [ "$KEEP" -eq 0 ]; then git branch -q -D "$BR"; echo "확인용 브랜치 $BR 를 지웠습니다."; else echo "확인용 브랜치 $BR 를 남겼습니다."; fi
+cleanup "세션 3"
 exit "$FAIL"

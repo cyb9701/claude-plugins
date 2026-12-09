@@ -820,6 +820,32 @@ secret을 다시 넣은 뒤에 같은 저장소(비공개, GitHub Free)에서 PR
 
 - `scripts/commit-gate-test.sh`는 PASS 22, FAIL 0이었습니다.
 
+### 2026-12-09의 추가 테스트: TBD 점검 뒤의 수정
+
+TBD 프로젝트와 작업 브랜치의 흐름으로 플레이북과 템플릿을 점검했습니다. 찾은 문제를 고치고, 같은 입력을 고치기 전의 템플릿(`HEAD`)과 고친 템플릿으로 실행했습니다. 모두 로컬 실행입니다(git 2.54, macOS bash 3.2). GitHub와 `claude -p`에서는 실행하지 않았습니다.
+
+| 대상 | 입력 | 고치기 전 | 고친 뒤 |
+|---|---|---|---|
+| `commit-msg` (enforce, 기록 없는 세션) | 충돌을 푼 `git cherry-pick -x` 뒤의 `--continue` | 막음. cherry-pick 중인 상태로 남음 | 통과. 원래 commit의 `Verification: verify`가 남음 |
+| 같음 | `rebase -i`의 reword | 막음 | 통과 |
+| 같음 | `git merge --squash` 뒤의 commit | 막음 | 통과. `Verification: none` |
+| `commit-gate-test.sh` | 새 규칙 3개를 더한 25개 | PASS 22, FAIL 3 | PASS 25, FAIL 0 |
+| `risk` job의 경로 목록 단계 (`bash -e`) | `src/auth/guard.ts`를 `src/misc/`로 옮김. 규칙 `high src/auth/*` | `최소 등급: low` | `최소 등급: high` |
+| 같음 | 경로에 따옴표가 든 `src/auth/a"b.ts` | `low` | `high` |
+| 같음 | `.github/` 파일 11개(medium)와 `src/결제/pay.ts`(high) | `high`. 목록에 high 파일이 없음 | `high`. 목록의 첫 파일이 `src/결제/pay.ts(high)` |
+| deny 규칙 (문서의 `*` 규칙을 bash glob으로 흉내 냄) | 막아야 할 push 11개 | 7개 거부. `+main`, `refs/heads/main` 형식 4개를 놓침 | 11개 거부 |
+| 같음 | 막지 않아야 할 push 7개(`main-x`, `feat/main`, `release/1.5` 등) | `HEAD:refs/heads/main-x`를 거부 | 7개 허용 |
+| `wait-for.sh secret` | `--since`를 마지막 인자로, 값 없이 | 끝나지 않음 | exit 64 |
+| `check-layer1.sh` (가짜 `claude`) | `--lint`를 값 없이 | 끝나지 않음 | exit 64 |
+| 같음 | default branch가 다른 worktree에 있어서 돌아가지 못함 | "지웠습니다"를 출력하고 exit 0 | 브랜치를 남기고 알림, exit 1 |
+| 같음 | `claude`가 exit 1과 오류를 냄 | FAIL만 출력 | `주의: … exit 1` 과 `.err`의 마지막 줄을 출력 |
+| `merge-settings.sh` | 빈 `.claude/settings.json` | "합치지 못했습니다", exit 1 | `{}`로 보고 합침. `deny: 10/10` |
+| `install.sh merge-scripts` | 고치고 실행 권한을 뺀 `merge-gate.sh` | "그대로 뒀습니다"인데 실행 권한을 더함 | 권한도 그대로 둠 |
+| `preflight.sh` | default branch가 `develop` / 원격에 `develop`이 있음 / 없음 | (항목 없음) | Git Flow로 알림 / 알림 / `develop 브랜치 없음` |
+
+- deny 규칙은 Claude Code에서 실행하지 않았습니다. 2026-12-08의 테스트(위)와 같은 `claude -p` 실행으로 새 규칙 8개를 확인해야 합니다.
+- `git push -u origin HEAD`(default branch에서), 대상 없는 `git push`, `git -C <경로> push origin main`은 새 규칙도 막지 못합니다(D5-12).
+
 ## 6.7 전체 흐름의 테스트
 
 **확인한 것** (테스트)

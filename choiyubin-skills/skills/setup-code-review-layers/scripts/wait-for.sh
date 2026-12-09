@@ -6,7 +6,7 @@
 #
 # 사용법 (끝나면 exit 0, 시간이 지나면 exit 124):
 #   wait-for.sh push <브랜치> [초]                    원격의 <브랜치> 가 로컬 <브랜치> 와 같아질 때까지
-#   wait-for.sh secret <소유자>/<저장소> [초] [--since <UTC ISO 시각>]
+#   wait-for.sh secret <소유자>/<저장소> [초] [--since <YYYY-MM-DDTHH:MM:SSZ>]
 #                                                     secret CLAUDE_CODE_OAUTH_TOKEN 이 있을 때까지.
 #                                                     --since 를 주면 그 시각 뒤에 바뀐 경우만 끝으로 본다.
 #   wait-for.sh merge <소유자>/<저장소> <PR 번호> [초]  PR 이 merge 될 때까지. 닫히기만 하면 exit 3.
@@ -32,7 +32,16 @@ case "$MODE" in
     R=${1:?소유자/저장소}; shift
     LIMIT=540; SINCE=""
     while [ $# -gt 0 ]; do
-      case "$1" in --since) SINCE=${2:-}; shift 2 ;; *) LIMIT=$1; shift ;; esac
+      case "$1" in
+        --since)
+          # 값이 없으면 shift 2 가 실패해서 반복이 끝나지 않는다. 형식이 다르면 문자열 비교가 시간 비교가 되지 않는다.
+          case "${2:-}" in
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) SINCE=$2; shift 2 ;;
+            *) echo "wait-for.sh: --since 에는 UTC 시각을 YYYY-MM-DDTHH:MM:SSZ 형식으로 주세요. 예: \$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2; exit 64 ;;
+          esac
+          ;;
+        *) LIMIT=$1; shift ;;
+      esac
     done
     echo "$R 의 secret CLAUDE_CODE_OAUTH_TOKEN 을 기다립니다(최대 ${LIMIT}초)."
     END=$(( $(date +%s) + LIMIT ))

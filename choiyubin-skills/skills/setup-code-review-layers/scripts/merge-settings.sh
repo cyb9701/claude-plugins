@@ -6,7 +6,7 @@
 # 프로젝트의 다른 키(env, model 등)와 이미 있는 항목은 건드리지 않는다.
 #
 # D5-12: "default branch 가 main 이 아니면 규칙의 이름을 바꿉니다."
-# 템플릿의 push 규칙 5개는 main 을 쓴다. --default-branch 를 주면 그 이름으로 바꿔서 넣는다.
+# 템플릿의 push 규칙 8개는 main 을 쓴다. --default-branch 를 주면 그 이름으로 바꿔서 넣는다.
 #
 # 사용법 (프로젝트의 저장소 안에서 실행한다):
 #   merge-settings.sh [--default-branch <이름>] [--dry-run]
@@ -64,6 +64,8 @@ DEST=.claude/settings.json
 CUR='{}'
 if [ -f "$DEST" ]; then
   CUR=$(jq . "$DEST" 2>/dev/null) || { echo "merge-settings.sh: $DEST 를 JSON 으로 읽지 못했습니다. 손으로 합치세요." >&2; exit 1; }
+  # 빈 파일(공백만 있는 파일 포함)은 jq 가 아무것도 출력하지 않고 성공한다. 설정이 없는 파일이므로 {} 로 본다.
+  [ -n "$CUR" ] || CUR='{}'
 fi
 
 # 템플릿의 push 규칙에는 "main" 이 한 번씩 나온다. 그 자리만 바꾼다.
@@ -87,7 +89,7 @@ else
   printf '%s\n' "$OUT" >"$DEST"
 fi
 
-# 6.4 의 3번의 확인 방법: hook 다섯 개와 deny 규칙 일곱 개가 파일에 있다.
+# 6.4 의 3번의 확인 방법: hook 다섯 개와 deny 규칙 열 개가 파일에 있다.
 # hook 은 이벤트, matcher, command 를 묶어서 센다. 템플릿의 두 등록이 같은 command(record-check.sh)를 쓴다.
 printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" --arg b "$BRANCH" 'def triples: [ (.hooks // {}) | to_entries[] | .key as $e | .value[]? | (.matcher // "") as $m | .hooks[]? | [$e, $m, .command] ]; '"$ADJUST"'
   | triples as $have

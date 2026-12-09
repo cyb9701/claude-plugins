@@ -43,12 +43,15 @@ fi
 
 T=""
 cleanup() { T=""; unset T; }
-trap cleanup EXIT INT TERM
+# INT 와 TERM 에서 exit 하지 않으면 Ctrl-C 를 눌러도 read 가 계속 기다리고 다음 단계로 넘어간다.
+trap cleanup EXIT
+trap 'cleanup; echo; echo "중단했습니다." >&2; exit 130' INT TERM
 
 # App 설치 여부는 사용자의 gh 토큰으로 조회할 수 없다(GET /user/installations 는 App 토큰만 받는다). 그래서 사람에게 묻는다.
 echo "[1/5] Claude GitHub App 을 $REPO 에 설치하세요: https://github.com/apps/claude"
 printf '      설치했으면(이미 설치했어도) Enter 를 누르세요. '
-read -r _
+# 입력이 닫히면(Ctrl-D) 승인하지 않은 것으로 보고 멈춘다.
+read -r _ || { echo; echo "입력이 닫혀서 멈췄습니다." >&2; exit 1; }
 if [ "$RUN_SETUP" -eq 1 ]; then
   echo "[2/5] claude setup-token 을 실행합니다. 브라우저에서 승인하면 토큰(sk-ant-oat01-...)이 나옵니다. 토큰을 복사하세요."
   claude setup-token || { echo "claude setup-token 이 실패했습니다." >&2; exit 1; }
@@ -88,5 +91,6 @@ if command -v pbcopy >/dev/null 2>&1; then
   echo "클립보드를 비웠습니다."
 fi
 echo
-gh secret list --repo "$REPO" | grep '^CLAUDE_CODE_OAUTH_TOKEN' || true
+# 이름이 같은 secret 만 본다. CLAUDE_CODE_OAUTH_TOKEN_OLD 같은 이름은 맞지 않게 한다.
+gh secret list --repo "$REPO" | grep -E '^CLAUDE_CODE_OAUTH_TOKEN([[:space:]]|$)' || true
 echo "끝났습니다. 터미널 화면에 토큰이 남아 있으면 지우세요(macOS Terminal, iTerm2: Cmd+K)."

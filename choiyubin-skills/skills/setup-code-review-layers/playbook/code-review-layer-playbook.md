@@ -6,6 +6,7 @@
 |---|---|
 | 상태 | 계층 1–5, 전체 흐름, 부록 A·B를 정했습니다. 테스트의 표와 실행 기록은 [playbook-test-records.md](playbook-test-records.md)에 있습니다. 부록 A와 부록 B는 문서만 읽었고 실행하지 않았습니다. 5.6의 ruleset은 공개 저장소에서 실행했습니다. |
 | 읽는 사람 | 나, 그리고 프로젝트의 에이전트(Claude Code). 에이전트가 읽을 부분은 1.1절의 "계약"입니다. |
+| 브랜치 방식 | Trunk-Based Development(TBD)입니다. trunk는 default branch(보통 `main`) 하나입니다. 작업 브랜치는 trunk에서 자르고, 짧게 쓰고, PR로 trunk에 넣습니다. 계층 1–5는 이 PR에 걸립니다. release 브랜치를 쓰면 trunk에서 cherry-pick한 커밋만 받습니다. release 브랜치는 trunk로 merge하지 않습니다. 그 규칙은 [trunk-based-rules.md](trunk-based-rules.md)에 둡니다. Git Flow처럼 `develop` 같은 통합 브랜치를 오래 두는 방식은 다루지 않습니다. 장치가 default branch 하나를 기준으로 동작하기 때문입니다(deny 규칙, `REVIEW.md`, merge gate). |
 | 전제 | Claude 개인 구독(Max, Ultra), GitHub, 로컬 개발. 혼자 개발하는 것을 기준으로 씁니다. 팀으로 넘어갈 때 바꿀 것은 [부록 B](#부록-b-팀으로-넘어갈-때-바꿀-것)에 둡니다. Claude Team 요금제의 기능은 [부록 A](#부록-a-claude-team-요금제에서-쓸-수-있는-기능)에, GitHub 유료 요금제의 설정은 [5.6](#56-merge를-실제로-막을-수-있는-조건)에 둡니다. |
 | 범위 | 계층 1–5 (PR을 merge하기 전까지). merge 이후(merge 큐, 단계적 배포, 롤백)는 다루지 않습니다. |
 | 형태 | 표준 하나를 적습니다. 설정이 달라지는 조건(예: 공개 저장소)만 "예외"로 따로 적습니다. |
@@ -358,7 +359,7 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 
 | 템플릿 | 프로젝트에 둘 곳 | 하는 일 |
 |---|---|---|
-| [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | hook 다섯 개를 등록합니다. 세 개는 이 절의 hook입니다. 두 개는 [1.6](#16-commit-gate와-commit-표시)의 기록 hook입니다. `permissions.deny`에는 계층 5의 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`, default branch로의 push를 막는 규칙 5개가 있습니다([5.3](#53-merge-명령-scriptsmerge-prsh)). |
+| [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | hook 다섯 개를 등록합니다. 세 개는 이 절의 hook입니다. 두 개는 [1.6](#16-commit-gate와-commit-표시)의 기록 hook입니다. `permissions.deny`에는 계층 5의 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`, default branch로의 push를 막는 규칙 8개가 있습니다([5.3](#53-merge-명령-scriptsmerge-prsh)). |
 | [templates/.claude/hooks/post-edit.sh](templates/.claude/hooks/post-edit.sh) | `.claude/hooks/post-edit.sh` | 편집한 파일에 `check.sh format`과 `check.sh lint`를 실행합니다. |
 | [templates/.claude/hooks/stop-check.sh](templates/.claude/hooks/stop-check.sh) | `.claude/hooks/stop-check.sh` | 상태를 기록합니다. 턴이 끝날 때 바뀐 파일에 `check.sh format`과 `check.sh lint`를 실행하고, `check.sh typecheck --since <commit>`과 `check.sh test --since <commit>`을 실행합니다. |
 
@@ -995,7 +996,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 
 - gate를 만드는 직접적인 방법은 `git commit`에 대한 `PreToolUse` hook입니다. 그 hook이 프로젝트 설정에 있으면 watch가 시작되지 않습니다. (문서)
 - 이 구현의 hook 두 개는 기록만 합니다. 명령을 승인하거나 막지 않습니다. 막는 일은 git이 합니다.
-- 이 구성에서 watch가 시작되는지는 실행하지 못했습니다. 문서가 원인으로 드는 것은 명령을 승인할 수 있는 hook(`PreToolUse`, `PermissionRequest`)과 watch에 필요한 명령을 막는 deny 규칙입니다. 템플릿의 deny 규칙(merge 명령 2개, default branch로의 push 5개)이 watch를 막는지도 실행하지 못했습니다. watch는 PR 브랜치에 push하므로 push 규칙에는 맞지 않을 것으로 추정합니다. ([/ship 문제 해결](https://code.claude.com/docs/ko/ship-command-troubleshooting))
+- 이 구성에서 watch가 시작되는지는 실행하지 못했습니다. 문서가 원인으로 드는 것은 명령을 승인할 수 있는 hook(`PreToolUse`, `PermissionRequest`)과 watch에 필요한 명령을 막는 deny 규칙입니다. 템플릿의 deny 규칙(merge 명령 2개, default branch로의 push 8개)이 watch를 막는지도 실행하지 못했습니다. watch는 PR 브랜치에 push하므로 push 규칙에는 맞지 않을 것으로 추정합니다. ([/ship 문제 해결](https://code.claude.com/docs/ko/ship-command-troubleshooting))
 
 **파일**
 
@@ -1004,7 +1005,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 | [templates/.claude/hooks/record-check.sh](templates/.claude/hooks/record-check.sh) | `.claude/hooks/record-check.sh` | `code-review`와 `verify`의 실행을 세션의 기록 파일에 씁니다. |
 | [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | `UserPromptExpansion`과 `PostToolUse`(`Skill`)에 위 스크립트를 등록합니다. 1.2의 hook과 같은 파일입니다. |
 | [templates/.githooks/commit-msg](templates/.githooks/commit-msg) | `.githooks/commit-msg` | trailer를 붙이고 gate를 실행합니다. |
-| [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh) | `scripts/commit-gate-test.sh` | 위 두 스크립트의 규칙 22개를 임시 저장소에서 확인합니다. |
+| [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh) | `scripts/commit-gate-test.sh` | 위 두 스크립트의 규칙 25개를 임시 저장소에서 확인합니다. |
 | `CLAUDE.md`의 "commit" 절 | [templates/CLAUDE.md](templates/CLAUDE.md) | `Skipped-Verification:`을 쓰는 경우, `Verification:` 줄을 직접 쓰지 않는다, `--no-verify`를 쓰지 않는다. |
 
 `record-check.sh`는 `jq`가 필요합니다. 두 hook은 git 2.31 이상이 필요합니다(`git rev-parse --path-format`).
@@ -1016,7 +1017,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 1. `record-check.sh`, `commit-msg`, `commit-gate-test.sh`를 위 표의 위치에 복사하세요.
 2. `chmod +x .claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh`를 실행하세요.
 3. `git config core.hooksPath .githooks`를 실행하세요(D1-10). 이 설정은 commit되지 않습니다. clone마다 한 번 실행하세요.
-4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 22, FAIL 0`인지 확인하세요.
+4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 25, FAIL 0`인지 확인하세요.
 5. 파일을 commit하세요. 이 commit의 메시지 끝에 `Verification: none`이 붙었는지 `git log -1`로 확인하세요.
 6. 새 Claude 세션에서 작은 코드 변경을 시키고 commit하게 하세요. `git log -1`에 `Verification: verify`가 있는지 확인하세요.
 
@@ -1060,13 +1061,13 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 
 **예외**
 
-- **`git merge`와 `git pull`의 merge commit**: commit gate는 표시만 하고 막지 않습니다. enforce에서 막으면 저장소가 merge 중인 상태로 남기 때문입니다. 충돌을 손으로 푼 코드는 계층 3의 리뷰가 봅니다. (로컬 실행으로 확인)
+- **`git merge`와 `git pull`의 merge commit**: commit gate는 표시만 하고 막지 않습니다. enforce에서 막으면 저장소가 merge 중인 상태로 남기 때문입니다. 충돌을 손으로 푼 코드는 계층 3의 리뷰가 봅니다. `git merge --squash` 뒤의 commit도 같습니다. 이때는 `MERGE_HEAD` 대신 `SQUASH_MSG`가 있습니다. (로컬 실행으로 확인, `commit-gate-test.sh`)
 - **`core.hooksPath`를 설정하지 않은 clone**: hook이 실행되지 않습니다. commit에 trailer가 없습니다. `none`과 다릅니다. trailer가 없는 commit은 "hook이 실행되지 않은 commit"입니다.
 - **Git LFS를 쓰는 저장소**: `core.hooksPath`를 바꾸면 `.git/hooks/`에 있는 LFS의 hook이 실행되지 않습니다. 테스트에서 push는 성공했고 LFS 객체는 원격에 올라가지 않았습니다. LFS hook 네 개(`pre-push`, `post-checkout`, `post-commit`, `post-merge`)를 `git lfs update --manual`이 출력하는 대로 `.githooks/`에 만드세요. 테스트는 삭제한 pre-push 템플릿에 `git lfs pre-push` 줄을 넣은 구성으로 했습니다. LFS hook만 둔 구성은 실행하지 않았습니다. ([git-lfs-update](https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-update.adoc), [테스트 기록 1.6](playbook-test-records.md#16-commit-gate와-commit-표시))
 - **다른 도구가 git hook을 관리하는 프로젝트**: 예는 husky와 lefthook입니다. 두 방법을 함께 쓰지 마세요. 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부르세요. 실행하지 않았습니다.
 - **Claude가 hook 파일을 고칠 수 있습니다**: `.husky`와 `lefthook.yml`은 Claude Code의 보호된 경로입니다. `.githooks`는 그 목록에 없습니다. `acceptEdits` mode에서 Claude는 묻지 않고 `.githooks/commit-msg`를 고칠 수 있습니다. hook 파일의 변경은 PR의 diff에서 확인하세요. `.github/risk-paths`가 `.githooks/`의 최소 등급을 medium으로 올립니다(5.1). ([권한 모드: 보호된 경로](https://code.claude.com/docs/ko/permission-modes#protected-paths))
-- **squash merge**: PR을 squash로 merge하면 브랜치의 commit들이 commit 하나가 됩니다. 그 commit의 메시지는 GitHub가 만듭니다. commit이 하나인 PR을 squash로 merge하면 `main`의 commit 메시지에 `Verification:` 줄이 남았습니다(테스트, 2회). commit이 여러 개인 PR은 실행하지 않았습니다. 표시는 merge 전의 브랜치에서 보세요.
-- **`git rebase`, `git cherry-pick`**: 메시지를 다시 쓰지 않는 한 hook이 실행되지 않습니다. 원래 commit의 trailer가 그대로 남습니다.
+- **squash merge**: PR을 squash로 merge하면 브랜치의 commit들이 commit 하나가 됩니다. 그 commit의 메시지는 GitHub가 만듭니다. commit이 하나인 PR을 squash로 merge하면 `main`의 commit 메시지에 `Verification:` 줄이 남았습니다(테스트, 2회). commit이 여러 개인 PR은 GitHub에서 실행하지 않았습니다. GitHub의 본문 형식을 가정하고 로컬에서 흉내 냈습니다. 그 결과 마지막 commit의 trailer만 trailer로 읽혔습니다(2026-12-09). 그래서 `main`의 표시는 PR 전체를 나타내지 않을 수 있습니다. 표시는 PR의 commit에서 보세요: `gh pr view <번호> --json commits`. `merge-pr.sh`가 merge한 뒤에 브랜치를 지우기 때문에 로컬의 `git log`로는 볼 수 없습니다.
+- **`git rebase`, `git cherry-pick`, `git revert`**: 충돌이 없으면 git이 hook을 실행하지 않습니다. `cherry-pick -e`로 메시지를 고쳐도 실행하지 않습니다. 충돌을 푼 뒤의 `--continue`와 `rebase -i`의 reword는 hook을 실행합니다. 이때 hook은 메시지를 바꾸지 않고 막지 않습니다. `CHERRY_PICK_HEAD`, `REVERT_HEAD`, rebase 중의 폴더로 판단합니다. 그래서 충돌과 관계없이 원래 commit의 trailer가 그대로 남습니다. 막으면 저장소가 cherry-pick이나 rebase 중인 상태로 남습니다. TBD의 release 브랜치는 trunk의 commit을 cherry-pick으로 받습니다([trunk-based-rules.md](trunk-based-rules.md)). 충돌을 손으로 푼 코드는 계층 3의 리뷰가 봅니다. rebase 중에 멈춘 곳에서 하는 `git commit --amend`도 같은 이유로 막지 않습니다. `git revert`의 commit은 새 메시지를 쓰므로 trailer가 없습니다. (`commit-gate-test.sh`, git 2.54)
 - **`git commit --amend`**: hook이 다시 실행됩니다. Claude 세션에서 amend하면 trailer가 그 세션의 기록으로 바뀝니다. (테스트)
 - **기록 파일**: `.git/claude-verification/`의 `session-*` 파일은 지워지지 않습니다. 세션마다 수십 바이트입니다. 폴더를 지워도 됩니다. 지우면 열려 있는 세션의 기록도 없어집니다.
 - **플러그인의 `code-review` skill**: 이름이 `<플러그인>:code-review`입니다. 기록하지 않습니다. 번들 `/code-review`만 기록합니다.
@@ -1076,7 +1077,7 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 
 **확인한 것** (테스트)
 
-- [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh)를 실행했습니다. 22개가 모두 통과했습니다(git 2.54).
+- [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh)를 실행했습니다. 22개가 모두 통과했습니다(git 2.54). 2026-12-09에 cherry-pick, rebase, `merge --squash`의 규칙 3개를 더했습니다. 25개가 모두 통과했습니다(git 2.54).
 - Claude Code의 hook 입력(2.1.336): 내가 입력한 `/code-review`는 `UserPromptExpansion` hook에 `command_name`으로 왔습니다. Claude가 Skill 도구로 호출한 skill은 `PostToolUse` hook에 `tool_input.skill`로 왔습니다. `commit-msg` hook 안의 `CLAUDE_CODE_SESSION_ID`는 그 세션의 `session_id`와 같았습니다.
 - observe: 코드 commit에 `Verification: verify`가 붙었습니다. "PR 준비해" 뒤의 commit에 `Verification: code-review, verify`가 붙었습니다. 문서만 바꾼 commit에는 Claude가 `Skipped-Verification:`을 썼습니다.
 - enforce: 첫 commit이 막히자 Claude가 `/code-review medium`을 실행하고 다시 commit했습니다. `--no-verify`를 쓰지 않았습니다.
@@ -1424,7 +1425,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | push 뒤의 리뷰는 바뀐 부분에 집중합니다. | 다릅니다. PR 전체를 다시 리뷰합니다. | [문서](https://code.claude.com/docs/ko/code-review-pull-requests#what-a-later-review-covers), 테스트 |
 | PR의 내용이 바뀌지 않은 push는 건너뜁니다. | 다릅니다. 다시 리뷰합니다. | [문서](https://code.claude.com/docs/ko/code-review-pull-requests#when-a-push-keeps-the-earlier-result), 테스트 |
 | 여러 에이전트가 찾고 다른 에이전트가 검증합니다. | 다릅니다. 에이전트 하나가 리뷰합니다. | 블로그, 테스트 |
-| 열린 지적이 있으면 merge하지 않습니다. 블로그의 팀은 저장소 규칙으로 막습니다. 관리형 Code Review는 스스로 막지 않습니다. | 열린 스레드가 있으면 `merge:blocked`입니다. `scripts/merge-pr.sh`가 merge하지 않습니다([5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)). | 블로그, [문서](https://code.claude.com/docs/ko/code-review-pull-requests#respond-to-findings), 결정 |
+| 열린 지적이 있으면 merge하지 않습니다. 블로그는 "A PR can't merge while any finding … is still open"이라고 씁니다. 막는 장치는 쓰지 않았습니다. 도입 목록은 "require every review thread resolved before merge"를 권합니다. 관리형 Code Review는 스스로 막지 않습니다. | 열린 스레드가 있으면 `merge:blocked`입니다. `scripts/merge-pr.sh`가 merge하지 않습니다([5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)). | 블로그, [문서](https://code.claude.com/docs/ko/code-review-pull-requests#respond-to-findings), 결정 |
 | 버그의 종류를 지적합니다. 작성자가 한 줄이 아니라 같은 종류를 모두 고치게 합니다. | 만들지 않았습니다. 번들 `/code-review`의 동작에 맡깁니다. | 블로그 |
 
 ### 3.1 리뷰 workflow: .github/workflows/claude-code-review.yml
@@ -1821,7 +1822,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | low의 자동 merge | 하지 않습니다. 블로그는 엄격하게 시작하고 근거가 쌓이면 풀라고 씁니다. | D5-9 |
 | Claude Team 요금제에서 바꿀 것 | [부록 A](#부록-a-claude-team-요금제에서-쓸-수-있는-기능)에 적습니다. | D5-10 |
 | Claude의 `gh pr merge` | `.claude/settings.json`의 deny 규칙 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`로 막습니다. `CLAUDE.md`의 지침도 둡니다. | D5-11 |
-| Claude의 default branch 직접 push | deny 규칙 5개로 막습니다: `Bash(git push * main)`, `Bash(git push * main *)`, `Bash(git push *:main)`, `Bash(git push *:main *)`, `Bash(git push *:refs/heads/main*)`. git hook은 쓰지 않습니다. `main`에 있을 때 대상 없이 실행한 `git push`는 막지 못합니다. default branch가 `main`이 아니면 규칙의 이름을 바꿉니다. | D5-12 |
+| Claude의 default branch 직접 push | deny 규칙 8개로 막습니다: `Bash(git push * main)`, `Bash(git push * main *)`, `Bash(git push * +main)`, `Bash(git push * +main *)`, `Bash(git push *:main)`, `Bash(git push *:main *)`, `Bash(git push *refs/heads/main)`, `Bash(git push *refs/heads/main *)`. git hook은 쓰지 않습니다. 규칙은 명령의 글자를 봅니다. 그래서 아래 형식은 막지 못합니다. 대상 없이 실행한 `git push`, `main`에 있을 때 실행한 `git push -u origin HEAD`, `git -C <경로> push origin main`. 이 형식까지 막는 장치는 GitHub의 `pull_request` 규칙입니다([5.6](#56-merge를-실제로-막을-수-있는-조건)). `main-x`, `feat/main` 같은 이름은 막지 않습니다. default branch가 `main`이 아니면 규칙의 이름을 바꿉니다. | D5-12 |
 
 **블로그와의 대응**
 
@@ -1900,7 +1901,9 @@ high src/billing/*
 
 **예외**
 
-- **한글 경로와 마지막 줄**: 경로 목록 단계는 `git -c core.quotePath=false`로 바뀐 파일을 읽습니다. 이 옵션이 없으면 `src/결제/*` 같은 패턴이 맞지 않습니다. `.github/risk-paths`의 마지막 줄에 줄바꿈이 없어도 그 규칙을 읽습니다. (로컬 실행으로 확인)
+- **한글 경로와 마지막 줄**: 경로 목록 단계는 `git diff -z`로 바뀐 파일을 읽습니다. `-z`가 없으면 git이 한글, 따옴표, 백슬래시가 든 경로를 따옴표로 감쌉니다. 그러면 `src/결제/*` 같은 패턴이 맞지 않습니다. `.github/risk-paths`의 마지막 줄에 줄바꿈이 없어도 그 규칙을 읽습니다. (로컬 실행으로 확인)
+- **옮긴 파일**: 경로 목록 단계는 `--no-renames`로 옛 경로와 새 경로를 모두 봅니다. 이 옵션이 없으면 git이 새 경로만 출력합니다. 그러면 `high` 경로 밖으로 옮긴 파일이 최소 등급을 피합니다. (로컬 실행으로 확인, 2026-12-09)
+- **댓글의 파일 목록**: 파일 10개까지만 적습니다. `high` 파일을 먼저 적어서 등급을 정한 파일이 목록에서 빠지지 않게 합니다. 파일 하나가 여러 규칙에 맞으면 높은 등급 하나로 셉니다. (로컬 실행으로 확인, 2026-12-09)
 - **PR이 Code Review workflow 파일을 고칠 때**: `risk` job이 실패해서 등급이 정해지지 않습니다. 라벨과 merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다(D5-7).
 - **분류기가 다른 이유로 실패할 때**: 실패한 job을 다시 실행하세요.
 - **`.github/risk-paths`가 base 브랜치에 없을 때**: 최소 등급은 low입니다. 분류기의 등급만 씁니다.
@@ -2253,7 +2256,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 |---|---|---|---|---|
 | 1 | 나 | 프로젝트 폴더에서 `git remote set-head origin -a`를 실행하세요. `/security-review`가 `origin/HEAD`를 씁니다. | `git rev-parse --verify origin/HEAD`가 오류 없이 끝납니다. | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | 2 | Claude | 1.1의 "에이전트에게 줄 요청문"대로 `scripts/check.sh`와 `CLAUDE.md`의 "명령" 절을 만듭니다. 요청문은 내가 줍니다. | 내가 1.1의 "내가 확인할 것" 1–6번을 봅니다. | [1.1](#11-검사-명령-scriptschecksh) |
-| 3 | 나 | `templates/.claude/settings.json`을 `.claude/settings.json`으로 복사하세요. 파일이 이미 있으면 `hooks` 키와 `permissions.deny`의 항목을 합치세요. | hook 다섯 개와 deny 규칙 일곱 개(merge 명령 2개, default branch로의 push 5개)가 파일에 있습니다. | [1.2](#12-claude-code-hook), [1.6](#16-commit-gate와-commit-표시), [5.3](#53-merge-명령-scriptsmerge-prsh) |
+| 3 | 나 | `templates/.claude/settings.json`을 `.claude/settings.json`으로 복사하세요. 파일이 이미 있으면 `hooks` 키와 `permissions.deny`의 항목을 합치세요. | hook 다섯 개와 deny 규칙 열 개(merge 명령 2개, default branch로의 push 8개)가 파일에 있습니다. | [1.2](#12-claude-code-hook), [1.6](#16-commit-gate와-commit-표시), [5.3](#53-merge-명령-scriptsmerge-prsh) |
 | 4 | 나 | 1.2의 설정 절차로 편집 직후 hook과 턴 종료 hook을 넣으세요. | lint 규칙을 어기는 코드를 Claude에게 쓰게 하면 hook이 실행됩니다(1.2의 설정 절차 5번). | [1.2](#12-claude-code-hook) |
 | 5 | Claude | [templates/CLAUDE.md](templates/CLAUDE.md)의 "commit", "push 전 절차", "PR 작성", "리뷰 규칙" 절을 프로젝트의 `CLAUDE.md`에 넣습니다. | 프로젝트의 `CLAUDE.md`에 2번의 "명령" 절과 이 네 절이 있습니다. | [1.3](#13-앱-실행-확인-verify), [1.4](#14-push-전-리뷰-simplify-code-review-security-review), [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd), [1.6](#16-commit-gate와-commit-표시), [2.4](#24-pr을-여는-방법) |
 | 6 | 나 | 1.3의 설정 절차로 `verify` skill을 만들고 commit하세요. | 새 세션의 commit 전에 Claude가 `verify` skill을 호출합니다(1.3의 설정 절차 8번). | [1.3](#13-앱-실행-확인-verify) |
@@ -2330,7 +2333,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | 블로그의 내용 | 이 플레이북 | 출처 |
 |---|---|---|
 | 계층 6: merge 큐, feature flag, 단계적 배포 | 다루지 않습니다. | [블로그: 6절](https://claude.dev/blog/solving-code-review-at-anthropic/#6-merge-queue-flags-and-a-gradual-release) |
-| 계층 7: 빠른 감지, 빠른 롤백 | 다루지 않습니다. PR 템플릿의 "How to revert" 항목만 있습니다(2.3). | [블로그: 7절](https://claude.dev/blog/solving-code-review-at-anthropic/#7-fast-detection-fast-rollback) |
+| 빠른 감지, 빠른 롤백. 블로그의 그림은 계층 여섯 개 아래에 롤백을 둡니다("Six layers of checks, with rollback under them"). | 다루지 않습니다. PR 템플릿의 "How to revert" 항목만 있습니다(2.3). | [블로그: 7절](https://claude.dev/blog/solving-code-review-at-anthropic/#7-fast-detection-fast-rollback) |
 | 사고와 revert로 리뷰어를 다시 평가하기, 사람이 쓴 시간 재기 | 다루지 않습니다. | [블로그: Merge and after](https://claude.dev/blog/solving-code-review-at-anthropic/#merge-and-after) |
 | 두 번째 분류기. 등급과 따로 이 변경에 사람이 더 필요한지 묻습니다. | 만들지 않았습니다. `.github/risk-paths`가 경로로 최소 등급을 올립니다(5.1). | [블로그: 5절](https://claude.dev/blog/solving-code-review-at-anthropic/#5-human-approval-scaled-by-risk) |
 | 신뢰하는 작성자의 목록 | 혼자 개발할 때는 작성자가 나 하나입니다. [부록 B](#부록-b-팀으로-넘어갈-때-바꿀-것)에서 다룹니다. | 블로그: 5절 |

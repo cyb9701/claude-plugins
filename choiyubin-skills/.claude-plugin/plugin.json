@@ -1,7 +1,7 @@
 {
   "name": "choiyubin-skills",
   "description": "Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup.",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": {
     "name": "cyb9701",
     "email": "cyb9701@gmail.com"

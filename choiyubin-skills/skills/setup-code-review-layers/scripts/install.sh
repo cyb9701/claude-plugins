@@ -68,6 +68,7 @@ for g in "$@"; do
   for f in $(files_of "$g"); do
     src="$TPL/$f"
     [ -f "$src" ] || { echo "install.sh: 템플릿이 없습니다: $src" >&2; exit 1; }
+    keep=0
     if [ ! -e "$f" ]; then
       mkdir -p "$(dirname "$f")" && cp "$src" "$f" || exit 1
       echo "복사    $f"
@@ -78,10 +79,11 @@ for g in "$@"; do
       echo "덮어씀  $f"
     else
       echo "다름    $f  (그대로 뒀습니다. 비교: diff \"$src\" \"$f\")"
-      differs=1
+      differs=1; keep=1
     fi
     # hook 과 스크립트는 실행 권한이 있어야 한다. cp 는 권한을 옮기지 않을 수 있다.
-    case "$f" in *.sh | .githooks/*) chmod +x "$f" ;; esac
+    # "그대로 뒀습니다"라고 알린 파일은 권한도 바꾸지 않는다.
+    [ "$keep" -eq 1 ] || case "$f" in *.sh | .githooks/*) chmod +x "$f" ;; esac
   done
 done
 [ "$differs" -eq 0 ] || exit 3

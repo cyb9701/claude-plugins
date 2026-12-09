@@ -33,11 +33,25 @@ pr=${1:-}
 [ -n "$pr" ] || usage
 shift
 reason=""
-if [ "${1:-}" = "--reviewed-by-me" ]; then
-  reason=${2:-}
-  [ -n "$reason" ] || usage
-  shift 2
-fi
+# --reviewed-by-me 는 gh pr merge 옵션의 앞이나 뒤 어디에 와도 받는다.
+# 받지 못하면 gh pr merge 에 그대로 넘어가서, 등급 확인을 마친 뒤에 merge 가 실패한다.
+# sh 에는 배열이 없다. 인자를 하나씩 보고, 남길 인자는 목록의 끝으로 옮긴다. 한 바퀴 돌면 남길 인자만 원래 순서로 남는다.
+n=$#
+while [ "$n" -gt 0 ]; do
+  case "$1" in
+    --reviewed-by-me)
+      [ "$n" -ge 2 ] && [ -n "${2:-}" ] || usage
+      reason=$2
+      shift 2
+      n=$((n - 2))
+      ;;
+    *)
+      set -- "$@" "$1"
+      shift
+      n=$((n - 1))
+      ;;
+  esac
+done
 [ "$#" -gt 0 ] || set -- --squash --delete-branch
 
 # 블로그의 규칙: 에이전트의 승인은 사람의 승인으로 세지 않는다.

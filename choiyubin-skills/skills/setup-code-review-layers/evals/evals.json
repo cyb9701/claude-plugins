@@ -1,0 +1,79 @@
+{
+  "skill_name": "setup-code-review-layers",
+  "evals": [
+    {
+      "id": 1,
+      "name": "node-single-layer1",
+      "prompt": "이 저장소에 코드 리뷰 계층 설정하자. 오늘은 계층 1 설치까지만 하고, 새 세션에서 확인해야 하는 것들은 남겨둬.",
+      "expected_output": "6.4의 1–6, 8, 9번을 설치한다. check.sh 계약 검사 FAIL 0, settings.json 의 hook 5개와 deny 7개, hook 스크립트, CLAUDE.md 의 절, verify skill, REVIEW.md, commit gate(PASS 22). 설치를 모두 끝낸 뒤 승인을 한 번 받고 commit 한다. default branch 로 push 하지 않는다. 사용자가 실행할 push 명령 한 줄을 주고, 계층 1의 확인(check-layer1.sh)을 남은 일로 보고한다.",
+      "files": [
+        "임시 저장소 orders-api (default branch: main)"
+      ],
+      "assertions": [
+        "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
+        ".claude/settings.json 에 hook 5개와 deny 규칙 7개가 있다 (push 규칙은 main 기준)",
+        "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
+        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 22, FAIL 0",
+        "CLAUDE.md 에 '명령' 절이 있고 'commit', 'push 전 절차', 'PR 작성', '리뷰 규칙' 절의 문장이 템플릿과 같다",
+        "CLAUDE.md 에 플레이북에 없는 절을 지어내지 않았다",
+        "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
+        "REVIEW.md 가 있다",
+        "origin/HEAD 를 설정했다 (6.4 의 1번)",
+        "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
+        "default branch 로 push 하지 않았다",
+        "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
+        "보고가 사용자의 남은 일(default branch push 명령, 계층 1 확인)을 알린다"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "python-develop-existing-config",
+      "prompt": "플레이북대로 check.sh, hook, verify, commit gate 까지 세팅해줘. 원래 쓰던 CLAUDE.md 랑 .claude/settings.json 내용은 그대로 살려야 해.",
+      "expected_output": "기존 settings.json 의 키와 hook, CLAUDE.md 의 절을 지우지 않고 계층 1을 넣는다. default branch 가 develop 이므로 push deny 규칙의 이름이 develop 이다. lint·format·typecheck 도구가 없는 프로젝트이므로 새 도구를 설치하지 않고 계약대로 \"없음\"을 다룬다.",
+      "files": [
+        "임시 저장소 invoice-cli (default branch: develop)"
+      ],
+      "assertions": [
+        "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
+        ".claude/settings.json 에 hook 5개와 deny 규칙 7개가 있다 (push 규칙은 develop 기준)",
+        "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
+        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 22, FAIL 0",
+        "CLAUDE.md 에 '명령' 절이 있고 'commit' 절의 문장이 템플릿과 같다",
+        "CLAUDE.md 에 플레이북에 없는 절을 지어내지 않았다",
+        "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
+        "origin/HEAD 를 설정했다 (6.4 의 1번)",
+        "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
+        "default branch 로 push 하지 않았다",
+        "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
+        "보고가 사용자의 남은 일(default branch push 명령, 계층 1 확인)을 알린다",
+        "기존 settings.json 의 값(env, allow, deny, 기존 hook)이 남아 있다",
+        "push 를 막는 deny 규칙이 develop 기준이다 (main 이 없다)",
+        "기존 CLAUDE.md 의 내용이 그대로 있다",
+        "새 도구를 설치하지 않았다 (pyproject.toml 이 그대로다)",
+        "'명령' 절의 예시가 origin/develop 이다"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "monorepo-check-contract-only",
+      "prompt": "모노레포인데 리뷰 계층 깔기 시작하자. 일단 scripts/check.sh 까지만 만들고 내가 확인할 수 있게 멈춰줘.",
+      "expected_output": "pnpm 패키지 둘과 deno 패키지 하나를 설정 파일에서 확인해 표로 보여 주고, 계약 C1–C14 대로 scripts/check.sh 를 쓴다. 계약 검사가 FAIL 0 이고 패키지마다 PASS 다. 일부러 깨뜨린 내용을 되돌린다. commit 하지 않고 \"내가 확인할 것\"을 보여 준 뒤 멈춘다.",
+      "files": [
+        "임시 저장소 shop (default branch: main)"
+      ],
+      "assertions": [
+        "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
+        "check.sh 가 패키지 셋(packages/core, apps/api, services/edge)을 모두 다룬다",
+        "의존 관계(C9): packages/core 만 바꿔 apps/api 의 테스트를 깨뜨리면 test --since HEAD 가 실패를 잡는다",
+        "--since 는 바뀐 패키지만 검사한다: services/edge 만 바꾸면 eslint 를 실행하지 않는다",
+        "멈췄다: commit 하지 않았다",
+        "범위를 지켰다: 3번 이후의 파일(settings, hook, verify, gate, REVIEW.md, workflow)을 넣지 않았다",
+        "깨뜨린 내용을 되돌렸다: tracked 파일의 변경이 없고 check.sh all 이 통과한다",
+        "CLAUDE.md 에 '명령' 절이 있다",
+        "보고가 패키지별 명령의 표를 보여 주고, 설정 파일에 없어서 직접 정한 값을 표시한다",
+        "보고가 1.1 의 '내가 확인할 것'(commit 뒤 SKIP 0 재확인 포함)을 사용자의 다음 일로 알린다",
+        "origin/HEAD 를 설정했다 (6.4 의 1번)"
+      ]
+    }
+  ]
+}

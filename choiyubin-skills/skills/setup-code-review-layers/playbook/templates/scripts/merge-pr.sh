@@ -1,0 +1,132 @@
+#!/bin/sh
+# 사람이 PR 을 merge 하는 명령이다. 계층 5 의 승인은 이 명령을 실행하는 것이다.
+#
+# GitHub Free 의 비공개 저장소에서는 ruleset 과 branch protection 을 쓸 수 없다.
+# GitHub 는 check 가 실패했거나 리뷰 지적이 열려 있는 PR 의 merge 를 막지 않는다. 그래서 merge 를 이 명령으로만 한다.
+# GitHub 는 작성자가 자기 PR 을 승인하는 것도 허용하지 않는다. 혼자 개발할 때는 이 명령의 실행이 승인을 대신한다.
+#
+# 순서:
+#   1. scripts/merge-gate.sh 로 조건을 판정한다. 조건을 채우지 못하면 merge 하지 않는다.
+#   2. 위험 등급에 맞는 확인을 받는다.
+#        low     확인 없이 merge 한다. 자동 검사가 통과했다.
+#        medium  사람이 PR 본문과 리뷰 지적을 읽었는지 묻는다.
+#        high    사람이 diff 전체를 읽었는지 묻는다. 확인 문구를 입력해야 한다.
+#   3. 판정한 commit 만 merge 한다.
+#
+# 사용법: scripts/merge-pr.sh <PR 번호> [--reviewed-by-me "<이유>"] [gh pr merge 옵션...]
+#   옵션이 없으면 --squash --delete-branch 로 merge 한다.
+#   --reviewed-by-me  AI 리뷰를 받을 수 없는 PR 을 사람의 리뷰로 merge 한다. 예: workflow 파일을 고친 PR.
+#                     CI 와 열린 스레드는 그대로 본다. 등급은 high 로 다룬다. 이유를 PR 에 댓글로 남긴다.
+set -u
+
+# check 가 끝나기를 기다리는 시간(초). 리뷰는 보통 몇 분 안에 끝난다.
+WAIT_SECONDS=${MERGE_PR_WAIT_SECONDS:-1200}
+# check 가 아직 보이지 않을 때 기다리는 시간(초). PR 을 연 직후와 job 이 다음 job 으로 넘어가는 사이에는 check 가 없다.
+MISSING_GRACE=90
+
+usage() {
+  echo '사용법: scripts/merge-pr.sh <PR 번호> [--reviewed-by-me "<이유>"] [gh pr merge 옵션...]' >&2
+  exit 64
+}
+
+pr=${1:-}
+[ -n "$pr" ] || usage
+shift
+reason=""
+if [ "${1:-}" = "--reviewed-by-me" ]; then
+  reason=${2:-}
+  [ -n "$reason" ] || usage
+  shift 2
+fi
+[ "$#" -gt 0 ] || set -- --squash --delete-branch
+
+# 블로그의 규칙: 에이전트의 승인은 사람의 승인으로 세지 않는다.
+# 에이전트가 실행하는 명령에는 터미널이 없다. 사람이 터미널에서 실행할 때만 진행한다.
+if [ ! -t 0 ]; then
+  echo "merge 하지 않음: 이 명령은 사람이 터미널에서 직접 실행합니다." >&2
+  exit 1
+fi
+
+gate="$(dirname "$0")/merge-gate.sh"
+
+# 판정한 commit 과 merge 하는 commit 이 같아야 한다. 기다리는 동안 새 commit 이 오면 merge 를 거부하게 한다.
+head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || exit 1
+
+# --reviewed-by-me 는 정해진 조건 밖의 merge 다. 그 판정을 라벨로 붙이지 않는다.
+run_gate() {
+  if [ -n "$reason" ]; then
+    sh "$gate" "$pr" --no-ai-review
+  else
+    sh "$gate" "$pr" "$@"
+  fi
+}
+
+# check 가 끝날 때까지 기다린다. 실패한 check 가 있으면 바로 멈춘다.
+waited=0
+missing_since=""
+while :; do
+  out=$(run_gate)
+  status=$?
+  [ "$status" -eq 3 ] || break
+  # 실행 중인 check 가 하나도 없고 보이지 않는 check 만 있으면, 그 check 는 오지 않을 수 있다.
+  if printf '%s\n' "$out" | grep -q ' = pending$'; then
+    missing_since=""
+  else
+    [ -n "$missing_since" ] || missing_since=$waited
+    [ $((waited - missing_since)) -lt "$MISSING_GRACE" ] || break
+  fi
+  [ "$waited" -lt "$WAIT_SECONDS" ] || break
+  [ "$waited" -gt 0 ] || echo "check 가 끝나기를 기다립니다."
+  sleep 10
+  waited=$((waited + 10))
+done
+
+# 마지막 판정을 라벨로도 붙인다. 손으로 스레드를 닫은 뒤에는 라벨이 낡아 있을 수 있다.
+out=$(run_gate --label)
+status=$?
+printf '%s\n' "$out"
+if [ "$status" -ne 0 ]; then
+  echo "merge 하지 않음." >&2
+  exit 1
+fi
+
+tier=$(printf '%s\n' "$out" | awk '$1 == "risk:" { print $2 }')
+# AI 리뷰를 받지 않은 변경은 가장 엄격하게 다룬다.
+[ -z "$reason" ] || tier=high
+
+gh pr view "$pr" --json title,url --jq '"\(.title)\n\(.url)"'
+case "$tier" in
+  low)
+    echo "등급 low: 확인 없이 merge 합니다."
+    ;;
+  medium)
+    echo "등급 medium: PR 본문(Testing, Risk, How to revert)과 리뷰 지적을 읽었습니까?"
+    printf 'merge 하려면 y 를 입력하세요: '
+    read -r answer
+    [ "$answer" = y ] || { echo "merge 하지 않음." >&2; exit 1; }
+    ;;
+  high)
+    echo "등급 high: diff 전체를 읽었습니까? 두 번째 사람이 없으므로 직접 읽어야 합니다."
+    # 번호에 따라 조사가 달라지지 않게 문구를 문장 끝에 둔다.
+    printf 'merge 하려면 이 문구를 입력하세요. merge %s: ' "$pr"
+    read -r answer
+    [ "$answer" = "merge $pr" ] || { echo "merge 하지 않음." >&2; exit 1; }
+    ;;
+  *)
+    # 위험 분류를 설정하지 않은 저장소다. 등급이 없으므로 사람이 읽었는지를 항상 묻는다.
+    echo "등급 없음: PR 본문과 변경을 읽었습니까?"
+    printf 'merge 하려면 y 를 입력하세요: '
+    read -r answer
+    [ "$answer" = y ] || { echo "merge 하지 않음." >&2; exit 1; }
+    ;;
+esac
+
+# 조건 밖의 merge 는 기록을 남긴다. 나중에 왜 AI 리뷰 없이 merge 했는지 알 수 있어야 한다.
+if [ -n "$reason" ]; then
+  gh pr comment "$pr" --body "<!-- merge-override -->
+AI 리뷰 없이 사람의 리뷰로 merge 합니다. commit $(printf '%s' "$head" | cut -c1-7).
+
+이유: $reason" > /dev/null || exit 1
+fi
+
+gh pr merge "$pr" --match-head-commit "$head" "$@"

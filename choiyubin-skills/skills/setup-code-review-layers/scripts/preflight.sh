@@ -1,0 +1,187 @@
+#!/bin/bash
+# preflight.sh: 프로젝트의 조건과 플레이북 6.4 의 단계별 상태를 출력한다. 아무것도 바꾸지 않는다.
+#
+# 이 스크립트가 있는 이유:
+#   설정은 한 번에 끝나지 않는다. 계층 1 의 확인은 새 세션이 필요하고(1.3),
+#   토큰과 merge 는 사람이 한다(3.2, 5.3). 그래서 스킬을 다시 실행할 때마다 "어디까지 됐는가"를 파일로 다시 읽는다.
+#   플레이북의 표준은 비공개 + GitHub Free 다. 조건이 다르면(공개 저장소, ruleset, default branch 이름, 다른 hook 도구)
+#   읽어야 할 "예외"가 달라진다. 그 조건도 여기서 한 번에 모은다.
+#
+# 사용법 (프로젝트의 저장소 안에서 실행한다):
+#   preflight.sh             GitHub 의 상태(공개 여부, ruleset, secret 이름)도 gh 로 읽는다.
+#   preflight.sh --offline   gh 를 부르지 않는다.
+#
+# "같음/다름"은 템플릿과 비교한 결과다. REVIEW.md, risk-paths, merge-gate.sh, claude-code-review.yml 은
+# 프로젝트에 맞게 고치는 파일이라서 "다름"이 정상일 수 있다.
+# "원격"은 마지막 fetch 때의 origin/<default branch> 를 본다. 최신으로 보려면 먼저 git fetch origin 을 실행한다.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+TPL="$HERE/../playbook/templates"
+OFFLINE=0
+[ "${1:-}" = "--offline" ] && OFFLINE=1
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "git 저장소: 아님"
+  echo "→ 플레이북의 장치(턴 종료 hook, commit gate, CI)는 git 을 씁니다. 저장소를 만들지 사용자에게 물으세요."
+  exit 0
+}
+cd "$ROOT" || exit 1
+
+have() { command -v "$1" >/dev/null 2>&1; }
+# cmp_tpl <경로>: 템플릿과 비교한다.
+cmp_tpl() {
+  if [ ! -e "$1" ]; then echo "없음"; elif cmp -s "$TPL/$1" "$1"; then echo "같음"; else echo "다름"; fi
+}
+exec_bit() { if [ -e "$1" ] && [ ! -x "$1" ]; then echo ", 실행 권한 없음"; fi; }
+DEF=""
+on_remote() {
+  [ -n "$DEF" ] || { echo "원격 모름"; return; }
+  if git cat-file -e "origin/$DEF:$1" 2>/dev/null; then echo "원격 있음"; else echo "원격 없음"; fi
+}
+
+echo "== 환경"
+echo "저장소 루트: $ROOT"
+BRANCH=$(git symbolic-ref -q --short HEAD 2>/dev/null || echo "(detached)")
+echo "지금 브랜치: $BRANCH"
+echo "commit 하지 않은 변경: $(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')개 항목 (git status 의 줄 수. 추적하지 않는 폴더는 한 줄입니다)"
+
+ORIGIN=$(git remote get-url origin 2>/dev/null || true)
+if [ -z "$ORIGIN" ]; then
+  echo "origin: 없음  → 계층 2–5 는 GitHub 원격이 필요합니다. /security-review 와 REVIEW.md 도 origin 을 씁니다(1.4, 1.5 의 예외)."
+else
+  echo "origin: $ORIGIN"
+  case "$ORIGIN" in
+    *github.com*) echo "GitHub: 예" ;;
+    *) echo "GitHub: 아니오  → 계층 2–5 의 workflow 는 GitHub Actions 입니다. 플레이북의 전제(D0-1)와 다릅니다." ;;
+  esac
+fi
+
+DEF=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+if [ -n "$DEF" ]; then
+  echo "origin/HEAD: 있음 (default branch: $DEF)"
+  [ "$DEF" = main ] || echo "→ default branch 가 main 이 아닙니다. deny 규칙의 이름을 바꿉니다(D5-12). merge-settings.sh 가 바꿉니다."
+else
+  echo "origin/HEAD: 없음  → 6.4 의 1번(git remote set-head origin -a)"
+fi
+
+if have jq; then echo "jq: 있음"; else echo "jq: 없음  → hook 스크립트와 merge-settings.sh 가 씁니다(1.2 의 설정 절차 1번)."; fi
+GITV=$(git version | sed 's/[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
+echo "git: $GITV  (commit gate 는 2.31 이상이 필요합니다. 1.6)"
+if have claude; then echo "Claude Code: $(claude --version 2>/dev/null | head -n 1)"; else echo "Claude Code: PATH 에 없음"; fi
+
+HP=$(git config --get core.hooksPath 2>/dev/null || true)
+echo "core.hooksPath: ${HP:-설정 안 됨}"
+[ -d .husky ] && echo "→ husky 가 있습니다. 1.6 의 예외(다른 도구가 git hook 을 관리하는 프로젝트)를 읽으세요."
+{ [ -f lefthook.yml ] || [ -f lefthook.yaml ] || [ -f .lefthook.yml ]; } && echo "→ lefthook 이 있습니다. 1.6 의 예외를 읽으세요."
+if grep -qs 'filter=lfs' .gitattributes 2>/dev/null; then echo "→ Git LFS 를 씁니다. 1.6 의 예외(Git LFS)를 읽으세요."; fi
+ls -d .claude/skills/run-* >/dev/null 2>&1 && echo "→ run-<name> 레시피가 있습니다. 1.3 의 예외를 읽으세요."
+
+if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
+  if INFO=$(gh repo view --json nameWithOwner,visibility,isInOrganization,defaultBranchRef --jq '[.nameWithOwner, .visibility, (.isInOrganization|tostring), .defaultBranchRef.name] | @tsv' 2>/dev/null); then
+    REPO=$(printf '%s' "$INFO" | cut -f1)
+    echo "GitHub 저장소: $REPO"
+    echo "공개 여부: $(printf '%s' "$INFO" | cut -f2)"
+    echo "조직 소유: $(printf '%s' "$INFO" | cut -f3)"
+    GHDEF=$(printf '%s' "$INFO" | cut -f4)
+    echo "GitHub 의 default branch: ${GHDEF:-(없음. 빈 저장소입니다. 첫 push 가 정합니다.)}"
+    # 비공개 + GitHub Free 에서는 ruleset API 가 403 을 돌려준다(플레이북 2.2 의 테스트).
+    if RS=$(gh api "repos/$REPO/rulesets" 2>&1); then
+      echo "ruleset: 쓸 수 있음 (지금 $(printf '%s' "$RS" | jq 'length' 2>/dev/null || echo '?')개)  → 6.4 의 '선택' 단계를 사용자에게 알리세요(2.2, 5.6)."
+      # pull_request 규칙이 있으면 default branch 로의 직접 push 가 거부된다(5.6). 설정 파일을 직접 commit 하는 순서가 통하지 않는다.
+      GDEF=$(printf '%s' "$INFO" | cut -f4)
+      if PRR=$(gh api "repos/$REPO/rules/branches/$GDEF" --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null); then
+        if [ "$PRR" != 0 ]; then
+          echo "→ default branch '$GDEF' 에 pull_request 규칙이 있습니다. 직접 push 가 거부됩니다(5.6). 설정 파일을 넣는 방법을 사용자와 먼저 정하세요."
+        else
+          echo "default branch 의 pull_request 규칙: 없음"
+        fi
+      else
+        echo "default branch 의 pull_request 규칙: 확인하지 못함"
+      fi
+    else
+      case "$RS" in
+        *403* | *Upgrade*) echo "ruleset: 쓸 수 없음 (비공개 + GitHub Free 로 보입니다. 플레이북의 표준 조건입니다.)" ;;
+        *) echo "ruleset: 확인하지 못함" ;;
+      esac
+    fi
+    if SECRETS=$(gh secret list --repo "$REPO" 2>/dev/null); then
+      if printf '%s\n' "$SECRETS" | grep -q '^CLAUDE_CODE_OAUTH_TOKEN'; then
+        echo "secret CLAUDE_CODE_OAUTH_TOKEN: 이름이 있음 (값이 비어 있어도 이름은 보입니다. 3.2 의 '인증 오류의 뜻')"
+      else
+        echo "secret CLAUDE_CODE_OAUTH_TOKEN: 없음  → 3.2 의 1–3번은 사용자가 합니다."
+      fi
+    else
+      echo "secret: 확인하지 못함"
+    fi
+  else
+    echo "GitHub 저장소: gh 로 읽지 못했습니다(gh auth status 를 확인하세요)."
+  fi
+elif [ "$OFFLINE" -eq 0 ] && ! have gh; then
+  echo "gh: 없음  → 계층 2–5 의 스크립트(merge-gate.sh, merge-pr.sh)와 PR 작성이 gh 를 씁니다."
+fi
+
+echo
+echo "== 6.4 의 단계별 상태"
+
+echo "[1] origin/HEAD: $([ -n "$DEF" ] && echo 있음 || echo 없음)"
+
+if [ -e scripts/check.sh ]; then C="있음$(exec_bit scripts/check.sh)"; else C="없음"; fi
+echo "[2] scripts/check.sh: $C | scripts/check-contract-test.sh: $(cmp_tpl scripts/check-contract-test.sh) | CLAUDE.md 의 '명령' 절: $(grep -qs '^## 명령' CLAUDE.md && echo 있음 || echo 없음)"
+
+if [ -f .claude/settings.json ] && have jq; then
+  B=${DEF:-main}
+  # hook 은 이벤트, matcher, command 를 묶어서 센다. 템플릿의 두 등록(UserPromptExpansion, PostToolUse 의 Skill)이 같은 command 를 쓴다.
+  COUNTS=$(jq -r --slurpfile tpl "$TPL/.claude/settings.json" --arg b "$B" '
+    def triples: [ (.hooks // {}) | to_entries[] | .key as $e | .value[]? | (.matcher // "") as $m | .hooks[]? | [$e, $m, .command] ];
+    ($tpl[0] | .permissions.deny |= map(if startswith("Bash(git push") then sub("main"; $b) else . end)) as $t
+    | triples as $have
+    | ($t | triples) as $want
+    | (.permissions.deny // []) as $d
+    | "hook \([ $want[] | select(. as $c | any($have[]; . == $c)) ] | length)/\($want | length), deny \([ $t.permissions.deny[] | select(. as $r | $d | index($r)) ] | length)/\($t.permissions.deny | length)"
+  ' .claude/settings.json 2>/dev/null) || COUNTS="JSON 으로 읽지 못함"
+  if [ -n "$DEF" ]; then
+    echo "[3] .claude/settings.json: $COUNTS (deny 는 default branch '$B' 기준)"
+  else
+    # origin/HEAD 가 없으면 default branch 를 모른다. main 으로 센 값을 사실처럼 보이지 않게 한다.
+    echo "[3] .claude/settings.json: $COUNTS (origin/HEAD 가 없어서 deny 를 'main' 으로 가정하고 셌습니다. 1번을 실행한 뒤에 다시 보세요.)"
+  fi
+elif [ -f .claude/settings.json ]; then
+  echo "[3] .claude/settings.json: 있음 (jq 가 없어서 세지 못함)"
+else
+  echo "[3] .claude/settings.json: 없음"
+fi
+
+echo "[4] .claude/hooks/post-edit.sh: $(cmp_tpl .claude/hooks/post-edit.sh)$(exec_bit .claude/hooks/post-edit.sh) | stop-check.sh: $(cmp_tpl .claude/hooks/stop-check.sh)$(exec_bit .claude/hooks/stop-check.sh)"
+
+S5=""
+for h in "commit" "push 전 절차" "PR 작성" "리뷰 규칙"; do
+  if grep -qs "^## $h" CLAUDE.md; then S5="$S5 '$h' 있음,"; else S5="$S5 '$h' 없음,"; fi
+done
+echo "[5] CLAUDE.md 의 절:${S5%,}$([ -f CLAUDE.md ] && echo " ($(wc -l <CLAUDE.md | tr -d ' ')줄)" || echo " (CLAUDE.md 없음)")"
+
+V=.claude/skills/verify/SKILL.md
+if [ -f "$V" ]; then
+  TRACK=$(git ls-files --error-unmatch "$V" >/dev/null 2>&1 && echo "commit 됨" || echo "commit 안 됨")
+  echo "[6] $V: 있음 ($TRACK)"
+else
+  echo "[6] $V: 없음"
+fi
+echo "[7] push 전 절차의 실행: 파일로 알 수 없습니다. 스킬의 "계층 1 확인"(scripts/check-layer1.sh)에서 실행해서 확인합니다(절차는 1.4 의 설정 절차)."
+echo "[8] REVIEW.md: $(cmp_tpl REVIEW.md) ($(on_remote REVIEW.md))"
+
+MODE=$(sed -n 's/^DEFAULT_MODE=//p' .githooks/commit-msg 2>/dev/null | head -n 1)
+echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh)$(exec_bit .claude/hooks/record-check.sh) | .githooks/commit-msg: $(cmp_tpl .githooks/commit-msg)$(exec_bit .githooks/commit-msg)${MODE:+ (DEFAULT_MODE=$MODE)} | scripts/commit-gate-test.sh: $(cmp_tpl scripts/commit-gate-test.sh) | core.hooksPath: ${HP:-설정 안 됨}"
+
+A=.github/actions/setup/action.yml
+echo "[10] .github/workflows/ci.yml: $(cmp_tpl .github/workflows/ci.yml) ($(on_remote .github/workflows/ci.yml)) | $A: $([ -f "$A" ] && echo "있음 ($(on_remote "$A"))" || echo 없음)"
+echo "[11] .github/pull_request_template.md: $(cmp_tpl .github/pull_request_template.md) ($(on_remote .github/pull_request_template.md))"
+echo "[12] PR 을 여는 절차의 실행: 파일로 알 수 없습니다. PR 의 본문으로 확인합니다(2.4 의 설정 절차)."
+echo "[13] .github/workflows/claude-code-review.yml: $(cmp_tpl .github/workflows/claude-code-review.yml) ($(on_remote .github/workflows/claude-code-review.yml))"
+echo "[14] .github/workflows/claude-security-review.yml: $(cmp_tpl .github/workflows/claude-security-review.yml) ($(on_remote .github/workflows/claude-security-review.yml))"
+echo "[15] scripts/merge-pr.sh: $(cmp_tpl scripts/merge-pr.sh)$(exec_bit scripts/merge-pr.sh) | scripts/merge-gate.sh: $(cmp_tpl scripts/merge-gate.sh)$(exec_bit scripts/merge-gate.sh) ($(on_remote scripts/merge-gate.sh))"
+if [ -f .github/risk-paths ]; then
+  R="$(cmp_tpl .github/risk-paths), high $(grep -c '^high ' .github/risk-paths)줄, medium $(grep -c '^medium ' .github/risk-paths)줄 ($(on_remote .github/risk-paths))"
+else
+  R="없음"
+fi
+echo "[16] .github/risk-paths: $R | .github/workflows/merge-gate.yml: $(cmp_tpl .github/workflows/merge-gate.yml) ($(on_remote .github/workflows/merge-gate.yml))"

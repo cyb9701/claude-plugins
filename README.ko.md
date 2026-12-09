@@ -12,7 +12,7 @@
 
 | 플러그인                                 | 설명                                                                    | 문서                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`choiyubin-skills`](./choiyubin-skills) | 직접 만들어 쓰는 스킬 모음: 프롬프트 정제, 스킬 탐색, git 워크트리 정리, 구현 후 검사. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
+| [`choiyubin-skills`](./choiyubin-skills) | 직접 만들어 쓰는 스킬 모음: 프롬프트 정제, 스킬 탐색, git 워크트리 정리, 구현 후 검사, 코드 리뷰 계층 설정. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
 | [`crashlytics-flow`](./crashlytics-flow) | Firebase Crashlytics 크래시 → GitHub Issue → 수정 PR. | [English](./crashlytics-flow/README.md) · [한국어](./crashlytics-flow/README.ko.md) |
 
 ## 빠른 시작

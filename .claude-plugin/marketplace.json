@@ -9,7 +9,7 @@
     {
       "name": "choiyubin-skills",
       "source": "./choiyubin-skills",
-      "description": "Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks."
+      "description": "Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup."
     },
     {
       "name": "crashlytics-flow",

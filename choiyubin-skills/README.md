@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-orange)](https://github.com/anthropics/claude-code)
 
-> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks.
+> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup.
 > **This is a personal project, not an official Anthropic product.**
 
 ## Skills
@@ -16,8 +16,9 @@
 | `skill-tree`    | `/choiyubin-skills:skill-tree [<lang>] [<query>]`                        | Prints a Markdown table of all active plugin, user, and project skills. Supports keyword filtering and ISO language description translation.                                               |
 | `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <repo path>] [dry-run] [no-fetch]`   | Finds git worktrees and branches (local and remote) of finished work, shows them in a table, and deletes only the ones you pick. Handles worktrees made by the CLI, paseo, orca, and Claude desktop. |
 | `impl-check`    | `/choiyubin-skills:impl-check [doc paths…] [scope] [requirements]`       | Checks and fixes a finished change in order: simplify → code-review (plus a requirements check when you pass docs) → lint·typecheck·test → runtime verification. A separate subagent runs the checks. |
+| `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [scope or request]` | Sets up layers 1–5 of the code review layer playbook in the current project: pre-PR checks, required CI and PR template, AI review on every PR, security review, and risk tiers with human approval. It can resume a partial setup or only check the current state. |
 
-All four skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
+All five skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
 
 ## Installation
 
@@ -48,6 +49,7 @@ Run `/reload-plugins` to apply changes without restarting.
 | `skill-tree`    | `python3` (standard library only)                                                                                                                                      |
 | `git-tidy`      | `python3`, `git`. It uses `gh`, `paseo`, `orca`, and `lsof` when present. Worktrees of a tool that does not answer are marked "leave alone".                            |
 | `impl-check`    | `git`. Runtime verification uses ego-browser for web targets and `adb` / `xcrun simctl` for mobile targets. The runner agent `choiyubin-skills:impl-check-runner` ships with the plugin. |
+| `setup-code-review-layers` | `git`, `jq`, authenticated `gh`, git 2.31+ (commit gate). Layers 2–5 need a GitHub remote. Its first step, `preflight.sh`, checks these conditions and changes nothing. |
 
 ## Permissions
 
@@ -74,6 +76,11 @@ The other skills follow Claude Code's standard permission flow.
 
 # Check staged changes against a design doc
 /choiyubin-skills:impl-check docs/plan.md staged
+
+# Set up code review layers (scope, resume, or check only)
+/choiyubin-skills:setup-code-review-layers
+/choiyubin-skills:setup-code-review-layers 계층 1까지
+/choiyubin-skills:setup-code-review-layers 점검만
 ```
 
 `skill-tree` scans three locations and merges them into one table. When a language code is the first argument, only the **Description** column is translated; plugin and skill names stay as-is.
@@ -109,6 +116,11 @@ choiyubin-skills/
     ├── prompt-refine/
     │   ├── SKILL.md
     │   └── evals/
+    ├── setup-code-review-layers/
+    │   ├── SKILL.md
+    │   ├── evals/
+    │   ├── playbook/          # playbook, test records, and templates/ copied into the project
+    │   └── scripts/           # section.sh, preflight.sh, install.sh, ...
     └── skill-tree/
         ├── SKILL.md
         └── list-skills.py

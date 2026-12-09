@@ -1,0 +1,166 @@
+# 계층 4: PR 마다 보안 리뷰를 자동으로 실행한다. 사람이 신호를 주지 않는다.
+# 계층 3(claude-code-review.yml)은 버그를 찾는다. 이 workflow 는 보안 취약점만 찾는다. 두 workflow 는 서로의 댓글을 건드리지 않는다.
+#   - 계층 3 의 댓글은 claude[bot] 이 단다. 이 workflow 의 댓글은 github-actions[bot] 이 달고 첫 줄에 표시(MARKER)가 있다.
+# PR 을 열 때와 push 할 때마다 리뷰한다. 새 리뷰가 끝나면 이전 보안 리뷰의 스레드를 닫는다. 고친 지적은 그렇게 지워진다.
+#
+# 필요한 것: Claude GitHub App 설치, secret CLAUDE_CODE_OAUTH_TOKEN (claude setup-token 으로 만든다).
+# 이 파일은 default branch 의 것과 같아야 한다. PR 이 이 파일을 바꾸면 Action 이 토큰을 받지 못해서 리뷰가 실패한다.
+name: Security Review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+# 같은 PR 에 push 가 이어지면 앞의 리뷰는 낡은 commit 을 보고 있다. 취소하고 마지막 commit 만 리뷰한다.
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  MARKER: "<!-- security-review -->"
+jobs:
+  review:
+    # check 이름을 계층 3 의 review 와 다르게 둔다. ruleset 의 required status check 는 check 를 이름으로 찾는다.
+    # GitHub 문서는 job 이름이 workflow 사이에서 겹치면 required check 의 결과가 모호해져서 merge 가 막힐 수 있다고 쓴다.
+    # 이 이름을 바꾸면 scripts/merge-gate.sh 의 REQUIRED_REVIEW 와 ruleset 의 context 도 고친다.
+    name: security-review
+    # 초안은 아직 작업 중이라는 표시다. Ready for review 로 바꿀 때 리뷰한다.
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-slim
+    # PR 의 코드를 읽는 job 이다. 쓰기 권한을 주지 않는다.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      # Action 이 Claude GitHub App 의 토큰을 받는 데 쓴다.
+      id-token: write
+    outputs:
+      findings: ${{ steps.check.outputs.findings }}
+      started: ${{ steps.base.outputs.started }}
+    steps:
+      # /security-review 는 origin/HEAD 와의 merge base 를 기준으로 변경 사항을 읽는다.
+      # 그래서 PR 의 commit 기록과 base 브랜치가 있어야 한다. 얕은 checkout 에서는 merge base 를 찾지 못한다.
+      # PR 의 head commit 을 checkout 한다. 리뷰가 보고하는 줄 번호가 댓글을 달 commit 의 줄 번호와 같아야 하기 때문이다.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      # origin/HEAD 를 PR 의 base 브랜치로 둔다. base 가 default branch 가 아닌 PR 도 그 PR 의 변경 사항만 리뷰하게 된다.
+      - name: 리뷰 기준을 PR 의 base 브랜치로 맞추기
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git remote set-head origin "$BASE_REF"
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      # --model opus: 별칭이다. 새 Opus 가 나오면 파일을 고치지 않아도 따라간다. 그 대신 리뷰 결과가 예고 없이 달라질 수 있다.
+      #   특정 버전으로 고정하려면 전체 이름(예: claude-opus-5-5)을 쓴다. 계층 3 의 workflow 와 같은 값으로 둔다.
+      # --json-schema: 리뷰가 지적을 정해진 형식의 목록으로 내게 한다. 다음 job 이 이 목록으로 댓글을 단다.
+      #   리뷰의 markdown 보고를 해석하지 않으려고 쓴다. 보고의 형식은 실행마다 조금씩 달랐다.
+      # CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: /security-review 는 지적마다 오탐 검사를 서브에이전트로 실행한다.
+      #   이 값이 없으면 Action 에서 서브에이전트가 백그라운드로 시작되고, 세션이 보고서 없이 끝난 실행이 있었다.
+      - uses: anthropics/claude-code-action@v1
+        id: claude
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: "/security-review"
+          claude_args: >-
+            --model opus
+            --json-schema '{"type":"object","properties":{"findings":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"line":{"type":"integer"},"severity":{"type":"string","enum":["High","Medium","Low"]},"category":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"exploit_scenario":{"type":"string"},"recommendation":{"type":"string"}},"required":["file","line","severity","category","title","description","exploit_scenario","recommendation"]}}},"required":["findings"]}'
+          settings: |
+            {"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}}
+      # PR 이 이 workflow 파일을 바꾸면 Action 은 경고만 남기고 리뷰를 건너뛴다. 그 단계는 성공으로 표시된다.
+      # 리뷰를 받지 않은 PR 이 통과로 보이지 않게, 실행 기록이나 지적 목록이 없으면 실패시킨다.
+      - name: 리뷰가 실행됐는지 확인하고 지적 목록 넘기기
+        id: check
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          STRUCTURED: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          if [ -z "$EXECUTION_FILE" ] || [ ! -f "$EXECUTION_FILE" ]; then
+            echo "::error::Action 이 보안 리뷰를 실행하지 않았습니다. 이 PR 은 보안 리뷰를 받지 않았습니다. Action 단계의 로그에서 이유를 읽으세요."
+            exit 1
+          fi
+          if ! findings=$(jq -ce '.findings | arrays' <<<"$STRUCTURED" 2>/dev/null); then
+            echo "::error::보안 리뷰가 지적 목록을 내지 않았습니다. 이 PR 은 보안 리뷰를 받지 않았습니다. 이 실행을 다시 실행하세요."
+            exit 1
+          fi
+          echo "지적: $(jq 'length' <<<"$findings") 개"
+          echo "findings=$findings" >> "$GITHUB_OUTPUT"
+  # 리뷰가 성공한 뒤에만 실행한다. PR 의 코드를 checkout 하지 않고 Claude 도 실행하지 않는다. GitHub API 만 부른다.
+  comments:
+    needs: review
+    runs-on: ubuntu-slim
+    # GITHUB_TOKEN 으로 리뷰 스레드를 닫으려면 두 권한이 모두 있어야 한다. 하나만 주면 "Resource not accessible by integration" 으로 실패한다.
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FINDINGS: ${{ needs.review.outputs.findings }}
+      STARTED: ${{ needs.review.outputs.started }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # 지적을 줄에 단다. 그 줄이 PR 의 diff 에 없으면 파일에 단다. 파일도 diff 에 없으면 달 곳이 없다.
+      # 달지 못한 지적은 이 실행의 Summary 에 쓰고 job 을 실패시킨다. 지적이 조용히 사라지면 안 되기 때문이다.
+      - name: 지적을 인라인 댓글로 달기
+        id: post
+        run: |
+          # job output 에 비밀값과 같은 문자열이 있으면 러너가 output 을 버린다. 그러면 목록이 빈 값으로 온다.
+          # 빈 값을 지적 0개로 읽으면 이전 스레드를 닫고 통과한다. 그래서 배열이 아니면 실패시킨다.
+          if ! jq -e 'type == "array"' <<<"$FINDINGS" >/dev/null 2>&1; then
+            echo "::error::리뷰 job 에서 지적 목록을 받지 못했습니다. 이 실행을 다시 실행하세요."
+            exit 1
+          fi
+          count=$(jq 'length' <<<"$FINDINGS")
+          missed=0
+          i=0
+          while [ "$i" -lt "$count" ]; do
+            path=$(jq -r ".[$i].file" <<<"$FINDINGS")
+            line=$(jq -r ".[$i].line" <<<"$FINDINGS")
+            body=$(jq -r --arg marker "$MARKER" ".[$i] | \"\(\$marker)\n**Security (\(.severity))**: \(.title) (\`\(.category)\`)\n\n\(.description)\n\n**Exploit scenario**: \(.exploit_scenario)\n\n**Recommendation**: \(.recommendation)\"" <<<"$FINDINGS")
+            if gh api "repos/$REPO/pulls/$PR/comments" --silent \
+              -f body="$body" -f commit_id="$HEAD_SHA" -f path="$path" -F line="$line" -f side=RIGHT 2>/dev/null; then
+              echo "줄에 달았습니다: $path:$line"
+            elif gh api "repos/$REPO/pulls/$PR/comments" --silent \
+              -f body="$body (line $line)" -f commit_id="$HEAD_SHA" -f path="$path" -f subject_type=file 2>/dev/null; then
+              echo "파일에 달았습니다: $path (줄 $line 은 diff 에 없습니다)"
+            else
+              missed=$((missed + 1))
+              { echo "## 달지 못한 보안 지적: $path:$line"; echo; printf '%s\n\n' "$body"; } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::보안 지적을 PR 에 달지 못했습니다: $path:$line. 이 실행의 Summary 에서 읽으세요."
+            fi
+            i=$((i + 1))
+          done
+          echo "missed=$missed" >> "$GITHUB_OUTPUT"
+      # 리뷰는 PR 전체를 다시 읽고 아직 남은 문제를 새 댓글로 단다. 이전 보안 리뷰의 스레드를 열어 두면 같은 지적이 쌓인다.
+      # 이 workflow 가 단 스레드만 닫는다. 계층 3 의 스레드와 사람이 단 스레드는 건드리지 않는다.
+      - name: 이전 보안 리뷰의 스레드 닫기
+        run: |
+          old_threads=$(gh api graphql --paginate \
+            -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
+            -f query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { id isResolved comments(first: 1) { nodes { createdAt body author { login } } } }
+                  }
+                }
+              }
+            }' \
+            --jq ".data.repository.pullRequest.reviewThreads.nodes[]
+              | select(.isResolved | not)
+              | select(.comments.nodes[0].author.login == \"github-actions\")
+              | select(.comments.nodes[0].body | startswith(\"$MARKER\"))
+              | select(.comments.nodes[0].createdAt < \"$STARTED\")
+              | .id")
+          count=0
+          for id in $old_threads; do
+            gh api graphql -f id="$id" --silent \
+              -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
+            count=$((count + 1))
+          done
+          echo "닫은 이전 스레드: $count 개"
+      - name: 달지 못한 지적이 있으면 실패
+        if: steps.post.outputs.missed != '0'
+        run: exit 1

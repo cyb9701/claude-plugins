@@ -1,0 +1,24 @@
+# 계층 5: 경로로 정하는 최소 위험 등급.
+# Code Review workflow 의 risk job 이 이 파일을 읽는다. 분류기(Claude)는 이 등급보다 낮게 정하지 못한다.
+# 분류기는 변경의 내용을 읽고 판단한다. 판단은 틀릴 수 있다. 항상 사람이 봐야 하는 경로는 여기에 적어서 판단에 맡기지 않는다.
+#
+# 형식: <등급> <패턴>
+#   등급: medium 이나 high
+#   패턴: 저장소 루트 기준 경로에 맞추는 sh 의 case 패턴. * 는 / 를 포함한 모든 글자에 맞는다.
+# 이 파일은 PR 의 base 브랜치에 있는 것을 읽는다. PR 이 자기 등급을 낮추지 못하게 하기 위해서다.
+
+# 리뷰와 merge 의 규칙을 정하는 파일. 고치면 뒤에 오는 PR 이 받는 검사가 약해질 수 있다.
+medium .github/*
+medium .claude/*
+medium .githooks/*
+medium scripts/*
+medium CLAUDE.md
+medium */CLAUDE.md
+medium REVIEW.md
+medium AGENTS.md
+medium .mcp.json
+
+# 프로젝트마다 채운다. 놓치면 비싼 코드를 적는다. 예:
+# high src/billing/*
+# high src/auth/*
+# high */migrations/*

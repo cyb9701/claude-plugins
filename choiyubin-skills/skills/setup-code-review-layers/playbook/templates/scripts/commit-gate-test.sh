@@ -1,0 +1,131 @@
+#!/bin/bash
+# commit-gate-test.sh: .claude/hooks/record-check.sh 와 .githooks/commit-msg 가 규칙대로 동작하는지 확인한다.
+#
+# 사용법:
+#   scripts/commit-gate-test.sh
+#
+# 이 스크립트가 있는 이유:
+#   commit gate 는 git 의 trailer 처리, Claude Code 의 hook 입력 형식, 환경 변수에 기댄다.
+#   git 이나 Claude Code 의 버전이 바뀌면 조용히 깨질 수 있다. gate 가 깨지면 모든 commit 이 none 으로 표시된다.
+#   hook 을 고쳤을 때와 새 컴퓨터에 설치했을 때 이 스크립트로 확인한다.
+#
+# 임시 저장소에서 실행한다. 이 저장소의 commit, 설정, gate.log 는 바꾸지 않는다.
+# 내 전역 git 설정(commit.template 등)이 결과를 바꾸지 않게 전역 설정을 끄고 실행한다.
+set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+unset CLAUDE_CODE_SESSION_ID COMMIT_GATE
+
+mkdir -p "$T/repo/.claude/hooks" "$T/repo/.githooks"
+cp "$ROOT/.claude/hooks/record-check.sh" "$T/repo/.claude/hooks/" || exit 1
+cp "$ROOT/.githooks/commit-msg" "$T/repo/.githooks/" || exit 1
+# 저장소의 기본 모드가 enforce 여도 테스트는 같은 조건에서 실행한다.
+sed -i.bak 's/^DEFAULT_MODE=.*/DEFAULT_MODE=observe/' "$T/repo/.githooks/commit-msg" && rm -f "$T/repo/.githooks/commit-msg.bak"
+cd "$T/repo" || exit 1
+git init -q -b main
+git config user.email "test@example.invalid"
+git config user.name "commit gate test"
+git config core.hooksPath .githooks
+
+PASS=0
+FAIL=0
+LOG=.git/claude-verification/gate.log
+ok() {
+  if [ "$2" = "$3" ]; then
+    PASS=$((PASS + 1))
+    echo "PASS $1"
+  else
+    FAIL=$((FAIL + 1))
+    echo "FAIL $1: 기대 [$3] 실제 [$2]"
+  fi
+}
+stamp() { git log -1 --format='%(trailers:key=Verification,valueonly,separator=%x2C)' | tr -d '\n'; }
+change() {
+  echo "$RANDOM$RANDOM" >>f.txt
+  git add -A
+}
+record() { printf '%s' "$1" | CLAUDE_PROJECT_DIR="$T/repo" .claude/hooks/record-check.sh; }
+lines() { [ -f "$LOG" ] && wc -l <"$LOG" | tr -d ' ' || echo 0; }
+
+# 세션 밖의 commit
+change
+git commit -q -m "init"
+ok "세션 밖의 commit 은 none" "$(stamp)" "none"
+change
+git commit -q -m "human" -m "Verification: manual"
+ok "세션 밖의 commit 은 이미 있는 표시를 둔다" "$(stamp)" "manual"
+ok "세션 밖의 commit 은 기록하지 않는다" "$(lines)" "0"
+
+# 기록 hook
+record '{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Skill","tool_input":{"skill":"verify"}}'
+change
+CLAUDE_CODE_SESSION_ID=s1 git commit -q -m "verified"
+ok "Claude 가 호출한 verify 를 표시한다" "$(stamp)" "verify"
+record '{"session_id":"s1","hook_event_name":"UserPromptExpansion","command_name":"code-review","command_args":"medium"}'
+change
+CLAUDE_CODE_SESSION_ID=s1 git commit -q -m "both" -m "Verification: fake"
+ok "내가 입력한 /code-review 를 표시하고, 메시지의 표시는 바꾼다" "$(stamp)" "code-review, verify"
+record '{"session_id":"s2","hook_event_name":"PostToolUse","tool_name":"Skill","tool_input":{"skill":"some-plugin:code-review"}}'
+record '{"session_id":"s2","hook_event_name":"PostToolUse","tool_name":"Skill","tool_input":{"skill":"simplify"}}'
+ok "다른 skill 은 기록하지 않는다" "$([ -f .git/claude-verification/session-s2 ] && echo 있음 || echo 없음)" "없음"
+record '{"session_id":"s3","hook_event_name":"PostToolUse","tool_name":"Skill","tool_input":{"skill":"apps/web:verify"}}'
+ok "패키지 폴더의 verify 를 기록한다" "$(cat .git/claude-verification/session-s3 2>/dev/null)" "verify"
+
+# observe
+change
+CLAUDE_CODE_SESSION_ID=s2 git commit -q -m "unverified"
+ok "observe 는 막지 않고 none 으로 표시한다" "$(stamp)" "none"
+ok "observe 는 would-block 을 기록한다" "$(tail -n 1 "$LOG" | cut -f2,3)" "$(printf 'observe\twould-block')"
+change
+CLAUDE_CODE_SESSION_ID=s2 git commit -q -m "docs" -m "Skipped-Verification: 문서만 바꿈"
+ok "이유가 있으면 skipped-with-reason 을 기록한다" "$(tail -n 1 "$LOG" | cut -f3)" "skipped-with-reason"
+ok "이유와 표시가 둘 다 남는다" "$(git log -1 --format='%(trailers:key=Skipped-Verification,valueonly)' | tr -d '\n')/$(stamp)" "문서만 바꿈/none"
+
+# off
+N=$(lines)
+change
+CLAUDE_CODE_SESSION_ID=s2 COMMIT_GATE=off git commit -q -m "off"
+ok "off 는 표시만 한다" "$(stamp)/$(lines)" "none/$N"
+
+# enforce
+HEAD_BEFORE=$(git rev-parse HEAD)
+change
+CLAUDE_CODE_SESSION_ID=s4 COMMIT_GATE=enforce git commit -q -m "e1" 2>"$T/err.txt"
+ok "enforce 는 첫 번째 commit 을 막는다" "$?/$([ "$(git rev-parse HEAD)" = "$HEAD_BEFORE" ] && echo 그대로)" "1/그대로"
+ok "막을 때 방법을 알려 준다" "$(grep -c 'Skipped-Verification' "$T/err.txt")" "1"
+CLAUDE_CODE_SESSION_ID=s4 COMMIT_GATE=enforce git commit -q -m "e2" 2>/dev/null
+ok "enforce 는 두 번째 commit 을 막는다" "$?" "1"
+CLAUDE_CODE_SESSION_ID=s4 COMMIT_GATE=enforce git commit -q -m "e3" 2>/dev/null
+ok "두 번 막은 뒤의 commit 은 통과시킨다" "$?/$(tail -n 1 "$LOG" | cut -f3)" "0/allowed-after-blocks"
+change
+CLAUDE_CODE_SESSION_ID=s5 COMMIT_GATE=enforce git commit -q -m "docs" -m "Skipped-Verification: 문서만 바꿈" 2>/dev/null
+ok "enforce 는 이유가 있는 commit 을 통과시킨다" "$?" "0"
+change
+CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "verified" 2>/dev/null
+ok "enforce 는 검증한 세션의 commit 을 통과시킨다" "$?/$(stamp)" "0/code-review, verify"
+
+# 편집기로 쓰는 메시지
+HEAD_BEFORE=$(git rev-parse HEAD)
+change
+GIT_EDITOR=true git commit -q 2>/dev/null
+ok "빈 메시지의 commit 은 취소된다" "$([ "$(git rev-parse HEAD)" = "$HEAD_BEFORE" ] && echo 취소)" "취소"
+printf '<label>: <title>\n\n# 설명\n' >"$T/template.txt"
+git config commit.template "$T/template.txt"
+GIT_EDITOR=true git commit -q 2>/dev/null
+ok "템플릿을 고치지 않은 commit 은 취소된다" "$([ "$(git rev-parse HEAD)" = "$HEAD_BEFORE" ] && echo 취소)" "취소"
+git config --unset commit.template
+cat >"$T/editor.sh" <<'EOF'
+#!/bin/sh
+{ echo "editor subject"; echo; echo "body"; cat "$1"; } > "$1.new" && mv "$1.new" "$1"
+EOF
+chmod +x "$T/editor.sh"
+GIT_EDITOR="$T/editor.sh" git commit -q -v
+ok "commit -v 에서도 표시가 남는다" "$(git log -1 --format=%s)/$(stamp)/$(git log -1 --format=%B | grep -c '^diff --git')" "editor subject/none/0"
+CLAUDE_CODE_SESSION_ID=s1 git commit -q --amend --no-edit
+ok "amend 는 표시를 하나로 바꾼다" "$(git log -1 --format=%B | grep -c '^Verification:')/$(stamp)" "1/code-review, verify"
+
+echo "결과: PASS $PASS, FAIL $FAIL"
+[ "$FAIL" -eq 0 ]

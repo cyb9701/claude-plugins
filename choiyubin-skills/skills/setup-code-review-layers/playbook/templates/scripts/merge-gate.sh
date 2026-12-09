@@ -1,0 +1,187 @@
+#!/bin/sh
+# PR 을 merge 해도 되는지 판정한다. 계층 2–5 의 조건을 한 곳에서 본다.
+#
+# 부르는 곳이 둘이다.
+#   1. scripts/merge-pr.sh: 사람이 merge 하기 직전에 판정한다.
+#   2. .github/workflows/merge-gate.yml: 판정을 merge:ready 나 merge:blocked 라벨로 PR 에 표시한다.
+# 판정을 한 파일에 둬서 라벨과 merge 명령이 다른 기준을 쓰지 않게 한다.
+#
+# GitHub Free 의 비공개 저장소는 조건을 어긴 PR 의 merge 를 막지 못한다. 라벨은 표시다.
+# merge 버튼은 merge:blocked 인 PR 에서도 눌린다. 그래서 merge 는 scripts/merge-pr.sh 로만 한다.
+#
+# 사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review]
+#   --label         판정을 라벨로 붙인다.
+#   --no-ai-review  AI 리뷰의 check 와 위험 등급을 보지 않는다. merge-pr.sh 의 --reviewed-by-me 가 쓴다.
+# 종료 코드: 0 merge 할 수 있음, 1 막음, 2 판정하지 못함, 3 check 가 아직 끝나지 않음, 64 사용법 오류
+# 출력의 마지막 두 줄은 "risk: <등급>" 과 "result: <ready|blocked|pending>" 이다. merge-pr.sh 가 읽는다.
+set -u
+
+# "<workflow 이름>/<check 이름>" 을 한 줄에 하나씩 쓴다. check 이름은 job 의 name 이고, name 이 없으면 job 의 키다.
+# workflow 파일의 name 과 job 의 이름이 바뀌면 여기도 고친다.
+# 계층 2: 필수 CI
+REQUIRED_CI='ci/ci-lint
+ci/ci-typecheck
+ci/ci-test
+ci/ci-build'
+# 계층 3–5: AI 리뷰, 보안 리뷰, 위험 분류. 설정하지 않은 계층의 줄은 지운다.
+# "Code Review/risk" 줄을 지우면 위험 등급을 보지 않는다. 그때 merge-pr.sh 는 medium 과 같은 확인을 받는다.
+# 리뷰가 실행되지 않은 PR 이 통과로 보이면 안 된다. 그래서 실패가 아닌 것이 아니라 통과를 요구한다.
+REQUIRED_REVIEW='Code Review/risk
+Code Review/review
+Code Review/threads
+Security Review/security-review
+Security Review/comments'
+
+usage() {
+  echo "사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review]" >&2
+  exit 64
+}
+
+pr=""
+label=0
+ai_review=1
+for arg in "$@"; do
+  case "$arg" in
+    --label) label=1 ;;
+    --no-ai-review) ai_review=0 ;;
+    -*) usage ;;
+    *) [ -z "$pr" ] || usage; pr=$arg ;;
+  esac
+done
+[ -n "$pr" ] || usage
+
+# 등급은 risk job 이 정한다. 그 job 을 요구하지 않는 구성에서는 등급도 요구하지 않는다.
+need_tier=0
+if [ "$ai_review" -eq 1 ]; then
+  case "$REQUIRED_REVIEW" in *"Code Review/risk"*) need_tier=1 ;; esac
+fi
+
+tab=$(printf '\t')
+repo=${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)} || exit 2
+info=$(gh pr view "$pr" --json state,isDraft,headRefOid,labels \
+  --jq '[.state, (.isDraft | tostring), .headRefOid, ([.labels[].name] | join(","))] | @tsv') || exit 2
+IFS=$tab read -r state draft head labels <<EOF
+$info
+EOF
+
+echo "PR #$pr (commit $(printf '%s' "$head" | cut -c1-7))"
+if [ "$state" != OPEN ]; then
+  echo "  열려 있는 PR 이 아닙니다: $state"
+  echo "risk: none"
+  echo "result: blocked"
+  exit 1
+fi
+
+# gh pr checks 는 실패한 check 가 있으면 0 이 아닌 코드로 끝난다. 종료 코드는 쓰지 않고 출력을 읽는다.
+checks=$(gh pr checks "$pr" --json name,workflow,bucket --jq '.[] | "\(.workflow)/\(.name)\t\(.bucket)"' 2>/dev/null)
+
+# 통과하지 않은 check 를 "이름 = 상태" 로 출력한다. 이름에 공백이 있어서 줄 단위로 읽는다.
+not_passed() {
+  printf '%s\n' "$1" | while IFS= read -r want; do
+    [ -n "$want" ] || continue
+    bucket=$(printf '%s\n' "$checks" | awk -F"$tab" -v n="$want" '$1 == n { s = $2 } END { print s }')
+    [ "$bucket" = pass ] || echo "$want = ${bucket:-없음}"
+  done
+}
+
+required=$REQUIRED_CI
+if [ "$ai_review" -eq 1 ] && [ -n "$REQUIRED_REVIEW" ]; then
+  required="$REQUIRED_CI
+$REQUIRED_REVIEW"
+fi
+problems=$(not_passed "$required")
+
+# 블로그의 규칙: 버그 리뷰와 보안 리뷰의 지적이 열려 있으면 merge 하지 않는다.
+# 고치거나, 오탐이면 이유를 답글로 쓰고 스레드를 닫는다. 사람이 단 리뷰 댓글도 같은 규칙을 따른다.
+threads=$(gh api graphql --paginate \
+  -f owner="${repo%/*}" -f name="${repo#*/}" -F number="$pr" \
+  -f query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $name) {
+      pullRequest(number: $number) {
+        reviewThreads(first: 100, after: $endCursor) {
+          pageInfo { hasNextPage endCursor }
+          nodes { id isResolved }
+        }
+      }
+    }
+  }' \
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .id') || exit 2
+open_threads=$(printf '%s\n' "$threads" | grep -c . || true)
+
+# 등급은 Code Review workflow 의 risk-label job 이 라벨로 붙인다.
+tier=$(printf '%s\n' "$labels" | tr ',' '\n' | sed -n 's/^risk://p')
+case "$tier" in low | medium | high) ;; *) tier=none ;; esac
+
+blocked=0
+pending=0
+if [ "$draft" = true ]; then
+  echo "  막음: 초안 PR 입니다"
+  blocked=1
+fi
+if [ -n "$problems" ]; then
+  printf '%s\n' "$problems" | sed 's/^/  막음: /'
+  # 실패한 check 가 없고 실행 중이거나 아직 보이지 않는 check 만 있으면 기다릴 수 있다.
+  if printf '%s\n' "$problems" | grep -Eqv ' = (pending|없음)$'; then
+    blocked=1
+  else
+    pending=1
+  fi
+fi
+if [ "$open_threads" -gt 0 ]; then
+  echo "  막음: 열린 리뷰 스레드 $open_threads 개"
+  # 지적을 고쳐 push 한 직후에는 이전 리뷰의 스레드가 열려 있다. 새 리뷰의 threads job 과 comments job 이 그 스레드를 닫는다.
+  # 그 job 이 아직 끝나지 않았으면 막지 않고 기다린다(exit 3). 끝난 뒤에도 열려 있으면 막는다.
+  if printf '%s\n' "$problems" | grep -Eq '^(Code Review/threads|Security Review/comments) = (pending|없음)$'; then
+    pending=1
+  else
+    blocked=1
+  fi
+fi
+if [ "$need_tier" -eq 1 ] && [ "$tier" = none ]; then
+  echo "  막음: 위험 등급 라벨(risk:*)이 없습니다"
+  # 분류가 아직 실행 중이면 라벨이 없다. 그때는 위의 check 가 pending 으로 잡는다.
+  [ "$pending" -eq 1 ] || blocked=1
+fi
+
+if [ "$blocked" -eq 1 ]; then
+  result=blocked
+elif [ "$pending" -eq 1 ]; then
+  result=pending
+else
+  result=ready
+  echo "  조건을 모두 채웠습니다"
+fi
+
+# 라벨 이름은 "키:값" 형식이다. 끝나지 않은 check 가 있는 동안에도 merge:blocked 로 둔다.
+if [ "$label" -eq 1 ]; then
+  if [ "$result" = ready ]; then
+    want=merge:ready
+    other=merge:blocked
+  else
+    want=merge:blocked
+    other=merge:ready
+  fi
+  case ",$labels," in
+    *",$want,"*) ;;
+    *)
+      # 라벨이 없으면 GitHub 가 기본 색으로 만든다. 색과 설명을 주려고 먼저 만든다. 이미 있으면 실패하고, 그 실패는 무시한다.
+      gh label create merge:ready --repo "$repo" --color 0E8A16 \
+        --description "계층 5: merge 조건을 모두 채움. scripts/merge-pr.sh 로 merge" > /dev/null 2>&1 || true
+      gh label create merge:blocked --repo "$repo" --color B60205 \
+        --description "계층 5: merge 하면 안 됨. check, 열린 스레드, 위험 등급을 확인" > /dev/null 2>&1 || true
+      gh api "repos/$repo/issues/$pr/labels" --silent -f "labels[]=$want" || exit 2
+      ;;
+  esac
+  case ",$labels," in
+    *",$other,"*) gh api -X DELETE "repos/$repo/issues/$pr/labels/$other" --silent || exit 2 ;;
+  esac
+  echo "  라벨: $want"
+fi
+
+echo "risk: $tier"
+echo "result: $result"
+case "$result" in
+  ready) exit 0 ;;
+  pending) exit 3 ;;
+  *) exit 1 ;;
+esac

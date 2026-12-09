@@ -12,7 +12,7 @@
 
 | Plugin                                   | Description                                                                         | Docs                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`choiyubin-skills`](./choiyubin-skills) | Skills I build for my own workflow: prompt refinement, skill discovery, git worktree cleanup, and post-implementation checks. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
+| [`choiyubin-skills`](./choiyubin-skills) | Skills I build for my own workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup. | [English](./choiyubin-skills/README.md) · [한국어](./choiyubin-skills/README.ko.md) |
 | [`crashlytics-flow`](./crashlytics-flow) | Firebase Crashlytics crashes → GitHub Issues → fix PRs. | [English](./crashlytics-flow/README.md) · [한국어](./crashlytics-flow/README.ko.md) |
 
 ## Quick Start

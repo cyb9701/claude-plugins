@@ -1,0 +1,18 @@
+# 예시: Node + pnpm 프로젝트의 .github/actions/setup/action.yml
+# 이 action 이 끝나면 새로 checkout 한 저장소에서 scripts/check.sh 의 모든 작업이 실행되어야 한다.
+# scripts/check.sh 는 도구를 설치하지 않는다(계약 C12). 설치는 이 파일이 맡는다.
+name: setup
+description: 검사에 필요한 도구와 의존성을 설치한다
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        version: 11
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: pnpm
+    # lockfile 과 다른 버전이 설치되면 로컬과 CI 의 결과가 달라진다.
+    - run: pnpm install --frozen-lockfile
+      shell: bash

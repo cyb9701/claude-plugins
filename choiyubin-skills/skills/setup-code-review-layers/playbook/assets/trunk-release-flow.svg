@@ -122,12 +122,12 @@
 <rect x="40" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
 <text x="62" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">① 개발 · 통합 테스트</text>
 <text x="62" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 작업 브랜치 → PR → main (1–2일)</text>
-<text x="62" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 미완성 기능은 나눠서 merge (flag는 선택)</text>
+<text x="62" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 미완성 기능은 branch by abstraction</text>
 <text x="62" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· merge마다 내부 빌드 자동 배포</text>
 <text x="62" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 내부 빌드는 빌드 번호로 구분</text>
 <rect x="391" y="600" width="338" height="190" rx="12" fill="#FFFFFF" stroke="#D0D4DA" stroke-width="1.5"/>
 <text x="413" y="638" font-size="17" font-weight="bold" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">② cut</text>
-<text x="413" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 출시 며칠 전, green 커밋 선택</text>
+<text x="413" y="676" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 출시 며칠 전, known-good 커밋 선택</text>
 <text x="413" y="704" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 그 커밋에서 release/1.5 생성</text>
 <text x="413" y="732" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· v1.5.0-rc.1 태그 → 빌드</text>
 <text x="413" y="760" font-size="14" font-weight="normal" fill="#151B26" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">· 베타 채널에 배포</text>

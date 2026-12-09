@@ -1,149 +1,187 @@
 # Trunk-Based Development 전환 규칙
 
-Git Flow에서 Trunk-Based Development(TBD)로 옮길 때 팀이 정할 규칙의 템플릿입니다. `<...>`는 프로젝트에 맞게 채우세요.
+Git Flow에서 Trunk-Based Development(TBD)로 옮길 때 쓰는 규칙의 템플릿입니다.
 
-- 코드 리뷰 계층 플레이북은 PR을 merge하기 전까지를 다룹니다(플레이북 6.6). 이 문서는 브랜치, 배포, 출시, hotfix를 다룹니다.
-- PR 템플릿(플레이북 2.3), merge 명령 `scripts/merge-pr.sh`(플레이북 5.3), commit 규칙(플레이북 1.6, `templates/CLAUDE.md`의 "commit" 절)은 플레이북의 것을 씁니다. 이 문서는 다시 적지 않습니다.
-- 이 문서의 "N절"은 이 문서의 절입니다. 플레이북의 절은 "플레이북 N.N"으로 씁니다.
+- 모든 규칙에는 출처를 붙였습니다. 출처가 없는 값은 "사용자 결정"으로 표시했습니다. 정하지 않은 값은 `<…>`로 남겼습니다. 결정의 목록은 13절에 있습니다.
+- TBD에는 표준 기관의 문서가 없습니다. 이 문서는 [DORA](https://dora.dev/capabilities/trunk-based-development/)와 [trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/)(이하 "TBD 사이트")을 TBD의 근거로 씁니다.
+- 코드 리뷰 계층 플레이북은 PR을 merge하기 전까지를 다룹니다(플레이북 6.6). PR 템플릿(플레이북 2.3), `scripts/merge-pr.sh`(플레이북 5.3), commit 규칙(플레이북 1.6)은 플레이북을 따릅니다.
+- "N절"은 이 문서의 절입니다. 플레이북의 절은 "플레이북 N.N"으로 씁니다.
 
 ---
 
 ## 전체 흐름
 
-모바일 앱에서 `release/x.y` 형식을 쓰는 예입니다. 각 단계의 규칙은 2절(브랜치), 6절(배포), 7절(출시와 hotfix)에 있습니다. 그림의 원본은 [assets/trunk-release-flow.svg](assets/trunk-release-flow.svg)입니다. 프로젝트에 맞게 고치세요.
+13절의 결정을 넣은 예입니다. 출시 방법은 Branch for release(3절), 출시 브랜치는 `release/x.y` 형식입니다. 그림의 원본은 [assets/trunk-release-flow.svg](assets/trunk-release-flow.svg)입니다.
 
 ![Trunk 기반 앱 출시 흐름. 작업은 PR로 main에 merge하고 merge마다 내부 빌드를 배포합니다. 출시 며칠 전 작업 D 커밋에서 release/1.5를 자르고 v1.5.0-rc.1로 베타 빌드를 만듭니다. QA 버그는 main에서 고치고 release로 cherry-pick PR을 넣은 뒤 rc.2로 다시 빌드합니다. QA를 통과한 빌드를 심사에 제출하고, 승인되면 같은 커밋에 v1.5.0 태그를 붙입니다. 출시 후 버그는 main에서 고치고 cherry-pick PR로 넣은 뒤 v1.5.1-rc.1로 바로 심사에 제출하고, 승인되면 v1.5.1 태그를 붙입니다. release 브랜치는 main으로 merge하지 않습니다.](assets/trunk-release-flow.svg)
 
 ---
 
-## 1. 기본 원칙
+## 1. TBD의 규칙
 
-1. `main`은 항상 배포할 수 있는 상태로 둡니다.
-2. 작업 브랜치는 `main`에서 자릅니다. 보통 하루 안에 merge하고, 길어도 2일을 넘기지 않습니다.
-3. 저장소의 활성 브랜치는 `main`과 출시 브랜치를 포함해 3개 이하로 둡니다.
-4. `develop` 브랜치와 code freeze는 없습니다.
-5. PR은 작게 유지합니다. 기준은 `<400>`줄 이내입니다. 이 값은 팀 관례이고 출처는 없습니다.
-
-근거:
-- [DORA: Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) — 활성 브랜치 3개 이하, 하루 한 번 이상 trunk에 merge, code freeze 없음
-- [trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/) — 코드는 언제든 출시할 수 있는 상태
-- [trunkbaseddevelopment.com: Short-lived feature branches](https://trunkbaseddevelopment.com/short-lived-feature-branches/) — 브랜치는 2일 정도까지
-
-## 2. 브랜치
-
-| 종류 | 이름 | 기준 |
-|---|---|---|
-| 작업 | `feat/<설명>`, `fix/<설명>`, `chore/<설명>` | `main` |
-| 출시 | `release/<major>.<minor>` 또는 `release/<major>.<minor>.<patch>` | `main` 또는 이전 출시 태그 |
-
-- 출시 브랜치에는 `main`에서 cherry-pick한 커밋만 PR로 넣습니다(예외: 7절). 버전 올림 커밋도 넣지 않습니다. 버전은 태그로 정합니다(6절).
-- 출시 브랜치는 `main`으로 merge하지 않습니다.
-- 출시 브랜치는 출시하기 며칠 전에 자릅니다. `main`의 최신 커밋에 넣고 싶지 않은 작업이 있으면 그 전의 green 커밋에서 자릅니다.
-- 출시 브랜치 이름은 두 형식 중 하나를 고르세요.
-  - `release/1.5`: 한 브랜치에서 `v1.5.0`, `v1.5.1`을 차례로 출시합니다.
-  - `release/1.5.1`: 출시마다 브랜치를 새로 만듭니다. `release/1.5.1`은 `v1.5.0` 태그에서 자릅니다.
-- 다음 출시 뒤에 출시 브랜치를 삭제합니다. 삭제하기 전에 출시한 커밋에 태그가 있는지 확인합니다.
+1. 저장소의 활성 브랜치는 3개 이하로 둡니다.
+2. 하루에 한 번 이상 trunk(`main`)에 merge합니다.
+3. code freeze와 통합 기간을 두지 않습니다.
+4. 작업은 작은 단위로 나눕니다.
+5. 작업 브랜치는 개발자 한 명(또는 한 쌍)이 하나만 열고, 2일 안에 merge하고 삭제합니다.
 
 근거:
-- [trunkbaseddevelopment.com: Branch for release](https://trunkbaseddevelopment.com/branch-for-release/) — "Cherry-picks from the trunk to branch ONLY", "Release branches are not merged back into trunk", 출시 며칠 전에 자름, known-good 커밋에서 자를 수 있음, 같은 브랜치에서 point release 가능, 삭제 전에 태그를 만듦
-- [Microsoft: Release Flow](https://devblogs.microsoft.com/devops/release-flow-how-we-do-branching-on-the-vsts-team/) — 출시 브랜치 이름의 예: `releases/M129`
+- DORA: "Have three or fewer active branches in the application's code repository. Merge branches to trunk at least once a day. Don't have code freezes and don't have integration phases." / "each developer divides their own work into small batches" / "branches in trunk-based development typically last no more than a few hours"
+- TBD 사이트 홈: "all team members commit to trunk at least once every 24 hours. This ensures the codebase is always releasable on demand"
+- [TBD 사이트: Short-lived feature branches](https://trunkbaseddevelopment.com/short-lived-feature-branches/): "the branch should only last a couple of days. Any longer than two days, and there is a risk of the branch becoming a long-lived feature branch" / "a developer (or pair) should have only one short-lived feature branch in flight"
 
-## 3. Merge 방식
+## 2. trunk에 넣는 방법
 
-PR은 squash merge로만 넣습니다. PR 하나가 커밋 하나가 됩니다. 그래서 cherry-pick과 revert를 커밋 하나로 할 수 있습니다.
+### trunk의 뜻
 
-- merge는 `scripts/merge-pr.sh <번호>`로 합니다. 인자가 없으면 `--squash --delete-branch`로 merge합니다. 플레이북 2.2는 `--merge`도 허용하지만, 이 규칙에서는 10절의 전환 merge에만 씁니다.
-- 저장소 설정 (10절을 끝낸 뒤에 하세요):
-  - `Allow squash merging`을 켭니다. 기본 커밋 메시지는 PR 제목과 커밋 내용으로 정합니다. 커밋이 하나인 PR도 제목이 PR 제목이 되고, 본문에 커밋 메시지(`Verification:`, `(cherry picked from commit …)` 줄)가 남습니다.
-  - `Allow merge commits`와 `Allow rebase merging`을 끕니다.
-  - `Automatically delete head branches`를 켭니다.
-  - ruleset을 쓸 수 있는 저장소(공개 저장소, 또는 유료 요금제의 비공개 저장소)만 `main`의 ruleset에 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
+TBD 사이트는 trunk를 개발자 모두가 함께 작업하는 **하나의 브랜치**로 정의합니다. Git에서는 2020년부터 이 브랜치를 `main`이라고 부릅니다. 그 전에는 `master`라고 불렀습니다. DORA도 trunk를 main 또는 mainline과 같은 것으로 적습니다.
+
+> "A source-control branching model, where developers collaborate on code in a single branch called 'trunk'* and resist any pressure to create other long-lived development branches by employing documented techniques."
+>
+> "\* main for the Git community since 2020 (master with unsavory connotations before)"
+> — TBD 사이트
+
+> "trunk (also known as main or mainline)"
+> — DORA
+
+이 문서에서 trunk는 `main`입니다.
+
+### 방법
+
+TBD 사이트는 세 가지 방법을 적습니다.
+
+| 방법 | TBD 사이트의 규모 |
+|---|---|
+| trunk에 직접 커밋 | 활성 커미터 1–100명 |
+| 짧은 feature 브랜치 + PR | 2–1000명 |
+| 커밋 전 patch 리뷰 | 2–40,000명 |
+
+이 문서는 **짧은 feature 브랜치 + PR**을 씁니다. 플레이북의 계층 2–5(CI, AI 리뷰, 보안 리뷰, merge gate)는 PR에서 실행됩니다.
+
+근거:
+- [TBD 사이트: Introduction](https://trunkbaseddevelopment.com/) — trunk의 정의
+- [DORA: Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) — "trunk (also known as main or mainline)"
+- [TBD 사이트: Styles and trade-offs](https://trunkbaseddevelopment.com/styles/)
+- [GitHub: GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow) — 브랜치 생성 → 변경 → PR → 리뷰 → merge → 브랜치 삭제
+
+## 3. 출시 방법
+
+TBD 사이트는 출시 빈도로 두 방법을 나눕니다.
+
+| 방법 | 쓰는 팀 | 출시 브랜치 | 버그 수정 |
+|---|---|---|---|
+| Release from trunk | 아주 자주 출시하는 팀 | 없음 | trunk에서 고치고 다시 출시(roll forward) |
+| Branch for release | 하루 한 번 이하로 출시하는 팀 | 있음 | trunk에서 고치고 출시 브랜치로 cherry-pick |
+
+- 이 프로젝트의 방법: `<Release from trunk / Branch for release>`
+- Release from trunk를 고르면 4절의 출시 브랜치와 9절을 쓰지 않습니다.
+- TBD 사이트는 Release from trunk 팀이 버전 번호 대신 커밋 번호나 날짜와 시간을 쓸 가능성이 높다고 씁니다.
+
+근거:
+- [TBD 사이트: Release from trunk](https://trunkbaseddevelopment.com/release-from-trunk/): "Teams with a very high release cadence do not need (and cannot use) release branches at all." / "Teams with one release a day (or less) might still make a branch, to cherry-pick the bug-fix to and release from" / "roll forward and fix the bug on the trunk"
+- [TBD 사이트: Branch for release](https://trunkbaseddevelopment.com/branch-for-release/)
+
+## 4. 브랜치
+
+**작업 브랜치**
+- 이름은 짧고 무엇을 하는지 알 수 있게 씁니다. 예: `increase-test-timeout`
+- merge한 뒤 삭제합니다. `scripts/merge-pr.sh`는 인자가 없으면 `--delete-branch`로 merge합니다.
+
+**출시 브랜치** (Branch for release)
+- 이름: `release/x.y` 또는 `release/x.y.z` (사용자 결정). 다른 프로젝트의 예: `releases/M129`(Microsoft), `releases/19.1.x`(React), `release-1.38`(Kubernetes), `release-branch.go1.27`(Go)
+- 출시하기 며칠 전에 자릅니다. trunk의 최신 커밋에 넣고 싶지 않은 작업이 있으면 그 전의 known-good 커밋에서 자릅니다.
+- trunk에서 cherry-pick한 커밋만 넣습니다. 출시 브랜치는 trunk로 merge하지 않습니다.
+- 같은 출시 브랜치에서 point release(예: `1.5.1`)를 낼 수 있습니다.
+- 다음 출시 브랜치의 출시가 끝난 뒤에 삭제합니다. 삭제하기 전에 출시한 커밋에 태그를 만듭니다.
+
+근거:
+- GitHub flow: "A short, descriptive branch name" / "After you merge your pull request, delete your branch"
+- TBD 사이트 Branch for release: "Cherry-picks from the trunk to branch ONLY" / "Release branches are not merged back into trunk" / "a few days before the release" / "a known-good SHA" / "a point release from the same branch is fine" / "usually when releases from succeeding release branches have gone live" / "a tag needs to be created from the released commit before deleting the release branch"
+- 브랜치 이름의 예: [Microsoft Release Flow](https://devblogs.microsoft.com/devops/release-flow-how-we-do-branching-on-the-vsts-team/), [React](https://github.com/facebook/react/blob/main/scripts/release/README.md), [Kubernetes](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-release/cherry-picks.md), [Go](https://go.dev/wiki/MinorReleases)
+
+## 5. Merge 방식
+
+PR은 squash merge로 넣습니다. PR 하나가 커밋 하나가 됩니다(사용자 결정).
+
+- merge는 `scripts/merge-pr.sh <번호>`로 합니다. 인자가 없으면 `--squash --delete-branch`를 씁니다. 플레이북 2.2는 `--merge` 같은 다른 방식도 인자로 받습니다.
+- GitHub의 squash 기본 메시지는 커밋이 1개면 그 커밋의 제목과 메시지입니다. PR 제목을 커밋 제목으로 쓰려면 저장소 설정을 바꿉니다.
 
 ```bash
-# squash 기본 메시지를 "PR 제목 + 커밋 내용"으로 정합니다.
+# 제목은 PR 제목, 본문은 브랜치의 커밋 메시지로 정합니다.
 gh api -X PATCH repos/<owner>/<repo> \
   -f squash_merge_commit_title=PR_TITLE \
   -f squash_merge_commit_message=COMMIT_MESSAGES
 ```
 
+- 저장소 설정 (12절을 끝낸 뒤에 하세요):
+  - `Allow squash merging`을 켭니다. `Allow merge commits`와 `Allow rebase merging`을 끕니다.
+  - `Automatically delete head branches`를 켭니다.
+  - ruleset을 쓸 수 있는 저장소만 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2). 이 규칙은 squash나 rebase merge를 허용해야 쓸 수 있습니다.
+
 근거:
-- [GitHub: Configuring commit squashing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests) — 기본값은 커밋이 1개면 그 커밋의 제목과 메시지
-- [GitHub REST: Update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository) — `squash_merge_commit_title`, `squash_merge_commit_message`
-- [GitHub: Configuring commit merging](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-merging-for-pull-requests), [Configuring commit rebasing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-rebasing-for-pull-requests)
-- [GitHub: Automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
-- [GitHub: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) — linear history는 squash나 rebase merge를 허용해야 쓸 수 있음
+- [GitHub: Configuring commit squashing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests): "The default message uses the commit title and message if the pull request contains only 1 commit"
+- [GitHub REST: Update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository): `PR_TITLE` "default to the pull request's title", `COMMIT_MESSAGES` "default to the branch's commit messages"
+- [GitHub: Configuring commit merging](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-merging-for-pull-requests), [Configuring commit rebasing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-rebasing-for-pull-requests), [Automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches), [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
 - [gh pr merge](https://cli.github.com/manual/gh_pr_merge)
 
-## 4. PR 제목
+## 6. PR 제목
 
-Conventional Commits 형식을 씁니다. squash 커밋의 제목이 됩니다(3절의 설정).
+- 형식: `<형식>`. squash merge에서는 PR 제목이 `main`의 커밋 제목이 됩니다(5절의 설정).
+- PR 제목에 버전을 쓰지 않습니다(사용자 결정).
+- 넣을 출시는 `<milestone / 라벨>`로 표시합니다. 다른 프로젝트의 예: Flutter는 `cp: beta`, `cp: stable` 라벨, CPython은 `needs backport to X.Y` 라벨을 씁니다. GitHub milestone은 PR을 묶어서 추적합니다.
+
+Conventional Commits를 쓸 때:
 
 ```text
-<type>(<scope>): <요약>
+<type>[optional scope]: <description>
 ```
 
-| type | 쓰는 경우 | SemVer |
-|---|---|---|
-| `feat` | 기능 추가 | MINOR |
-| `fix` | 버그 수정 | PATCH |
-| `perf`, `refactor`, `test`, `docs`, `chore`, `ci`, `build` | 그 밖의 변경 | 없음 |
-| `revert` | 되돌리기 | 명세가 정하지 않음 |
+| type | SemVer |
+|---|---|
+| `fix` | PATCH |
+| `feat` | MINOR |
+| `BREAKING CHANGE:` footer, 또는 type 뒤의 `!` | MAJOR |
+| `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf`, `test` 등 | 명세가 영향을 정하지 않음 |
 
-- 호환성을 깨는 변경은 `feat!:`처럼 `!`를 붙이거나 footer에 `BREAKING CHANGE:`를 씁니다. MAJOR를 올립니다.
-- 예: `fix(auth): 토큰이 만료되면 로그인 화면으로 이동`
-- PR 제목에 버전을 쓰지 않습니다. PR을 만들 때는 어느 출시에 들어갈지 아직 모르기 때문입니다. 넣을 출시는 GitHub milestone으로 표시합니다. 예: hotfix PR에 milestone `v1.5.1`
-- Claude가 PR을 열 때 이 형식을 쓰게 하려면 프로젝트 `CLAUDE.md`의 "PR 작성" 절에 아래 줄을 넣으세요.
-
-```markdown
-- PR 제목은 `<type>(<scope>): <요약>` 형식으로 쓴다. type은 feat, fix, perf, refactor, test, docs, chore, ci, build, revert 중 하나다. 버전은 쓰지 않는다.
-```
+Claude가 PR을 열 때 이 형식을 쓰게 하려면 프로젝트 `CLAUDE.md`의 "PR 작성" 절에 형식을 적습니다. `templates/CLAUDE.md`의 "PR 작성" 절에는 제목 형식이 없습니다.
 
 근거:
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
-- [GitHub: About milestones](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones)
+- [Semantic Versioning 2.0.0](https://semver.org/)
+- [GitHub: About milestones](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones): "track progress on groups of issues or pull requests"
+- [Flutter: Cherrypick Process](https://github.com/flutter/flutter/blob/master/docs/releases/Flutter-Cherrypick-Process.md), [CPython: Git bootcamp](https://devguide.python.org/getting-started/git-boot-camp/)
 
-## 5. 미완성 기능 (선택: feature flag)
+## 7. 미완성 기능
 
-TBD는 미완성 기능도 `main`에 넣습니다. 그래서 사용자에게 숨기는 방법이 필요합니다. feature flag는 그 방법 중 하나이고, 필수가 아닙니다.
+TBD는 미완성 기능도 trunk에 넣습니다. TBD 사이트는 두 기법을 적습니다. 이 프로젝트는 feature flag를 쓰지 않습니다(사용자 결정).
 
-flag를 쓰지 않을 때:
-- 작업을 나눠서 PR 하나하나가 그 자체로 완성되게 합니다. 예: API 클라이언트 → 화면 → 진입 버튼 순서로 넣습니다. 진입 버튼을 넣기 전까지 사용자는 기능을 볼 수 없습니다.
-- 기존 코드를 바꿀 때는 branch by abstraction을 씁니다. 새 구현을 추상 계층 뒤에 만들고, 마지막 PR에서 연결을 바꾼 뒤 이전 구현과 추상 계층을 삭제합니다.
-
-flag를 쓸 때:
-- 기본값은 off로 merge합니다.
-- 기능을 모두에게 공개하면 `<2>`주 안에 flag와 이전 코드를 삭제합니다.
+- **branch by abstraction:** 바꿀 코드 앞에 추상 계층을 두고, 새 구현을 그 뒤에 만듭니다. 새 구현으로 전환한 뒤 이전 구현과 추상 계층을 삭제합니다.
+- **feature flag (쓸 때):** 출시한 뒤 `<기간>` 안에 flag와 그 코드를 삭제합니다. TBD 사이트는 출시 한 달 뒤를, Fowler 글은 release toggle이 1–2주를 넘기지 않는 것을 적습니다.
 
 근거:
-- [trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/) — feature flag와 branch by abstraction을 함께 쓸 기법으로 소개
-- [trunkbaseddevelopment.com: Branch by abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/)
-- [Martin Fowler: Feature Toggles (Pete Hodgson)](https://martinfowler.com/articles/feature-toggles.html) — release toggle은 보통 1–2주를 넘기지 않음
+- TBD 사이트 홈: "Teams should become adept with the related branch by abstraction technique for longer to achieve changes, and use feature flags in day to day development"
+- [TBD 사이트: Branch by abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/)
+- [TBD 사이트: Feature flags](https://trunkbaseddevelopment.com/feature-flags/): "allow the remediation of flags (and the code they apply to) a month after the release"
+- [Martin Fowler: Feature Toggles (Pete Hodgson)](https://martinfowler.com/articles/feature-toggles.html): release toggles "should generally not stick around much longer than a week or two"
 
-## 6. 배포
+## 8. 배포 채널과 버전
 
-해당하는 쪽 하나를 남기고, 채널과 도구는 프로젝트에 맞게 고치세요.
+**채널** (모바일 앱의 예)
 
-**웹·서버**
-
-| 채널 | 언제 | 방식 |
+| 채널 | 언제 (사용자 결정, 그림) | 스토어의 기능 |
 |---|---|---|
-| staging | `main`에 merge할 때마다 | 자동 배포 |
-| production | `main`에 `vX.Y.Z` 태그를 붙일 때 | 태그로 배포 |
+| 내부 | `main`에 merge할 때마다 | TestFlight 내부 테스터(최대 100명), Google Play 내부 테스트 |
+| 베타 | 출시 브랜치에 RC 태그를 붙일 때 | TestFlight 외부 테스터(외부 그룹의 빌드는 TestFlight App Review로 자동 제출), Google Play 비공개·공개 테스트 |
+| 스토어 | QA를 통과한 RC 빌드가 심사를 통과했을 때 | App Store 단계적 출시(7일), Google Play 단계적 출시(비율 지정). 둘 다 업데이트에만 씁니다. |
 
-웹·서버는 출시 브랜치 없이 운영할 수 있습니다. 문제가 생기면 revert하고 다시 배포합니다.
+- hotfix는 베타와 QA를 생략하고 바로 심사에 제출합니다(사용자 결정).
 
-**모바일 앱**
-
-| 채널 | 언제 | 예 |
-|---|---|---|
-| 내부 | `main`에 merge할 때마다 | TestFlight 내부 테스터, Google Play 내부 테스트 |
-| 베타 | 출시 브랜치에 RC 태그(`v*-rc.*`)를 붙일 때 | TestFlight 외부 테스터, Google Play 비공개·공개 테스트 |
-| 스토어 | QA를 통과한 RC 빌드를 심사에 제출하고 승인될 때 | App Store, Google Play. 업데이트는 단계적 출시. 첫 출시에는 단계적 출시를 쓸 수 없습니다. |
-
-- hotfix는 베타와 QA를 생략하고 RC 빌드를 바로 심사에 제출할 수 있습니다(7절).
-- **버전:** 출시 빌드는 태그에서 `v`와 `-rc.N`을 뗀 값을 씁니다. `main`의 내부 빌드는 다음 출시 버전을 씁니다. 예: `release/1.5`를 자른 뒤의 `main` 빌드는 `1.6.0`
-- **빌드 번호:** CI의 전역 카운터 하나에서 받습니다. 채널과 브랜치가 달라도 번호가 겹치지 않고 계속 커집니다.
-- **정식 태그:** `v1.5.0`은 승인된 RC와 같은 커밋에 붙이는 표시입니다. 이 태그로 다시 빌드하지 않습니다.
+**버전과 빌드 번호**
+- 버전은 SemVer를 씁니다. RC는 pre-release로 표시합니다. 예: `v1.5.0-rc.1`
+- 출시 브랜치에는 cherry-pick한 커밋만 넣습니다(4절). 그래서 버전은 빌드할 때 넘깁니다. Flutter는 `--build-name`과 `--build-number`로 `pubspec.yaml`의 값을 덮어씁니다.
+- RC 태그에서 빌드합니다. 심사를 통과하면 같은 커밋에 정식 태그(`v1.5.0`)를 붙입니다(사용자 결정, 그림).
+- 빌드 번호는 CI의 전역 카운터 하나에서 받습니다(사용자 결정, 그림). Google Play는 `versionCode`가 출시마다 더 커야 합니다. Apple은 빌드 번호가 버전 안에서 고유하고 오름차순이어야 합니다.
+- `main`의 내부 빌드의 버전: `<규칙>`
 
 ```bash
 # 예: 태그 v1.5.0-rc.2, CI 빌드 번호 408
@@ -154,19 +192,18 @@ flutter build appbundle --build-name="$NAME" --build-number=408
 ```
 
 근거:
-- [TestFlight](https://developer.apple.com/testflight/) — 내부 테스터와 외부 테스터. 외부 그룹에 넣은 빌드는 TestFlight App Review로 자동 제출됨
-- [Google Play: 테스트 트랙](https://support.google.com/googleplay/android-developer/answer/9845334) — 내부, 비공개, 공개 테스트
-- [App Store Connect: 단계적 출시](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases) — 업데이트를 7일에 걸쳐 출시
-- [Google Play: 단계적 출시](https://support.google.com/googleplay/android-developer/answer/6346149) — 사용자 비율을 정해서 올림. 첫 출시에는 쓸 수 없음
-- [Android: 앱 버전 관리](https://developer.android.com/studio/publish/versioning) — `versionCode`는 출시마다 더 커야 하고, 쓴 값은 다시 쓸 수 없음
-- [Apple TN2420: Version Numbers and Build Numbers](https://developer.apple.com/library/archive/technotes/tn2420/_index.html) — 빌드 번호는 버전 안에서 고유하고 오름차순
-- [Flutter: Android 배포](https://docs.flutter.dev/deployment/android), [Flutter: iOS 배포](https://docs.flutter.dev/deployment/ios) — `--build-name`, `--build-number`
+- [TestFlight](https://developer.apple.com/testflight/), [Google Play: 테스트 트랙](https://support.google.com/googleplay/android-developer/answer/9845334)
+- [App Store Connect: 단계적 출시](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases), [Google Play: 단계적 출시](https://support.google.com/googleplay/android-developer/answer/6346149): "Staged rollouts can only be used for app updates"
+- [Semantic Versioning 2.0.0](https://semver.org/): pre-release는 패치 버전 뒤에 하이픈으로 붙임(예: `1.0.0-rc.1`)
+- [Android: 앱 버전 관리](https://developer.android.com/studio/publish/versioning): "each successive release of your app uses a greater value"
+- [Apple TN2420](https://developer.apple.com/library/archive/technotes/tn2420/_index.html): "build numbers must be unique within each release train" / "in ascending sequential order"
+- [Flutter: Android 배포](https://docs.flutter.dev/deployment/android), [Flutter: iOS 배포](https://docs.flutter.dev/deployment/ios)
 
-## 7. 출시와 hotfix
+## 9. 출시와 hotfix (Branch for release)
 
-버전은 SemVer(`MAJOR.MINOR.PATCH`)를 씁니다. 베타 빌드에는 `v1.5.0-rc.1`처럼 pre-release 태그를 붙입니다. 단계 번호는 맨 위 그림의 ①–⑤와 같습니다.
+수정은 trunk에서 먼저 하고, 출시 브랜치로 cherry-pick합니다. cherry-pick은 출시 브랜치를 대상으로 한 PR로 넣습니다(사용자 결정). Rust, Kubernetes, Flutter도 출시 브랜치로 PR을 엽니다.
 
-**cherry-pick PR** (출시와 hotfix에서 함께 씁니다)
+**cherry-pick PR**
 
 ```bash
 git fetch origin
@@ -177,84 +214,96 @@ gh pr create --base release/1.5 --title "<원래 PR 제목>" --body-file <파일
 scripts/merge-pr.sh <번호>
 ```
 
-옮긴 커밋은 새 SHA를 가집니다. 어느 출시에 들어갔는지는 아래 순서로 확인합니다.
+cherry-pick한 커밋은 새 SHA를 가집니다. 어느 출시에 들어갔는지는 아래 순서로 찾습니다.
 
 ```bash
 git log --oneline --grep="cherry picked from commit <main의 SHA>" origin/release/1.5   # 새 SHA
 git tag --contains <새 SHA>                                                          # 들어간 출시 태그
 ```
 
-**출시** (①–④)
-1. 작업 브랜치를 PR로 `main`에 merge합니다. merge마다 내부 빌드가 나갑니다.
-2. 출시 며칠 전에 green 커밋에서 `release/1.5`를 자릅니다.
-3. 그 커밋에 `v1.5.0-rc.1` 태그를 붙이고 베타 채널에 배포합니다.
-4. QA 버그는 `main`에서 먼저 고치고, cherry-pick PR로 출시 브랜치에 넣습니다.
-5. rc 번호를 올린 태그(`v1.5.0-rc.2`)를 붙이고 다시 QA합니다.
-6. QA를 통과한 RC 빌드를 심사에 제출합니다. 거절되면 4번부터 반복합니다.
-7. 승인되면 그 RC와 같은 커밋에 `v1.5.0` 태그를 붙이고 출시합니다.
+**출시** (그림의 ①–④)
+1. 작업 브랜치를 PR로 `main`에 merge합니다.
+2. 출시 며칠 전에 known-good 커밋에서 `release/1.5`를 자르고 `v1.5.0-rc.1` 태그를 붙입니다.
+3. QA 버그는 `main`에서 고치고 cherry-pick PR로 넣습니다. rc 번호를 올린 태그를 붙입니다.
+4. QA를 통과한 RC 빌드를 심사에 제출합니다. 거절되면 3번을 반복합니다.
+5. 승인되면 그 RC와 같은 커밋에 `v1.5.0` 태그를 붙입니다.
 
-**hotfix** (⑤)
-1. `main`에서 먼저 고치고 merge합니다. PR에 milestone `v1.5.1`을 붙입니다.
-2. cherry-pick PR로 출시 브랜치에 넣습니다. `release/1.5.1` 형식이면 `v1.5.0` 태그에서 `release/1.5.1`을 먼저 자릅니다.
-3. `v1.5.1-rc.1` 태그를 붙이고 빌드해서 바로 심사에 제출합니다. 베타와 QA는 생략합니다.
-4. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙이고 출시합니다.
+**hotfix** (그림의 ⑤)
+1. `main`에서 고치고 merge합니다.
+2. cherry-pick PR로 출시 브랜치에 넣습니다. `release/x.y.z` 형식이면 이전 출시 태그에서 `release/1.5.1`을 자릅니다.
+3. `v1.5.1-rc.1` 태그를 붙이고 바로 심사에 제출합니다.
+4. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙입니다.
 
-**예외:** `main`에서 버그를 재현할 수 없을 때만 출시 브랜치를 대상으로 바로 고치는 PR을 엽니다. 예: 리팩터링으로 그 코드가 `main`에서 없어졌을 때
+**예외:** trunk에서 버그를 재현할 수 없으면 반대로 합니다. 출시 브랜치에서 먼저 고칩니다. Microsoft는 변경이 master에 맞지 않을 때(예: 리팩터링으로 그 버그가 master에 없을 때)를 유일한 예외로 둡니다.
 
 근거:
-- [Semantic Versioning 2.0.0](https://semver.org/) — pre-release는 `-` 뒤에 붙임(예: `1.0.0-rc.1`)
-- [trunkbaseddevelopment.com: Branch for release](https://trunkbaseddevelopment.com/branch-for-release/) — trunk에서 먼저 고치고 cherry-pick. trunk에서 재현할 수 없을 때만 반대로 함
-- [Microsoft: Release Flow](https://devblogs.microsoft.com/devops/release-flow-how-we-do-branching-on-the-vsts-team/) — master에 먼저 넣고 출시 브랜치로 cherry-pick. master에 맞지 않는 변경만 예외
-- [git cherry-pick](https://git-scm.com/docs/git-cherry-pick) — `-x`는 충돌 없이 cherry-pick했을 때만 줄을 붙임
-- [git log](https://git-scm.com/docs/git-log), [git tag](https://git-scm.com/docs/git-tag)
+- TBD 사이트 Branch for release: "reproduce the bug on the trunk, fix it there with a test … then cherry-pick that to the release branch" / "sometimes you absolutely cannot reproduce the bug on trunk. In that case you have to do it the other way round"
+- Microsoft Release Flow: "we first make the change against the master branch" / "The only exception … is when the change doesn't make sense to bring into master"
+- [Rust Forge: Backporting](https://forge.rust-lang.org/release/backporting.html): "Open a PR against the beta branch" / [Kubernetes: Cherry picks](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-release/cherry-picks.md) / [Flutter: Cherrypick Process](https://github.com/flutter/flutter/blob/master/docs/releases/Flutter-Cherrypick-Process.md)
+- [git cherry-pick](https://git-scm.com/docs/git-cherry-pick): `-x`는 "(cherry picked from commit …)" 줄을 붙임. "This is done only for cherry picks without conflicts."
+- [git log](https://git-scm.com/docs/git-log), [git tag](https://git-scm.com/docs/git-tag): `--contains` "Only list tags which contain <commit>"
 
-## 8. `main`이 깨졌을 때
+## 10. `main`이 깨졌을 때
 
-1. 원인 커밋을 먼저 revert합니다. 고치는 작업은 그 뒤에 합니다.
-2. revert는 발견한 사람이 바로 합니다. 이 항목은 팀 규칙입니다.
-3. revert PR의 제목은 `revert: <원래 PR 제목>`으로 씁니다. footer에 `Refs: <되돌린 SHA>`를 씁니다.
-
-근거:
-- [trunkbaseddevelopment.com: Fast green builds](https://trunkbaseddevelopment.com/fast-green-builds/) — trunk를 깨는 커밋은 빨리 revert함
-- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) — `revert` type과 `Refs:` footer의 예
-
-## 9. DB·API 변경
-
-이전 버전과 새 버전이 같은 DB와 API를 함께 씁니다. 모바일 앱은 구버전이 오래 남습니다. 그래서 호환성을 깨는 변경은 세 단계로 나눕니다. 단계마다 PR을 하나 이상 만듭니다.
-
-1. **expand**: 새 필드를 추가합니다. 이전 필드는 그대로 둡니다.
-2. **migrate**: 코드와 데이터를 새 필드로 옮깁니다.
-3. **contract**: 이전 필드를 쓰는 곳이 없어지면 삭제합니다.
+1. 몇 분 안에 고칠 수 없으면 원인 커밋을 revert합니다.
+2. TBD 사이트는 revert를 build cop이나 bot에게 맡깁니다.
+3. Conventional Commits를 쓰면 revert 커밋의 footer에 `Refs: <되돌린 SHA>`를 씁니다.
 
 근거:
-- [Martin Fowler: Parallel Change](https://martinfowler.com/bliki/ParallelChange.html)
+- DORA: "fix the problem immediately or to revert the change if it can't be fixed in a few minutes"
+- [TBD 사이트: Fast green builds](https://trunkbaseddevelopment.com/fast-green-builds/): "revert it quickly, by a build cop or a bot, rather than fix forward while everyone waits"
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `revert` type과 `Refs:` footer의 예. 명세는 revert의 동작을 정하지 않습니다.
 
-## 10. Git Flow에서 옮기는 순서
+## 11. 호환성을 깨는 변경
 
-3절의 저장소 설정보다 먼저 하세요. 설정을 먼저 하면 `develop`을 merge commit으로 merge할 수 없습니다. 그러면 4번의 확인이 항상 실패합니다.
+호환성을 깨는 변경은 세 단계로 나눕니다.
 
-1. 끝난 feature 브랜치만 `develop`에 merge합니다. 진행 중인 브랜치는 전환 뒤에 `main` 기준으로 rebase합니다.
-2. 진행 중인 `release/*`, `hotfix/*`는 기존 방식으로 끝냅니다.
-3. `develop` → `main` PR을 열고 merge commit으로 merge합니다: `scripts/merge-pr.sh <번호> --merge`
-4. `git fetch origin && git log origin/main..origin/develop`의 출력이 비어 있는지 확인합니다. 비어 있지 않으면 `develop`을 삭제하지 마세요. `develop`에만 있는 커밋을 잃습니다.
-5. `develop`의 보호 규칙을 지우고 `develop`을 삭제합니다.
-6. 3절의 저장소 설정을 합니다.
+1. **expand:** 새 인터페이스를 추가합니다. 이전 것도 그대로 지원합니다.
+2. **migrate:** 사용하는 곳을 새 인터페이스로 옮깁니다. 나눠서 할 수 있습니다.
+3. **contract:** 이전 것을 쓰는 곳이 없어지면 삭제합니다.
+
+외부 클라이언트(예: 구버전 앱)가 있으면 migrate가 가장 오래 걸립니다.
 
 근거:
-- [git log](https://git-scm.com/docs/git-log) — `A..B`는 B에는 있고 A에는 없는 커밋
+- [Martin Fowler: Parallel Change](https://martinfowler.com/bliki/ParallelChange.html): "expand, migrate, and contract" / "This can be done incrementally" / "this will be the longest phase"
 
-## 11. 팀이 정할 값
+## 12. Git Flow에서 옮길 때
 
-| 항목 | 선택지 | 제안 |
+TBD 사이트는 Git Flow가 TBD와 맞지 않는다고 씁니다. 그래서 `develop`을 없앱니다.
+
+1. `develop`에 미완성 기능이 있으면 `main`이 "always releasable"하지 않게 됩니다(1절).
+2. `develop` → `main` PR을 merge commit으로 merge합니다: `scripts/merge-pr.sh <번호> --merge`. squash는 새 커밋을 만들어서 `develop`의 커밋이 `main`에 들어가지 않습니다.
+3. `git fetch origin && git log origin/main..origin/develop`의 출력이 비어 있는지 확인합니다. 비어 있지 않으면 `develop`을 삭제하지 마세요. `develop`에만 있는 커밋을 잃습니다.
+4. `develop`을 삭제합니다.
+5. 5절의 저장소 설정을 합니다. merge commit을 끄면 2번을 할 수 없습니다.
+
+근거:
+- [TBD 사이트: Alternative branching models](https://trunkbaseddevelopment.com/alternative-branching-models/): "Git Flow is incompatible with Trunk-Based Development"
+- [git log](https://git-scm.com/docs/git-log): `A..B`는 B에서 닿을 수 있고 A에서는 닿을 수 없는 커밋
+- [GitHub: About merge methods](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github): squash는 커밋을 하나로 합침
+- 플레이북 2.2: `scripts/merge-pr.sh 12 --merge`
+
+## 13. 결정
+
+| 항목 | 값 | 정한 쪽 |
 |---|---|---|
-| 출시 브랜치 이름 (2절) | `release/x.y` / `release/x.y.z` | `release/x.y` |
-| 배포 (6절) | 웹·서버 / 모바일 앱 | 프로젝트에 맞게 |
-| PR 크기 (1절) | 200–500줄 | 400줄 |
-| feature flag (5절) | 쓰지 않음 / 씀 | 쓰지 않음 |
+| trunk에 넣는 방법 (2절) | 짧은 feature 브랜치 + PR | 플레이북 (계층 2–5가 PR에서 실행) |
+| 출시 방법 (3절) | `<Release from trunk / Branch for release>` | 미정 |
+| 출시 브랜치 이름 (4절) | `release/x.y` 또는 `release/x.y.z` | 사용자 결정 |
+| merge 방식 (5절) | squash | 사용자 결정 |
+| PR 제목 형식 (6절) | `<형식>` | 미정 |
+| PR 제목의 버전 (6절) | 쓰지 않음 | 사용자 결정 |
+| 넣을 출시의 표시 (6절) | `<milestone / 라벨>` | 미정 |
+| feature flag (7절) | 쓰지 않음 | 사용자 결정 |
+| flag 삭제 기한 (7절, flag를 쓸 때) | `<기간>` | 미정 |
+| 채널과 태그, 빌드 번호 (8절) | 내부·베타·스토어, RC 태그, 승인 후 정식 태그, CI 전역 빌드 번호 | 사용자 결정 (그림) |
+| `main` 내부 빌드의 버전 (8절) | `<규칙>` | 미정 |
+| hotfix의 베타·QA (8절) | 생략 | 사용자 결정 |
+| cherry-pick을 넣는 방법 (9절) | 출시 브랜치를 대상으로 한 PR | 사용자 결정 |
 
-## 12. 확인하지 못한 것
+## 14. 확인하지 못한 것
 
 - 이 규칙을 실제 프로젝트에 적용해서 실행하지 않았습니다.
-- `scripts/merge-pr.sh`는 `gh pr merge`로 merge합니다. gh는 `--subject`가 없으면 제목을 보내지 않고 GitHub의 기본값을 씁니다. API로 merge할 때 3절의 squash 기본 메시지 설정을 따르는지는 문서에서 찾지 못했습니다. 처음 merge한 뒤 `git log -1 origin/main`으로 제목이 PR 제목인지 확인하세요. 다르면 `scripts/merge-pr.sh <번호> --squash --delete-branch --subject "<PR 제목> (#<번호>)"`로 제목을 넘기세요.
-- release 브랜치를 대상으로 한 PR에서 플레이북의 CI와 리뷰 workflow가 실행되는지는 workflow 파일을 읽어서 판단했습니다. 네 workflow 모두 `pull_request`에서 PR의 base를 기준으로 실행합니다. 실제로 실행하지는 않았습니다.
-- `flutter build`의 `--build-name`, `--build-number`는 문서로만 확인했습니다. 실행하지 않았습니다.
+- `scripts/merge-pr.sh`는 `gh pr merge`로 merge합니다. gh는 `--subject`가 없으면 제목을 보내지 않습니다. API merge가 5절의 squash 설정을 따르는지는 문서에서 찾지 못했습니다. 처음 merge한 뒤 `git log -1 origin/main`으로 확인하세요. 다르면 `scripts/merge-pr.sh <번호> --squash --delete-branch --subject "<PR 제목> (#<번호>)"`를 씁니다.
+- 출시 브랜치를 대상으로 한 PR에서 플레이북의 workflow가 실행되는지는 workflow 파일로만 확인했습니다. 네 workflow는 `pull_request`에서 `github.base_ref`를 기준으로 실행합니다. 실행하지는 않았습니다.
+- `flutter build`의 옵션은 문서로만 확인했습니다.

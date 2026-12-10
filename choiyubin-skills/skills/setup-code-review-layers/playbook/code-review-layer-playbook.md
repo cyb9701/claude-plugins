@@ -95,7 +95,7 @@
 | D5-2 | merge 조건 | [5](#5-계층-5-사람-승인) |
 | D5-3 | 위험 등급을 정하는 쪽 | [5](#5-계층-5-사람-승인) |
 | D5-4 | 등급별 승인 | [5](#5-계층-5-사람-승인) |
-| D5-5 | high에서 두 번째 사람을 대신할 것 | [5](#5-계층-5-사람-승인) |
+| D5-5 | high에서 두 번째 사람이 없는 것의 보완 | [5](#5-계층-5-사람-승인) |
 | D5-6 | merge 가능 여부의 표시 | [5](#5-계층-5-사람-승인) |
 | D5-7 | AI 리뷰를 받을 수 없는 PR | [5](#5-계층-5-사람-승인), [5.3](#53-merge-명령-scriptsmerge-prsh) |
 | D5-8 | push 전 리뷰의 수준을 올리는 기준 | [5](#5-계층-5-사람-승인) |
@@ -1849,7 +1849,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | merge 조건 | CI check 4개 통과, 리뷰 check 5개 통과, 열린 리뷰 스레드 0개, 위험 등급 있음 | D5-2 |
 | 등급을 정하는 쪽 | workflow의 분류기(Claude, 별칭 `opus`)와 경로 목록 `.github/risk-paths`. 둘 중 높은 등급을 씁니다. | D5-3 |
 | 등급별 승인 | low는 확인 없이 merge. medium은 PR 본문과 리뷰 지적을 읽고 `y`. high는 diff 전체를 읽고 확인 문구 입력 | D5-4 |
-| high에서 두 번째 사람을 대신할 것 | 계층 3의 리뷰를 `xhigh`로 자동 실행합니다. | D5-5 |
+| high에서 두 번째 사람이 없는 것의 보완 | 계층 3의 리뷰를 `xhigh`로 자동 실행합니다. 이 리뷰는 두 번째 사람의 승인을 대신하지 못합니다. | D5-5 |
 | 표시 | `risk:low`, `risk:medium`, `risk:high`, `merge:ready`, `merge:blocked` 라벨. workflow가 붙입니다. 사람이 붙이거나 떼지 않습니다. | D5-6 |
 | AI 리뷰를 받을 수 없는 PR | `scripts/merge-pr.sh <번호> --reviewed-by-me "<이유>"`. 등급을 high로 다루고 이유를 PR에 댓글로 남깁니다. | D5-7 |
 | push 전 리뷰의 수준 (D1-21의 후속) | 바꾼 파일이 `.github/risk-paths`의 패턴에 맞으면 `/code-review high`. 그 밖에는 `medium` | D5-8 |
@@ -1864,7 +1864,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 |---|---|---|
 | Low: 자동 리뷰와 보안 검사가 통과하면 사람 승인이 필요 없습니다. | 내가 `scripts/merge-pr.sh`를 실행합니다. diff는 읽지 않아도 됩니다(D5-9). | 블로그, 결정 |
 | Medium: 한 명이 승인합니다. | 내가 PR 본문과 리뷰 지적을 읽고 merge합니다. | 블로그 |
-| High: 두 명이 승인합니다. | 두 번째 사람이 없습니다. 리뷰를 `xhigh`로 올리고 내가 diff 전체를 읽습니다(D5-5). | 블로그, 결정 |
+| High: 두 명이 승인합니다. | 두 번째 사람이 없어서 한 명이 승인합니다. 보완책으로 리뷰를 `xhigh`로 올리고 내가 diff 전체를 읽습니다(D5-5). 블로그는 자동 리뷰가 사람이 필요한 승인 자리를 채울 수 없다고 씁니다. | 블로그, 결정 |
 | 분류기가 변경을 읽고 등급을 정합니다. | Code Review workflow의 `risk` job | 블로그 |
 | owner가 지정한 경로와 CI workflow 파일은 항상 사람이 봅니다. | `.github/risk-paths`가 최소 등급을 medium이나 high로 올립니다. | 블로그 |
 | 에이전트에게 지시한 사람은 필수 리뷰어 한 명으로 셉니다. | 같습니다. 내가 그 한 명입니다. | 블로그 |
@@ -1891,8 +1891,12 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 - 경로 목록은 base 브랜치의 것을 읽습니다. PR이 목록을 고쳐서 자기 등급을 낮추지 못하게 하기 위해서입니다. Claude Approvals도 정책을 default branch에서 읽습니다(문서).
 - 분류기는 파일을 읽기만 합니다. `Bash`, `Edit`, `Write`, `WebFetch`, `WebSearch`를 막았습니다. PR의 diff는 믿을 수 없는 입력이기 때문입니다(결정).
 - 분류기가 답하지 않으면 job이 실패합니다. 등급을 지어내지 않습니다. 등급이 없는 PR은 `merge:blocked`입니다(결정).
-- 실행 순서: `risk` job이 `review` job보다 먼저 실행됩니다(`needs: risk`). 등급이 리뷰 수준을 정하기 때문입니다(D5-5, 결정). 블로그의 그림은 Required CI, Claude code review, Security review, Risk-based approval의 순서로 나열합니다. 분류기가 리뷰보다 먼저 실행되는지는 블로그에 없습니다. 등급이 리뷰의 깊이를 바꾼다는 내용도 없습니다. 블로그 팀은 리뷰의 깊이를 저장소마다 정합니다(Quick, Standard, Deep). Claude Approvals 문서에도 분류기와 Code Review의 실행 순서는 없습니다. 규칙이 `claude/code_review`의 결과(`pass`, `fail`)를 읽을 수 있다고만 씁니다. ([블로그: The life of a change](https://claude.dev/blog/solving-code-review-at-anthropic/#the-life-of-a-change), [블로그 2절](https://claude.dev/blog/solving-code-review-at-anthropic/#2-ai-review-on-every-pull-request), [문서: 분류기](https://code.claude.com/docs/ko/approvals-classifiers))
-- 이 순서 때문에 `risk` job이 실패하면 `review` job은 실행되지 않습니다. 보안 리뷰는 `risk` job을 기다리지 않습니다.
+- 계층 5에 두는 이유: 등급의 주된 목적이 사람이 merge 전에 볼 양을 정하는 것이기 때문입니다(D5-4). 계층 3도 같은 등급으로 리뷰 수준을 정합니다(D5-5). 그래서 job은 계층 3의 workflow에서 먼저 실행됩니다.
+- 실행 순서: `risk`, `risk-label` job이 `review` job보다 먼저 실행됩니다(`needs: [risk, risk-label]`). 등급이 리뷰 수준을 정하기 때문입니다(D5-5, 결정).
+- 이 순서 때문에 `risk`나 `risk-label` job이 실패하면 `review` job은 실행되지 않습니다. 보안 리뷰는 `risk` job을 기다리지 않습니다.
+- 위험에 맞춘 리뷰 깊이: 블로그는 일상적인 변경은 빠르게, 버그를 놓치면 비싼 변경은 깊게 리뷰하라고 씁니다. 다만 블로그 팀은 깊이(Quick, Standard, Deep)를 저장소마다 정합니다. PR마다 등급으로 깊이를 바꾸는 것은 이 플레이북의 결정입니다(D5-5). ([블로그: 도입 목록](https://claude.dev/blog/solving-code-review-at-anthropic/#how-you-can-adopt-this-process), [블로그 2절](https://claude.dev/blog/solving-code-review-at-anthropic/#2-ai-review-on-every-pull-request))
+- 블로그의 순서: 블로그의 그림은 Required CI, Claude code review, Security review, Risk-based approval의 순서로 나열합니다. 분류기가 리뷰보다 먼저 실행되는지는 블로그에 없습니다. ([블로그: The life of a change](https://claude.dev/blog/solving-code-review-at-anthropic/#the-life-of-a-change))
+- Claude Approvals의 순서와 깊이: 규칙은 Code Review의 결과를 읽고, 수준도 지정할 수 있습니다(`claude/code_review(level=deep) = pass`). 기본값 `run: sequential`에서 override의 분류기는 보통 위에 있는 override를 기다립니다. 문서에는 위험 분류기의 답으로 리뷰 수준을 고르는 예시가 없습니다. 이 조합은 Claude Team이나 Enterprise 요금제가 필요해서 테스트하지 않았습니다. ([문서: 분류기](https://code.claude.com/docs/en/approvals-classifiers))
 
 **등급의 뜻** (workflow의 prompt에 있습니다)
 
@@ -2549,7 +2553,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | merge를 막는 방법 (D2-4, D5-6) | 라벨로 표시합니다. `scripts/merge-pr.sh`로만 merge합니다. | ruleset으로 막습니다. PR 필수, required status check, 대화 해결, 필수 승인을 켭니다. | 공개 저장소, 또는 비공개 + GitHub 유료 요금제([5.6](#56-merge를-실제로-막을-수-있는-조건)) |
 | low 등급 (D5-9) | 확인 없이 내가 merge합니다. | 정해야 합니다. 필수 승인 1명을 켜면 low에도 한 명이 필요합니다. | 아래 "등급별 사람 수" |
 | medium 등급 (D5-4) | 내가 PR 본문과 리뷰 지적을 읽고 `y`를 입력합니다. | 작성자가 아닌 한 명이 승인합니다. | ruleset의 필수 승인 1명 |
-| high 등급 (D5-4, D5-5) | `xhigh` 리뷰가 두 번째 사람을 대신합니다. 내가 diff 전체를 읽습니다. | 두 명이 승인합니다. `xhigh` 리뷰를 남길지는 따로 정합니다. | 아래 "등급별 사람 수" |
+| high 등급 (D5-4, D5-5) | 한 명이 승인합니다. `xhigh` 리뷰로 보완하고 내가 diff 전체를 읽습니다. | 두 명이 승인합니다. `xhigh` 리뷰를 남길지는 따로 정합니다. | 아래 "등급별 사람 수" |
 | 새 commit 뒤의 승인 | `scripts/merge-pr.sh`가 판정한 commit만 merge합니다. | 새 commit이 오면 승인을 무효로 하는 설정을 켭니다. | ruleset |
 | 봇의 승인 | workflow는 댓글만 답니다. Claude는 merge하지 않습니다. | 그대로 둡니다. Actions가 PR을 승인하지 못하게 하는 저장소 설정을 그대로 둡니다. | 없습니다. |
 | 민감한 경로 (D5-3) | `.github/risk-paths`가 등급을 올립니다. | `CODEOWNERS`에 owner를 적고 code owner의 리뷰를 필수로 켭니다. `.github/risk-paths`는 등급 분류에 계속 씁니다. | CODEOWNERS는 공개 저장소나 유료 요금제의 비공개 저장소 |

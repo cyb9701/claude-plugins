@@ -248,7 +248,9 @@ git tag --contains <새 SHA>                                                    
 
 ## 10. `main`이 깨졌을 때
 
-1. 몇 분 안에 고칠 수 없으면 원인 커밋을 revert합니다. revert도 PR로 넣습니다. default branch로의 직접 push는 막혀 있습니다(플레이북 5.6). `gh pr revert <번호>`는 GitHub에서 revert PR을 엽니다. 로컬에서 push하지 않으므로 push 전 절차를 실행하지 않습니다. CI와 AI 리뷰는 실행됩니다. 실행하지 않았습니다. AI 리뷰를 기다리지 않고 `--reviewed-by-me`로 merge할지는 프로젝트가 정합니다(14절). 플레이북 5.3은 그 옵션을 AI 리뷰를 받을 수 없는 PR에만 씁니다.
+1. 몇 분 안에 고칠 수 없으면 원인 커밋을 revert합니다. revert도 PR로 넣습니다. default branch로의 직접 push는 막혀 있습니다(플레이북 5.6). `gh pr revert <번호>`는 GitHub에서 revert PR을 엽니다. 로컬에서 push하지 않으므로 push 전 절차를 실행하지 않습니다. CI와 AI 리뷰는 실행됩니다. 이 명령은 실행하지 않았습니다.
+   - revert PR도 AI 리뷰를 기다린 뒤에 merge합니다(14절). 플레이북의 테스트에서 push부터 모든 check가 끝나기까지 2분 19초–3분 6초였습니다(플레이북 6.7). AI 리뷰를 건너뛰어도 CI는 기다려야 해서 줄어드는 시간이 짧습니다. 되돌린 코드를 그 뒤의 커밋이 쓰고 있을 수 있습니다.
+   - AI 리뷰가 실행되지 않으면(예: 구독 사용량 한도) 플레이북 5.3대로 `--reviewed-by-me`를 씁니다.
 2. TBD 사이트는 revert를 build cop이나 bot에게 맡깁니다.
 3. Conventional Commits를 쓰면 revert 커밋의 footer에 `Refs: <되돌린 SHA>`를 씁니다.
 
@@ -352,7 +354,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | `main` 내부 빌드의 버전 (8절) | `<규칙>` | 미정 |
 | hotfix의 베타·QA (8절) | 생략 | 사용자 결정 |
 | cherry-pick을 넣는 방법 (9절) | 출시 브랜치를 대상으로 한 PR | 사용자 결정 |
-| `main`이 깨졌을 때의 revert PR (10절) | `<AI 리뷰를 기다린다 / --reviewed-by-me로 merge한다>` | 미정 |
+| `main`이 깨졌을 때의 revert PR (10절) | AI 리뷰를 기다린다 | 사용자 결정 |
 | 출시 브랜치와 태그 보호 (13절) | `<deny 규칙 / ruleset / 둘 다 / 안 함>` | 미정 |
 | cherry-pick PR을 만드는 쪽 (13절) | `<사람 / Claude>` | 미정 |
 | merge 뒤 trunk의 CI (13절) | `<쓴다 / 쓰지 않는다>` | 미정 |

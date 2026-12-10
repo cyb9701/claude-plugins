@@ -136,7 +136,7 @@ if [ -n "$problems" ]; then
 fi
 if [ "$open_threads" -gt 0 ]; then
   echo "  막음: 열린 리뷰 스레드 $open_threads 개"
-  # 지적을 고쳐 push 한 직후에는 이전 리뷰의 스레드가 열려 있다. 새 리뷰의 threads job 과 comments job 이 그 스레드를 닫는다.
+  # 지적을 고쳐 push 한 직후에는 이전 리뷰의 스레드가 열려 있다. 새 리뷰의 threads job 과 comments job 이 그 스레드를 닫거나, 고치지 않았을 수 있는 중요 지적이면 열어 둔다.
   # 그 job 이 아직 끝나지 않았으면 막지 않고 기다린다(exit 3). 끝난 뒤에도 열려 있으면 막는다.
   if printf '%s\n' "$problems" | grep -Eq '^(Code Review/threads|Security Review/comments) = (pending|없음)$'; then
     pending=1

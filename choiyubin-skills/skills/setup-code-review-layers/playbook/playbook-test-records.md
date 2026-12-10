@@ -34,6 +34,8 @@
 | D5-11 | Claude의 `gh pr merge` | `.claude/settings.json`의 deny 규칙 `Bash(gh pr merge *)`로 막음. `CLAUDE.md`의 지침도 그대로 둠. 2026-12-06에 더함 |
 | D1-9 | git pre-push hook이 실행하는 검사 | lint, format-check, 타입 검사, 테스트. 빌드는 CI가 실행. 범위는 원격에 있는 commit 이후로 바뀐 패키지. 이 hook은 선택(D1-22). 2026-12-08에 hook을 삭제함 |
 | D1-11 | Claude의 `git push --no-verify` | 막지 않음. `CLAUDE.md` 규칙으로 알려 주는 방법은 선택으로 문서에 씀. 2026-12-08에 hook을 삭제함 |
+| D3-4 | 반복을 줄이는 장치 | 초안 PR은 건너뜀. 리뷰 중에 push가 오면 앞의 실행을 취소. 새 리뷰가 성공하면 이전 리뷰의 스레드를 모두 닫음. 2026-12-10에 줄이 바뀌지 않은 `Important`는 열어 두게 바꿈. 새 리뷰가 고치지 않은 지적을 놓치면 merge가 열리기 때문 |
+| D4-4 | 보안 지적을 남기는 방법 | 새 리뷰가 성공하면 이전 보안 리뷰의 스레드를 모두 닫음. 2026-12-10에 줄이 바뀌지 않은 High와 Medium은 열어 두게 바꿈. 이유는 D3-4와 같음 |
 | D1-22 | git pre-push hook의 지위 | 표준에서 선택으로 내림. 블로그와 Claude Code 문서에 없고, push 전 절차의 `check.sh all`과 필수 CI가 같은 검사를 실행함. 2026-12-08에 삭제로 바꿈 |
 
 ## 1.1 검사 명령: scripts/check.sh

@@ -2,6 +2,7 @@
 # 계층 3(claude-code-review.yml)은 버그를 찾는다. 이 workflow 는 보안 취약점만 찾는다. 두 workflow 는 서로의 댓글을 건드리지 않는다.
 #   - 계층 3 의 댓글은 claude[bot] 이 단다. 이 workflow 의 댓글은 github-actions[bot] 이 달고 첫 줄에 표시(MARKER)가 있다.
 # PR 을 열 때와 push 할 때마다 리뷰한다. 새 리뷰가 끝나면 이전 보안 리뷰의 스레드를 닫는다. 고친 지적은 그렇게 지워진다.
+# 지적한 줄이 바뀌지 않은 High 와 Medium 은 닫지 않는다. 고치지 않았을 수 있다.
 #
 # 필요한 것: Claude GitHub App 설치, secret CLAUDE_CODE_OAUTH_TOKEN (claude setup-token 으로 만든다).
 # 이 파일은 default branch 의 것과 같아야 한다. PR 이 이 파일을 바꾸면 Action 이 토큰을 받지 못해서 리뷰가 실패한다.
@@ -136,6 +137,8 @@ jobs:
           done
           echo "missed=$missed" >> "$GITHUB_OUTPUT"
       # 리뷰는 PR 전체를 다시 읽고 아직 남은 문제를 새 댓글로 단다. 이전 보안 리뷰의 스레드를 열어 두면 같은 지적이 쌓인다.
+      # 다만 새 리뷰는 고치지 않은 지적을 놓칠 수 있다. 같은 코드의 하드코딩한 키를 5번 중 4번만 보고한 테스트가 있다(플레이북 4.3).
+      # 그래서 High 나 Medium 이고 지적한 줄이 그 뒤로 바뀌지 않은(isOutdated 가 false) 스레드는 열어 두고 사람이 닫는다.
       # 이 workflow 가 단 스레드만 닫는다. 계층 3 의 스레드와 사람이 단 스레드는 건드리지 않는다.
       - name: 이전 보안 리뷰의 스레드 닫기
         run: |
@@ -146,7 +149,7 @@ jobs:
                 pullRequest(number: $number) {
                   reviewThreads(first: 100, after: $endCursor) {
                     pageInfo { hasNextPage endCursor }
-                    nodes { id isResolved comments(first: 1) { nodes { createdAt body author { login } } } }
+                    nodes { id isResolved isOutdated path comments(first: 1) { nodes { createdAt url body author { login } } } }
                   }
                 }
               }
@@ -156,14 +159,21 @@ jobs:
               | select(.comments.nodes[0].author.login == \"github-actions\")
               | select(.comments.nodes[0].body | startswith(\"$MARKER\"))
               | select(.comments.nodes[0].createdAt < \"$STARTED\")
-              | .id")
+              | [(if (.isOutdated | not) and (.comments.nodes[0].body | test(\"Security [(](High|Medium)[)][*][*]:\")) then \"keep\" else \"close\" end), .id, .path, .comments.nodes[0].url]
+              | @tsv")
           count=0
-          for id in $old_threads; do
+          : > "$RUNNER_TEMP/kept.md"
+          while IFS=$'\t' read -r action id path url; do
+            [ -n "$id" ] || continue
+            if [ "$action" = keep ]; then
+              echo "- [$path]($url)" >> "$RUNNER_TEMP/kept.md"
+              continue
+            fi
             gh api graphql -f id="$id" --silent \
-              -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }'
+              -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }' < /dev/null
             count=$((count + 1))
-          done
-          echo "닫은 이전 스레드: $count 개"
+          done <<< "$old_threads"
+          echo "닫은 이전 스레드: $count 개, 열어 둔 이전 스레드: $(grep -c . "$RUNNER_TEMP/kept.md" || true) 개"
       # 사람이 PR 첫 화면에서 보안 지적의 수와 목록을 본다. 계층 3 의 요약 댓글과 같은 형식이다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
       # 목록은 리뷰가 낸 지적 전체로 만든다. 줄에도 파일에도 달지 못한 지적도 여기에는 남는다.
       # 리뷰가 실패하면 이 job 이 실행되지 않아서 앞 실행의 값이 남는다. 댓글의 commit SHA 로 낡은 값인지 구별한다.
@@ -174,7 +184,9 @@ jobs:
           medium=$(jq '[.[] | select(.severity == "Medium")] | length' <<<"$FINDINGS")
           low=$(jq '[.[] | select(.severity == "Low")] | length' <<<"$FINDINGS")
           total=$(jq 'length' <<<"$FINDINGS")
-          if [ "$total" -eq 0 ]; then verdict="🟢 보안 지적 없음"
+          if [ "$total" -eq 0 ]; then
+            verdict="🟢 보안 지적 없음"
+            [ ! -s "$RUNNER_TEMP/kept.md" ] || verdict="🟠 새 지적 없음, 이전 지적 확인 필요"
           elif [ "$high" -gt 0 ]; then verdict="🔴 High ${high}개"
           elif [ "$medium" -gt 0 ]; then verdict="🟠 Medium ${medium}개"
           else verdict="🟡 Low 만 있음"; fi
@@ -197,6 +209,15 @@ jobs:
 
           그 밖의 지적 $((total - 20))개는 Files changed 탭에서 읽으세요."
             fi
+          fi
+          # 열어 둔 이전 스레드도 merge 를 막는다. 쓰지 않으면 이번 리뷰의 지적이 0개인데 막힌 이유를 알 수 없다.
+          kept=$(grep -c . "$RUNNER_TEMP/kept.md" || true)
+          if [ "$kept" -gt 0 ]; then
+            body="$body
+
+          **이전 리뷰의 High·Medium 지적 ${kept}개가 열려 있습니다.** 지적한 줄이 그 뒤로 바뀌지 않았고, 이번 보안 리뷰가 다시 확인했다는 보장이 없습니다. 고쳤으면 고친 commit 을, 고치지 않으면 이유를 답글로 쓰고 닫으세요.
+
+          $(head -n 20 "$RUNNER_TEMP/kept.md")"
           fi
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\") | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)

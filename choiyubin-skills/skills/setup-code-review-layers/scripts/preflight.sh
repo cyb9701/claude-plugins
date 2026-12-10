@@ -143,14 +143,12 @@ if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
     # 비공개 + GitHub Free 에서는 ruleset API 가 403 을 돌려준다(플레이북 2.2 의 테스트).
     if RS=$(gh api "repos/$REPO/rulesets" 2>&1); then
       echo "ruleset: 쓸 수 있음 (지금 $(printf '%s' "$RS" | jq 'length' 2>/dev/null || echo '?')개)  → 6.4 의 '선택' 단계를 사용자에게 알리세요(2.2, 5.6)."
-      # pull_request 규칙이 있으면 default branch 로의 직접 push 가 거부된다(5.6). 설정 파일을 직접 commit 하는 순서가 통하지 않는다.
+      # 설정 PR 은 risk, security-review, label 이 실패한 채로 merge 한다(6.4). risk, security-review 가 required check 이면 merge 가 막힌다(5.6). label 은 required check 가 될 수 없다.
       GDEF=$(printf '%s' "$INFO" | cut -f4)
-      if PRR=$(gh api "repos/$REPO/rules/branches/$GDEF" --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null); then
-        if [ "$PRR" != 0 ]; then
-          echo "→ default branch '$GDEF' 에 pull_request 규칙이 있습니다. 직접 push 가 거부됩니다(5.6). 설정 파일을 넣는 방법을 사용자와 먼저 정하세요."
-        else
-          echo "default branch 의 pull_request 규칙: 없음"
-        fi
+      if RULES=$(gh api "repos/$REPO/rules/branches/$GDEF" --jq '[([.[] | select(.type == "pull_request")] | length | tostring), ([.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context | select(. == "risk" or . == "security-review")] | unique | join(", "))] | join("|")' 2>/dev/null); then
+        # pull_request 규칙이 있으면 GitHub 가 default branch 로의 push 를 막는다. 스킬은 push 를 막는 방법을 묻지 않는다(D5-13).
+        if [ "${RULES%%|*}" != 0 ]; then echo "default branch 의 pull_request 규칙: 있음"; else echo "default branch 의 pull_request 규칙: 없음"; fi
+        [ -z "${RULES#*|}" ] || echo "→ default branch '$GDEF' 의 required check 에 ${RULES#*|} 가 있습니다. 설정 PR 의 merge 가 막힙니다. 5.6 의 'AI 리뷰를 받을 수 없는 PR' 을 읽고 사용자와 먼저 정하세요."
       else
         echo "default branch 의 pull_request 규칙: 확인하지 못함"
       fi
@@ -227,7 +225,7 @@ echo "[7] push 전 절차의 실행: 파일로 알 수 없습니다. 스킬의 '
 echo "[8] REVIEW.md: $(cmp_tpl REVIEW.md) ($(on_remote REVIEW.md))"
 
 MODE=$(sed -n 's/^DEFAULT_MODE=//p' .githooks/commit-msg 2>/dev/null | head -n 1)
-echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh)$(exec_bit .claude/hooks/record-check.sh) | .githooks/commit-msg: $(cmp_tpl .githooks/commit-msg)$(exec_bit .githooks/commit-msg)${MODE:+ (DEFAULT_MODE=$MODE)} | scripts/commit-gate-test.sh: $(cmp_tpl scripts/commit-gate-test.sh) | core.hooksPath: ${HP:-설정 안 됨}${HPSTAT}"
+echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh)$(exec_bit .claude/hooks/record-check.sh) | .githooks/commit-msg: $(cmp_tpl .githooks/commit-msg)$(exec_bit .githooks/commit-msg)${MODE:+ (DEFAULT_MODE=$MODE)} | scripts/commit-gate-test.sh: $(cmp_tpl scripts/commit-gate-test.sh) | .githooks/pre-push(D5-13 에서 hook 으로 정한 저장소만): $(cmp_tpl .githooks/pre-push)$(exec_bit .githooks/pre-push) | scripts/push-guard-test.sh: $(cmp_tpl scripts/push-guard-test.sh) | core.hooksPath: ${HP:-설정 안 됨}${HPSTAT}"
 
 A=.github/actions/setup/action.yml
 echo "[10] .github/workflows/ci.yml: $(cmp_tpl .github/workflows/ci.yml) ($(on_remote .github/workflows/ci.yml)) | $A: $([ -f "$A" ] && echo "있음 ($(on_remote "$A"))" || echo 없음)"

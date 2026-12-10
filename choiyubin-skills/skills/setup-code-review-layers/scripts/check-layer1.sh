@@ -6,7 +6,8 @@
 # 플레이북의 테스트도 claude -p, auto mode, sonnet 으로 실행했다(테스트 기록). --model 은 그 세션에만 적용되어
 # 사용자의 기본 모델을 바꾸지 않는다. push 전 리뷰의 표준 모델은 Sonnet 이다(D1-21).
 #
-# 사용법 (default branch 의 깨끗한 작업 트리에서. 설정 commit 이 원격에 push 된 뒤에):
+# 사용법 (깨끗한 작업 트리에서. HEAD 가 origin 의 default branch 와 같은 commit 일 때. 설정 PR 이 merge 된 뒤에):
+#   HEAD 는 default branch 이거나, default branch 가 다른 worktree 에 checkout 되어 있으면 origin/<default> 의 detached HEAD 다.
 #   check-layer1.sh --lint "<lint 규칙을 어기는 편집 요청>" --change "<출력이 바뀌는 작은 변경 요청>" [--keep-branch]
 #   check-layer1.sh --no-lint --change "..."   lint 가 없는 프로젝트. 4번을 건너뛴다(SKIP).
 # 하는 일:
@@ -14,7 +15,7 @@
 #   2. 세션 1: lint 를 어기는 편집 → 편집 직후 hook 이 오류를 돌려주는지 본다(4번). 편집은 되돌린다.
 #   3. 세션 2: 작은 변경 + commit → commit 에 Verification: verify 가 붙는지 본다(6, 9번).
 #   4. 세션 3: "PR 준비해" → push 전 절차의 보고와 Followed REVIEW.md 줄을 본다(7, 8번). push 는 하지 않는다.
-#   5. 세션이 남긴 변경을 stash 하고 default branch 로 돌아온 뒤 확인용 브랜치를 지운다(--keep-branch 면 남긴다).
+#   5. 세션이 남긴 변경을 stash 하고 시작한 곳(브랜치나 detached commit)으로 돌아온 뒤 확인용 브랜치를 지운다(--keep-branch 면 남긴다).
 #      돌아가지 못하면 브랜치와 작업 트리를 그대로 두고 알린다. Ctrl-C 나 종료 신호를 받아도 이 단계를 실행한다.
 # 세션의 전체 기록(stream-json)은 .git/claude-layer1-check/ 에 남긴다. 세션의 오류 출력은 <이름>.err 에 남긴다.
 # 종료 코드: 0 자동 판정이 모두 통과, 1 실패한 판정이나 정리 실패가 있음, 64 사용법 오류, 130 중단됨
@@ -43,10 +44,12 @@ ROOT=$(git rev-parse --show-toplevel) || exit 1
 cd "$ROOT" || exit 1
 DEF=$(git symbolic-ref -q --short refs/remotes/origin/HEAD | sed 's#^origin/##')
 [ -n "$DEF" ] || { echo "origin/HEAD 가 없습니다. 6.4 의 1번을 먼저 실행하세요." >&2; exit 1; }
-[ "$(git symbolic-ref -q --short HEAD)" = "$DEF" ] || { echo "default branch($DEF)에서 실행하세요." >&2; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "작업 트리가 깨끗하지 않습니다. 설정 commit 을 먼저 끝내세요." >&2; exit 1; }
+# 시작한 곳: 브랜치 이름, 없으면(detached) commit. cleanup 이 이곳으로 돌아간다.
+# default branch 로 돌아가지 않는 이유: default branch 가 다른 worktree 에 checkout 되어 있으면 git switch 가 실패한다(실제 실행).
+ORIG=$(git symbolic-ref -q --short HEAD)
+[ -z "$(git status --porcelain)" ] || { echo "작업 트리가 깨끗하지 않습니다. 변경을 commit 하거나 stash 한 뒤에 다시 실행하세요." >&2; exit 1; }
 git fetch -q origin "$DEF"
-[ "$(git rev-parse "$DEF")" = "$(git rev-parse "origin/$DEF")" ] || { echo "원격 $DEF 가 로컬과 다릅니다. 사용자가 push 한 뒤에 실행하세요(REVIEW.md 는 원격의 default branch 에서 읽습니다. 1.5)." >&2; exit 1; }
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$DEF")" ] || { echo "HEAD 가 origin/$DEF 와 다릅니다. 설정 PR 이 merge 된 뒤에 'git switch $DEF && git pull --ff-only'(다른 worktree 가 $DEF 를 쓰면 'git switch --detach origin/$DEF')를 실행하고 다시 실행하세요. REVIEW.md 는 원격의 default branch 에서 읽습니다(1.5)." >&2; exit 1; }
 
 OUT="$(git rev-parse --git-common-dir)/claude-layer1-check"
 mkdir -p "$OUT"
@@ -57,7 +60,7 @@ FAIL=0
 STASHED=0
 NPASS=0; NFAIL=0; NSKIP=0; CLEAN=성공
 
-# stash_leftover <설명>: 세션이 commit 하지 않은 변경을 stash 한다. default branch 로 가져가지 않기 위해서다.
+# stash_leftover <설명>: 세션이 commit 하지 않은 변경을 stash 한다. 시작한 곳으로 가져가지 않기 위해서다.
 stash_leftover() {
   [ -n "$(git status --porcelain)" ] || return 0
   if git stash push -q -u -m "layer1-check-leftover: $1"; then
@@ -66,12 +69,13 @@ stash_leftover() {
     echo "$1 이 남긴 변경을 stash 하지 못했습니다." >&2; FAIL=1; CLEAN=실패
   fi
 }
-# cleanup: default branch 로 돌아가고 확인용 브랜치를 지운다. 실패하면 상태를 그대로 두고 알린다.
+# cleanup: 시작한 곳으로 돌아가고 확인용 브랜치를 지운다. 실패하면 상태를 그대로 두고 알린다.
 cleanup() {
   trap - INT TERM
   stash_leftover "${1:-마지막 세션}"
-  if ! git switch -q "$DEF" 2>"$OUT/switch.err"; then
-    echo "default branch($DEF)로 돌아가지 못했습니다: $(tr '\n' ' ' <"$OUT/switch.err")" >&2
+  if [ -n "$ORIG" ]; then back=(git switch -q "$ORIG"); else back=(git switch -q --detach "$START"); fi
+  if ! "${back[@]}" 2>"$OUT/switch.err"; then
+    echo "시작한 곳(${ORIG:-$START})으로 돌아가지 못했습니다: $(tr '\n' ' ' <"$OUT/switch.err")" >&2
     echo "확인용 브랜치 $BR 와 작업 트리를 그대로 두었습니다. git status 로 확인하세요." >&2
     FAIL=1; CLEAN=실패; return
   fi

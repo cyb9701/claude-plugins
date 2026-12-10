@@ -6,7 +6,7 @@
 # 프로젝트의 다른 키(env, model 등)와 이미 있는 항목은 건드리지 않는다.
 #
 # D5-12: "default branch 가 main 이 아니면 규칙의 이름을 바꿉니다."
-# 템플릿의 push 규칙 8개는 main 을 쓴다. --default-branch 를 주면 그 이름으로 바꿔서 넣는다.
+# 템플릿의 push 규칙 10개 가운데 8개는 main 을 쓴다(나머지 2개는 --no-verify). --default-branch 를 주면 그 이름으로 바꿔서 넣는다.
 #
 # 사용법 (프로젝트의 저장소 안에서 실행한다):
 #   merge-settings.sh [--default-branch <이름>] [--dry-run]
@@ -68,7 +68,7 @@ if [ -f "$DEST" ]; then
   [ -n "$CUR" ] || CUR='{}'
 fi
 
-# 템플릿의 push 규칙에는 "main" 이 한 번씩 나온다. 그 자리만 바꾼다.
+# main 을 막는 push 규칙에는 "main" 이 한 번씩 나온다. 그 자리만 바꾼다. --no-verify 규칙에는 "main" 이 없어서 그대로 들어간다.
 ADJUST='($tpl[0] | .permissions.deny |= map(if startswith("Bash(git push") then sub("main"; $b) else . end)) as $t'
 
 OUT=$(jq -n --argjson cur "$CUR" --slurpfile tpl "$TPL" --arg b "$BRANCH" "$ADJUST"'
@@ -89,7 +89,7 @@ else
   printf '%s\n' "$OUT" >"$DEST"
 fi
 
-# 6.4 의 3번의 확인 방법: hook 다섯 개와 deny 규칙 열 개가 파일에 있다.
+# 6.4 의 3번의 확인 방법: hook 다섯 개와 deny 규칙 열두 개가 파일에 있다.
 # hook 은 이벤트, matcher, command 를 묶어서 센다. 템플릿의 두 등록이 같은 command(record-check.sh)를 쓴다.
 printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" --arg b "$BRANCH" 'def triples: [ (.hooks // {}) | to_entries[] | .key as $e | .value[]? | (.matcher // "") as $m | .hooks[]? | [$e, $m, .command] ]; '"$ADJUST"'
   | triples as $have
@@ -102,7 +102,7 @@ printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" --arg b "$BRANCH" 'def tripl
 # D5-12 는 "규칙의 이름을 바꿉니다"라고 쓴다. 이 스크립트는 기존 규칙을 지우지 않는다.
 # 그래서 default branch 가 main 이 아닌데 main 을 막는 템플릿 규칙이 남아 있으면 알린다. 지울지는 사용자가 정한다.
 if [ "$BRANCH" != main ]; then
-  LEFT=$(printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" '[ $tpl[0].permissions.deny[] | select(startswith("Bash(git push")) ] as $m | [ (.permissions.deny // [])[] | select(. as $r | any($m[]; . == $r)) ] | length')
+  LEFT=$(printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" '[ $tpl[0].permissions.deny[] | select(startswith("Bash(git push") and contains("main")) ] as $m | [ (.permissions.deny // [])[] | select(. as $r | any($m[]; . == $r)) ] | length')
   [ "$LEFT" = 0 ] || echo "알림: 'main' 을 막는 push 규칙 ${LEFT}개가 파일에 남아 있습니다. default branch 는 '$BRANCH' 입니다. 지울지는 사용자가 정합니다(D5-12)." >&2
 fi
 [ "$DRY" -eq 1 ] || echo "쓴 파일: $ROOT/$DEST" >&2

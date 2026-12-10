@@ -1,0 +1,47 @@
+#!/bin/bash
+# pre-push: default branch 로 가는 push 를 막는다(push guard, 플레이북 D5-13).
+#
+# 설치 (clone 마다 한 번. commit gate 와 같은 설정이다):
+#   git config core.hooksPath .githooks
+#
+# 이 hook 이 있는 이유:
+#   블로그는 default branch 를 GitHub 의 branch protection 으로 보호한다. 비공개 저장소 + GitHub Free 는
+#   ruleset 과 protected branch 를 쓸 수 없다(플레이북 2.2). 그래서 서버 대신 이 hook 이 막는다.
+#   .claude/settings.json 의 deny 규칙은 명령의 글자만 본다. 대상 없는 `git push`, main 에서 실행한
+#   `git push -u origin HEAD`, `git -C <경로> push origin main` 은 막지 못한다(D5-12).
+#   이 hook 은 git 이 실제로 보낼 ref 를 본다. 그래서 명령의 형식과 상관없이 막는다.
+#
+# 검사를 실행하지 않는 이유:
+#   lint 와 테스트는 턴 종료 hook, push 전 절차, 필수 CI 가 실행한다(D1-22). 이 hook 은 push 의 대상만 본다.
+#
+# 막지 못하는 것 (모두 막으려면 ruleset 을 쓴다. 5.6):
+#   `git push --no-verify`. Claude 의 이 명령은 deny 규칙이 막지만 `git -C <경로> push --no-verify` 같은 형식은 놓친다.
+#   core.hooksPath 를 설정하지 않은 clone, .githooks/ 가 없는 옛 브랜치, /ship 과 /steward 의 watch 중의 push.
+#   origin 이 아닌 이름의 원격. `git push heroku main` 같은 배포를 막지 않기 위해서다(그 원격의 HEAD 를 설정했으면 막는다).
+#
+# Git LFS 를 쓰는 저장소: 맨 끝에 아래 줄을 더한다. 표준 입력은 INPUT 에 담아 두었다(1.6 의 예외).
+#   printf '%s\n' "$INPUT" | git lfs pre-push "$@"
+set -u
+REMOTE=${1:-origin}
+# 원격 이름 대신 URL 로 push 하면 git 은 두 인자에 같은 값을 준다. 그때는 origin 의 default branch 로 본다.
+[ "$REMOTE" != "${2:-}" ] || REMOTE=origin
+INPUT=$(cat)
+
+# default branch 는 <원격>/HEAD 에서 읽는다. 플레이북 6.4 의 1번(git remote set-head origin -a)이 만든다.
+# --short 를 쓰지 않는다. 이름이 겹치는 브랜치나 태그가 있으면 출력의 앞부분이 달라진다.
+HEAD_REF=$(git symbolic-ref -q "refs/remotes/$REMOTE/HEAD")
+DEF=${HEAD_REF#"refs/remotes/$REMOTE/"}
+
+if [ -z "$DEF" ]; then
+  # 여기서 exit 하지 않는다. 맨 끝에 더한 LFS 줄이 실행되지 않으면 LFS 객체가 원격에 올라가지 않는다.
+  echo "pre-push: $REMOTE/HEAD 가 없어서 default branch 를 알 수 없습니다. 확인하지 않고 push 합니다. 'git remote set-head $REMOTE -a' 를 실행하세요." >&2
+else
+  # 한 줄의 형식: <로컬 ref> <로컬 oid> <원격 ref> <원격 oid>. 로컬 ref 에는 공백이 있을 수 있어서 뒤에서부터 자른다.
+  while IFS= read -r line; do
+    rest=${line% *}
+    if [ "${rest##* }" = "refs/heads/$DEF" ]; then
+      echo "pre-push: default branch '$DEF' 로 직접 push 하지 않습니다. 작업 브랜치를 push 하고 PR 로 merge 하세요(플레이북 D5-13)." >&2
+      exit 1
+    fi
+  done <<< "$INPUT"
+fi

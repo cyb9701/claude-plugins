@@ -45,8 +45,8 @@ disable-model-invocation: true
 
 | 사용자가 하는 일 | 언제 | 플레이북의 근거 |
 |---|---|---|
-| ① 승인 한 번 | 1–16번을 모두 설치한 뒤 | 설정 파일은 리뷰 계층 없이 들어간다. 사람이 읽는 것이 유일한 검토다(요청문의 "commit 하지 마"). `REVIEW.md`의 문장(D1-20), 민감한 경로(5.4의 3번), workflow commit(2.1의 2번)은 사람이 정한다. |
-| ② 터미널에서 명령 한 줄 | 승인 직후 | default branch로의 push는 사람이 한다(D5-12). App 설치, 토큰, secret도 사람이 한다. Claude는 토큰을 다루지 않는다(3.2). |
+| ① 승인 한 번 | 1–16번을 모두 설치한 뒤 | 설정 파일은 리뷰 계층 없이 들어간다. 사람이 읽는 것이 유일한 검토다(요청문의 "commit 하지 마"). `REVIEW.md`의 문장(D1-20), 민감한 경로(5.4의 3번), workflow를 넣는 PR의 diff(2.1의 2번)는 사람이 정한다. |
+| ② 터미널에서 명령 한 줄 | 설정 PR의 CI가 통과한 뒤 | 설정 PR의 merge는 사람이 한다(D5-1, D6-1). App 설치, 토큰, secret도 사람이 한다. Claude는 토큰을 다루지 않는다(3.2). |
 | ③ PR을 읽고 `scripts/merge-pr.sh <번호>` | 마지막 | 이 실행이 승인이다(D5-1). PR 본문은 사람이 읽는다(2.4의 6번). |
 
 - 사용자를 부를 때는 할 일을 명령 그대로 쓴다. 끝났는지는 사용자에게 묻지 않고 `scripts/wait-for.sh`로 확인한다.
@@ -55,6 +55,7 @@ disable-model-invocation: true
   - `check-layer1.sh`는 세션 세 개를 열어서 몇 분 걸린다. 10분을 넘을 수 있다. Bash 도구의 `run_in_background`로 실행하고, 끝났다는 알림이 온 뒤에 출력을 읽는다.
   - 스크립트의 출력을 `| tail`이나 `| head`로 넘기지 않는다. 종료 코드가 파이프의 마지막 명령의 것으로 바뀐다. 실제 실행에서 `check-layer1.sh`의 exit 1이 `| tail -40` 때문에 0으로 보였다. `check-layer1.sh`는 세션을 시작한 뒤에는 마지막 줄에 `결과: PASS <n>, FAIL <n>, SKIP <n>, 정리 <성공|실패>`를 쓴다. 판정은 이 줄로 한다. 이 줄이 없으면 시작 전 검사에서 멈췄거나 중단된 것이다. 앞 줄에서 이유를 읽는다.
 - 스크립트의 종료 코드는 각 파일의 맨 위 주석에 있다. `wait-for.sh`가 exit 124로 끝나면 다시 실행한다. `wait-for.sh merge`가 exit 3으로 끝나면 PR이 merge되지 않고 닫혔다. 사용자에게 알리고 멈춘다. `install.sh`가 exit 3으로 끝나면 템플릿과 "다름"인 파일이 있다. 덮어쓰지 않는다. 아래 "이미 설정된 저장소"를 따른다.
+- `.env` 같은 비밀 파일은 Bash로도 다루지 않는다. `cp`, `cat`, `wc`, `stat`, `ls`도 쓰지 않는다. 사용자 설정의 deny 규칙이 막는 파일이다. 규칙을 비켜 가는 선택지(예: "Claude가 복사")를 질문에 넣지 않는다. 비밀 파일이 필요하면 사용자가 옮기고, 결과는 `verify`의 실행으로 확인한다.
 - 사용자에게 묻지 않고 기본값으로 정하는 것이 있다. 아래 "기본값"의 표를 따른다. 정한 값은 ① 승인 묶음에 적는다. 사용자는 그 자리에서 바꿀 수 있다.
 - 조건에 따라 생기는 질문은 그 조건이 보일 때만 한다. 예: `jq`가 없다, 작업 트리에 commit하지 않은 변경이 있다, 플레이북이 다루지 않는 프로젝트다, 고치지 않을 리뷰 지적이 있다(6.1의 12번). `.claude/`에 쓸 때 뜨는 권한 확인 창도 사용자가 허용한다.
 
@@ -70,7 +71,7 @@ disable-model-invocation: true
 | 확인용 PR | 문서만 바꾼 PR 하나로 12, 13, 14, 16번을 모두 확인한다. 내용은 README에 `git config core.hooksPath .githooks`와 `scripts/merge-pr.sh`를 알리는 몇 줄이다. 이 PR은 merge한다. | 5.4의 5번이 문서만 바꾼 PR을 쓴다. 12–14번의 확인 방법은 "작은 PR"이면 된다. clone마다 hooksPath를 다시 설정해야 한다(1.6). |
 | 계층 1의 확인 | 새 대화형 세션 대신 `claude -p` 세션(Sonnet, auto mode)으로 한다. | 플레이북의 테스트가 같은 조건으로 실행했다(테스트 기록). push 전 리뷰의 표준 모델은 Sonnet이다(D1-21). |
 
-이 표, 승인을 한 번으로 묶은 것, push를 한 번으로 묶은 것은 이 스킬의 결정이다. 플레이북에는 없다. 6.4의 의존 관계(2번이 4번과 10번보다 먼저, 6번이 7번보다 먼저, 13번의 App과 secret을 14번이 함께 씀)는 그대로 지킨다.
+이 표, 승인을 한 번으로 묶은 것, 토큰과 merge를 명령 한 줄로 묶은 것은 이 스킬의 결정이다. 플레이북에는 없다. 6.4의 의존 관계(2번이 4번과 10번보다 먼저, 6번이 7번보다 먼저, 13번의 App과 secret을 14번이 함께 씀)는 그대로 지킨다.
 
 ## commit과 push
 
@@ -80,10 +81,12 @@ disable-model-invocation: true
   1. `scripts/check.sh`, `scripts/check-contract-test.sh`, `CLAUDE.md`의 "명령" 절만 commit한다. 그다음 `scripts/check-contract-test.sh`를 다시 실행해서 `SKIP 0`을 확인한다.
   2. 나머지 설정 파일을 모두 commit한다.
 - 두 commit 모두 메시지 끝에 `Skipped-Verification: <이유>`를 쓴다. 9번에서 commit gate가 켜졌으므로, 이 줄이 없으면 observe 모드의 gate 로그에 "막혔을 commit"으로 남는다. 사용자가 enforce로 바꿀지 정할 때 그 로그를 읽는다. `Verification:` 줄은 쓰지 않는다. `git commit --no-verify`를 쓰지 않는다(`templates/CLAUDE.md`의 "commit" 절). `git log -1`에 `Verification: none`이 붙었는지 확인한다(1.6의 설정 절차 5번).
-- 설정 파일은 default branch에 직접 commit한다. 리뷰 workflow, `REVIEW.md`, `merge-gate.yml`, `scripts/merge-gate.sh`, `.github/risk-paths`는 default branch에 있어야 동작한다(6.4의 "파일을 넣을 때 알아 둘 것"). PR로 넣으면 그 PR은 AI 리뷰를 받지 못한다(5.3).
-- default branch에 `pull_request` 규칙이 있으면 직접 push가 거부된다(5.6). preflight가 이 규칙을 알리면 시작하기 전에 사용자에게 알린다. 그 저장소에서는 설정 파일도 PR을 거친다. 리뷰 workflow를 넣거나 고치는 PR은 AI 리뷰를 받지 못한다. `section.sh 5.6`의 "AI 리뷰를 받을 수 없는 PR"을 읽고 방법을 사용자와 정한다. 이 경우는 아래 순서의 ②가 달라진다.
-- default branch로의 push는 사용자가 한다(②). 규칙이 놓치는 형태(대상 없는 `git push`)로도 Claude는 push하지 않는다. Claude는 확인용 브랜치만 push한다.
-- 확인에서 설정을 고쳐야 하면 default branch에 따로 commit한다. 그때는 사용자에게 `git push origin <default branch>`를 한 번 더 요청한다.
+- 설정 파일은 브랜치 `chore/code-review-layers`에 commit하고 설정 PR 하나로 넣는다(D6-1). default branch에 직접 commit하지 않는다. 이 계층은 모든 변경이 PR을 거치는 TBD를 위한 것이다(머리말).
+- 설정 PR에서는 `risk`, `security-review`, Merge Gate의 `label` check가 실패한다. 리뷰 workflow와 `merge-gate.yml`이 default branch에 아직 없기 때문이다(5.3의 "PR에서 AI 리뷰가 실행되지 않는 경우"). CI 4개는 이 PR에서 실행된다. 사람은 ①에서 diff를 읽었으므로 `--reviewed-by-me`로 merge한다.
+- 브랜치는 준비의 5번에서 지금 checkout에 `git switch --no-track -c chore/code-review-layers origin/<default branch>`로 만든다. 새 worktree를 만들지 않는다. 새 worktree에는 gitignore된 파일(`.env` 등)이 없어서 `verify`가 앱을 띄우지 못한다. 실제 실행에서 이 파일 때문에 사용자에게 네 번 요청했다. `--no-track`을 쓰는 이유: 없으면 `origin/<default branch>`가 upstream이 되어 `git pull`이 default branch를 가져온다.
+- 설정 PR의 push에는 프로젝트 `CLAUDE.md`의 "push 전 절차"를 실행하지 않는다. 이 PR의 검토는 ①의 사람 검토이고, commit에 `Skipped-Verification`을 남겼다. `/simplify` 같은 명령이 승인받은 파일을 바꾸지 않게 하기 위해서다. 확인용 PR은 그 절차를 따른다.
+- Claude는 작업 브랜치만 push한다(`git push -u origin chore/code-review-layers`, 확인용 브랜치). default branch로는 push하지 않는다. 규칙이 놓치는 형태(대상 없는 `git push`)로도 하지 않는다(D5-12).
+- 확인에서 설정을 고쳐야 하면 새 브랜치에서 PR로 넣는다. 리뷰 workflow를 고치는 PR은 AI 리뷰를 받지 못한다. 사용자가 diff를 읽고 `--reviewed-by-me`로 merge한다(5.3).
 - 설정 파일이 아닌 파일(앱 코드, 테스트)은 사용자가 그 diff를 읽고 승인한 뒤에만 commit한다. ① 승인은 설정 파일에 대한 승인이다. 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 자세한 것은 아래 "PR 확인"에 있다.
 
 ## 순서
@@ -94,8 +97,8 @@ disable-model-invocation: true
 |---|---|---|
 | 준비 | | Claude |
 | 설치 | 1–16의 설치 | Claude |
-| ① 승인과 commit | | 사용자가 승인, Claude가 commit |
-| ② 터미널 명령 한 줄 | 13의 1–3, push | 사용자 |
+| ① 승인과 설정 PR | | 사용자가 승인, Claude가 commit하고 PR을 연다 |
+| ② 터미널 명령 한 줄 | 13의 1–3, 설정 PR의 merge | 사용자 |
 | 계층 1 확인 | 4, 6, 7, 8, 9의 확인 | Claude (`claude -p`) |
 | PR 확인 | 12, 13, 14, 16의 확인 | Claude |
 | ③ merge | 16의 6번 | 사용자 |
@@ -110,11 +113,22 @@ disable-model-invocation: true
    - Git Flow로 보인다: preflight가 `develop` 같은 통합 브랜치를 알렸다. 예: default branch가 `develop`이다, 원격에 `develop` 브랜치가 있다. 사용자에게 알리고 "그대로 진행", "멈춤"을 묻는다. 알릴 내용은 세 가지다. 첫째, 플레이북은 TBD를 다룬다(머리말의 "브랜치 방식"). 둘째, 그대로 진행하면 deny 규칙, `CLAUDE.md`의 `origin/<default branch>`, `origin/HEAD`가 지금 default branch를 기준으로 들어간다. 나중에 TBD로 옮기면 이 값들을 다시 맞춰야 한다. 셋째, 옮기는 절차는 `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절에 있다. "멈춤"을 고르면 설치를 시작하지 않는다.
    - git 저장소가 아니거나, `origin`이 없거나, GitHub가 아니다: 계층 2–5의 workflow는 GitHub Actions다. 설정할 수 없는 계층을 알리고 어떻게 할지 묻는다.
    - `jq`가 없다: hook 스크립트가 `jq`를 쓴다(1.2의 설정 절차 1번). 설치를 요청한다.
-   - 작업 트리에 commit하지 않은 변경이 있거나, 지금 브랜치가 default branch가 아니다: 설정 commit은 default branch에 넣는다. 계층 1의 확인은 깨끗한 작업 트리가 필요하다. 상태를 알리고 사용자와 정한다.
+   - default branch로의 push를 막는 방법(D5-13): preflight의 `ruleset:` 줄과 `pull_request 규칙` 줄로 정한다. `section.sh 5.6`의 "default branch로의 push를 막는 방법"을 읽는다.
+     - `.githooks/pre-push`가 이미 있다: 묻지 않는다. 앞에서 hook으로 정한 저장소다.
+     - `pull_request 규칙: 있음`: 묻지 않는다. GitHub가 이미 막는다.
+     - `ruleset: 쓸 수 없음`, 또는 어느 줄이든 `확인하지 못함`: 묻지 않는다. 9번에서 pre-push hook을 넣는다고 알린다.
+     - `pull_request 규칙: 없음`: AskUserQuestion으로 "ruleset (블로그 방식, 권장)"과 "pre-push hook" 가운데 고르게 한다. 질문에 두 가지를 쓴다. ruleset은 저장소 설정을 바꾸고 관리자 권한이 필요하다. hook은 `--no-verify`와 hooksPath가 없는 clone에서는 막지 못한다.
+     - ruleset을 고르면 바로 `gh api -X POST "repos/<소유자>/<저장소>/rulesets" --input <skill>/playbook/templates/reference/ruleset-protect-default.json`을 실행한다. 고른 것이 실행 승인이다. 실패하면(관리자 권한이 없을 때 등) 사용자에게 오류를 알리고 hook으로 바꾼다. 최소 ruleset에는 required check가 없어서 설정 PR의 merge를 막지 않는다(5.6).
+   - 작업 트리에 commit하지 않은 변경이 있다: 그 변경이 작업 브랜치로 함께 옮겨져 설정 commit에 섞일 수 있다. 상태를 알리고 사용자와 정한다. 지금 브랜치가 default branch가 아니거나 linked worktree인 것은 문제가 아니다. 작업 브랜치는 `origin/<default branch>`에서 만든다.
 4. 범위는 "기본값"의 표대로 정한다. 묻지 않는다.
-5. preflight의 상태에서 끝나지 않은 첫 번호를 찾는다. 그 번호부터 시작한다. 이미 있는 파일은 다시 만들지 않는다.
-6. 사용자에게 짧게 알린다. 지금 상태, 사용자가 끼어들 세 곳, 6.4의 순서대로 실제 프로젝트에 처음부터 설정한 기록이 하나뿐이라는 사실이다(6.7). 이 알림은 질문이 아니다. 답을 기다리지 않고 설치를 시작한다.
-7. 작업 목록 도구가 있으면 남은 번호와 사용자가 할 세 가지를 넣는다.
+5. 작업 브랜치로 바꾼다. 먼저 `gh pr list --head chore/code-review-layers --state all --json number,state`로 설정 PR을 찾는다. 앞서 만든 설정 파일은 이 브랜치에만 있을 수 있다. 그래서 상태를 보기 전에 바꾼다.
+   - PR이 없다: `git fetch origin`을 실행한다. 로컬에 `chore/code-review-layers`가 있으면 `git switch chore/code-review-layers`, 없으면 `git switch --no-track -c chore/code-review-layers origin/<default branch>`를 실행한다(위 "commit과 push").
+   - `OPEN`: `git switch chore/code-review-layers`를 실행한다. ①은 끝났다. CI가 통과했으면 ②부터, 아니면 ①의 4번부터 이어 간다.
+   - `MERGED`: 설정 PR은 끝났다. ②의 1–2번으로 로컬을 맞춘다. 남은 설치가 있으면 새 브랜치(`chore/code-review-layers-2`)를 같은 방법으로 만든다.
+   - `CLOSED`: 사용자에게 알리고 다시 열지, 새 브랜치로 시작할지 묻는다.
+6. preflight를 다시 실행한다. 그 상태에서 끝나지 않은 첫 번호를 찾는다. 그 번호부터 시작한다. 이미 있는 파일은 다시 만들지 않는다.
+7. 사용자에게 짧게 알린다. 지금 상태, 사용자가 끼어들 세 곳, 6.4의 순서대로 실제 프로젝트에 처음부터 설정한 기록이 하나뿐이라는 사실이다(6.7). 이 알림은 질문이 아니다. 답을 기다리지 않고 설치를 시작한다.
+8. 작업 목록 도구가 있으면 남은 번호와 사용자가 할 세 가지를 넣는다.
 
 ### 설치 (1–16)
 
@@ -132,7 +146,7 @@ disable-model-invocation: true
 - `CLAUDE.md`의 "명령" 절을 쓴다. `templates/CLAUDE.md`를 참고한다.
 - 계약 검사는 C3, C4, C11, C12, C13을 확인하지 못한다(1.1의 "계약 검사가 확인하는 것"). 요구사항마다 스크립트의 어느 부분이 지키는지 적어 둔다.
 
-**3번.** `bash <skill>/scripts/merge-settings.sh`를 실행한다. 템플릿의 hook과 deny 규칙을 프로젝트의 `.claude/settings.json`에 합친다. 이미 있는 항목과 다른 키는 그대로 둔다. default branch가 `main`이 아니면 push 규칙의 이름을 바꿔서 넣는다(D5-12). 출력이 `hook: 5/5`, `deny: 10/10`인지 확인한다. 스크립트가 기존 파일을 읽지 못하면 손으로 합친다.
+**3번.** `bash <skill>/scripts/merge-settings.sh`를 실행한다. 템플릿의 hook과 deny 규칙을 프로젝트의 `.claude/settings.json`에 합친다. 이미 있는 항목과 다른 키는 그대로 둔다. default branch가 `main`이 아니면 push 규칙의 이름을 바꿔서 넣는다(D5-12). 출력이 `hook: 5/5`, `deny: 12/12`인지 확인한다. 스크립트가 기존 파일을 읽지 못하면 손으로 합친다.
 
 **4번 (1.2).** `section.sh 1.2`의 "설정 절차"와 "예외"를 읽는다. `install.sh hooks`를 실행한다. 예외 가운데 이 프로젝트에 해당하는 것을 적용한다. 예: 테스트 전체가 1분을 넘는 프로젝트, 검사가 파일을 만드는 프로젝트, 도구가 셸 설정으로만 PATH에 들어오는 프로젝트.
 
@@ -159,7 +173,7 @@ preflight가 husky나 lefthook을 알렸으면 AskUserQuestion으로 아래 둘 
 
 | 선택지 | 하는 일 | 근거 |
 |---|---|---|
-| 도구를 둔다 | 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부른다. 메시지 파일의 경로를 넘긴다. 예: lefthook은 `run: .githooks/commit-msg {1}`. 아래 2번을 실행하지 않는다. | 실행하지 않았다. |
+| 도구를 둔다 | 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부른다. 메시지 파일의 경로를 넘긴다. 예: lefthook은 `run: .githooks/commit-msg {1}`. 아래 2번을 실행하지 않는다. push를 hook으로 막기로 했으면 `pre-push`도 연결한다. 예: lefthook은 `run: .githooks/pre-push {1} {2}`와 `use_stdin: true`. | `commit-msg`는 실행하지 않았다. `pre-push`는 lefthook 2.2.2로 실행했다(2026-12-10). |
 | 도구를 지운다 | 그 도구의 설정 파일과 보조 스크립트를 지운다. 그 도구의 pre-commit 검사를 `scripts/check.sh`로 옮긴다. 파일을 고치는 명령(예: `dart fix --apply`)은 옮기지 않는다(C7, C8). | 2026-12-10에 Flutter 프로젝트 하나에서 실행했다. |
 
 "도구를 지운다"의 설명에는 대가를 쓴다. Claude 밖에서 사람이 한 commit에는 자동 format과 코드 생성이 더는 실행되지 않는다. 그 변경은 필수 CI가 PR에서 잡는다. 옮긴 검사는 Claude Code hook과 CI가 실행한다. 지운 파일, 옮긴 검사, 옮기지 않은 명령은 ① 승인 묶음에 적는다. 그다음 아래를 실행한다.
@@ -167,6 +181,9 @@ preflight가 husky나 lefthook을 알렸으면 AskUserQuestion으로 아래 둘 
 1. `install.sh commit-gate`
 2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
 3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 25, FAIL 0`인지 확인한다.
+4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
+   - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 20, FAIL 0`이다.
+   - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
@@ -197,7 +214,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 - 변경 목록(`git status --short`)과 commit 두 개의 구성
 - 사용자가 읽을 파일과 읽을 곳: `scripts/check.sh`(계약 검사가 확인하지 못하는 C3, C4, C11, C12, C13을 지키는 부분), `.claude/skills/verify/SKILL.md`(1.3의 "내가 확인할 것"), `CLAUDE.md`의 새 절, `.claude/settings.json`, workflow 파일과 `.github/actions/setup/action.yml`(2.1의 설정 절차 2번)
 - 검사 명령의 표. Claude가 직접 정한 값에 표시한다.
-- 실행 결과: 계약 검사의 출력(`FAIL 0`, 패키지마다 `PASS`), 일부러 깨뜨린 검사의 결과, `verify`를 세 번 실행한 결과와 시간, 일부러 틀린 변경에서 나온 FAIL, `commit-gate-test.sh`의 결과, `merge-settings.sh`의 출력
+- 실행 결과: 계약 검사의 출력(`FAIL 0`, 패키지마다 `PASS`), 일부러 깨뜨린 검사의 결과, `verify`를 세 번 실행한 결과와 시간, 일부러 틀린 변경에서 나온 FAIL, `commit-gate-test.sh`의 결과, push를 막는 방법과 그 확인 결과(D5-13), `merge-settings.sh`의 출력
 - 사용자가 정하는 것. 각 항목에 Claude의 제안을 쓴다. 승인하면 제안대로 정한다.
   - `REVIEW.md`에 더한 줄(D1-20)
   - `.github/risk-paths`의 `high` 경로(5.4의 3번)
@@ -206,29 +223,40 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 - 9번에서 husky나 lefthook을 지웠으면 지운 파일, `scripts/check.sh`로 옮긴 검사, 옮기지 않은 명령과 그 이유
 - 승인 뒤에 사용자가 실행할 명령 한 줄(아래 ②). 미리 보여 주면 사용자가 바로 실행할 수 있다.
 
-"고칠 곳이 있다"를 고르면 고친 뒤에 바뀐 부분만 다시 보여 주고 다시 묻는다. 승인을 받으면 위 "commit과 push"대로 commit 두 개를 만든다.
+"고칠 곳이 있다"를 고르면 고친 뒤에 바뀐 부분만 다시 보여 주고 다시 묻는다. 승인을 받으면 아래를 실행한다.
+
+1. 위 "commit과 push"대로 `chore/code-review-layers`에 commit 두 개를 만든다.
+2. `git push -u origin chore/code-review-layers`를 실행한다.
+3. `gh pr create`로 설정 PR을 연다. PR 템플릿이 범위에 있으면 네 항목을 채운다. 없으면 넣은 파일과 ①의 실행 결과를 쓴다. Testing에는 ①의 실행 결과를 쓴다. Risk에는 이 PR에서 실패하는 check와 그 이유를 쓴다(5.3). 범위에 있는 check만 쓴다. 계층 3은 `risk`, 계층 4는 `security-review`, 계층 5는 Merge Gate의 `label`이다.
+4. 범위에 계층 2(CI)가 없으면 이 번호를 건너뛴다. 있으면 `gh pr checks <번호> --watch`로 CI 4개를 기다린다. 처음에 `no checks reported`가 나오면 30초 뒤에 한 번 더 실행한다. CI가 실패하면 아래 "PR 확인"의 앱 코드 규칙을 따른다. 설정 PR에 앱 코드를 넣으려면 따로 승인을 받는다.
+   - ① 승인 뒤에 commit을 더하면 push하기 전에 `git diff <승인받은 commit>..HEAD`를 보여 주고 다시 승인을 받는다. ②의 `--reviewed-by-me`는 사람이 diff 전체를 읽었다는 기록이기 때문이다.
 
 ### ② 터미널 명령 한 줄
 
-사용자에게 아래 명령 한 줄을 준다. 경로와 저장소 이름은 실제 값으로 채운다. 실행하기 전에 세 가지를 알린다. Claude Code 밖의 터미널 창에서 실행한다. Claude Code의 `!` 입력으로 실행하지 않는다. 토큰을 대화에 붙여 넣지 않는다.
+설정 PR의 CI 4개가 통과하면 사용자에게 아래 명령 한 줄을 준다. 경로, 저장소 이름, PR 번호는 실제 값으로 채운다. 실행하기 전에 네 가지를 알린다. Claude Code 밖의 터미널 창에서 실행한다. Claude Code의 `!` 입력으로 실행하지 않는다. 토큰을 대화에 붙여 넣지 않는다. 설정 PR의 diff는 사용자가 ①과 그 뒤의 다시 승인에서 모두 읽었다.
 
 ```bash
-cd <프로젝트 절대 경로> && git push origin <default branch> && bash <skill 절대 경로>/scripts/put-token.sh <소유자>/<저장소>
+cd <프로젝트 절대 경로> && bash <skill 절대 경로>/scripts/put-token.sh <소유자>/<저장소> && scripts/merge-pr.sh <번호> --reviewed-by-me "설정 PR: 리뷰 workflow를 처음 넣어서 AI 리뷰를 받을 수 없다. ①에서 diff를 읽었다."
 ```
 
 - `put-token.sh`는 3.2의 1–3번과 "토큰을 넣는 방법"의 1–5번을 한 번에 한다. 순서는 App 설치 링크 → `claude setup-token` → 숨긴 입력 → 앞 13글자 확인 → `claude -p ok`로 동작 확인 → stdin으로 `gh secret set` → 변수 지우기다. 터미널이 아니면 아무것도 하지 않고 멈춘다. `!` 입력에서는 빈 값이 secret에 들어가기 때문이다(3.2). 토큰은 명령줄 인자, 셸 기록, 파일에 남지 않는다. 끝에 macOS 클립보드를 비운다. 클립보드를 비우는 것은 이 스킬이 더한 일이다.
-- 이미 토큰을 만들어 두었으면 끝에 `--have-token`을 붙이라고 알린다. `claude setup-token`을 건너뛴다.
-- preflight가 secret `CLAUDE_CODE_OAUTH_TOKEN`이 이미 있다고 알렸으면 `&& bash … put-token.sh …` 부분을 빼고 준다. App이 설치되어 있는지는 사용자에게 함께 묻는다. Claude의 gh 토큰으로는 App 설치를 조회할 수 없다.
+- 이미 토큰을 만들어 두었으면 `put-token.sh` 끝에 `--have-token`을 붙이라고 알린다. `claude setup-token`을 건너뛴다.
+- preflight가 secret `CLAUDE_CODE_OAUTH_TOKEN`이 이미 있다고 알렸으면 `bash … put-token.sh … &&` 부분을 빼고 준다. App이 설치되어 있는지는 사용자에게 함께 묻는다. Claude의 gh 토큰으로는 App 설치를 조회할 수 없다.
+- `merge-pr.sh`는 작업 브랜치의 파일이다. 그래서 `cd`할 곳은 작업 브랜치가 checkout된 경로다. `--reviewed-by-me`는 등급을 high로 다룬다. 스크립트가 `merge <번호>` 입력을 요구한다고 함께 알린다(5.3).
+- 이 경로가 linked worktree이면 gh가 merge와 원격 브랜치 삭제를 끝낸 뒤 "skipping local delete"를 출력한다고 알린다. 오류가 아니다. 로컬 정리는 Claude가 아래 1–2번으로 한다(gh 2.106.1, 2026-12-10 실행).
 
-범위에 계층 3–4가 없으면 `put-token.sh` 부분을 빼고 준다. 범위가 계층 1까지면 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다.
+범위에 계층 3–4가 없으면 `put-token.sh` 부분을 빼고 준다. 범위에 계층 5가 없으면 `merge-pr.sh` 대신 `gh pr merge <번호> --squash --delete-branch`를 준다. 범위가 계층 1까지면 CI를 기다리지 않고, 이 merge 뒤에 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다.
 
-명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 지금 시각을 기록한다. "PR 확인" 1번이 이 값을 쓴다. 명령을 준 뒤에 사용자의 답을 기다리지 않는다. `bash <skill>/scripts/wait-for.sh push <default branch>`로 push를 기다린다. 확인되면 바로 "계층 1 확인"으로 간다. 사용자가 토큰을 넣는 동안 계층 1을 확인한다. 시간이 지나서 exit 124로 끝나면 다시 실행한다.
+명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 지금 시각을 기록한다. "PR 확인" 1번이 이 값을 쓴다. 명령을 준 뒤에 사용자의 답을 기다리지 않는다. `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 시간이 지나서 exit 124로 끝나면 다시 실행한다. merge되면 아래를 실행하고 "계층 1 확인"으로 간다.
+
+1. `git fetch origin && git switch <default branch> && git pull --ff-only`. default branch가 다른 worktree에 checkout되어 있어서 실패하면 `git switch --detach origin/<default branch>`를 실행한다.
+2. `chore/code-review-layers`가 로컬에 남아 있으면 `git branch -D chore/code-review-layers`로 지운다. squash merge라서 `-d`는 merge되지 않은 브랜치로 보고 거부한다.
 
 ### 계층 1 확인 (4, 6, 7, 8, 9)
 
 이 확인은 `verify` skill, hook, `CLAUDE.md`를 처음부터 읽은 세션이 해야 한다(1.3의 설정 절차 6번). 그래서 Claude가 새 `claude -p` 세션을 연다. 사용자는 새 세션을 열지 않는다. `--model sonnet`은 그 세션에만 적용된다. 사용자의 기본 모델은 바뀌지 않는다.
 
-먼저 `section.sh 1.4`의 "설정 절차", "예외", "확인하지 못한 것"을 읽는다. 그다음 default branch의 깨끗한 작업 트리에서 실행한다. 요청 두 개는 Claude가 저장소를 읽고 정한다.
+먼저 `section.sh 1.4`의 "설정 절차", "예외", "확인하지 못한 것"을 읽는다. 그다음 ②의 1번에서 맞춘 깨끗한 작업 트리에서 실행한다. HEAD가 `origin/<default branch>`와 같아야 한다. 리뷰가 원격 default branch의 `REVIEW.md`를 읽기 때문이다(1.5). 요청 두 개는 Claude가 저장소를 읽고 정한다.
 
 ```bash
 bash <skill>/scripts/check-layer1.sh \
@@ -238,7 +266,7 @@ bash <skill>/scripts/check-layer1.sh \
 
 lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `SKIP`으로 나온다.
 
-스크립트는 확인용 브랜치에서 세션 세 개를 차례로 열고, 끝나면 브랜치를 지운다. 세션이 commit하지 않은 변경은 stash에 남기고 알린다. default branch로 돌아가지 못하면 브랜치를 그대로 두고 exit 1로 끝난다. 세 세션은 구독 사용량을 쓴다. 걸리는 시간은 `verify`에 달렸다. 작은 테스트 저장소에서는 3분, 앱을 처음 띄우는 데 8분이 걸린 Flutter 프로젝트에서는 16분이 걸렸다(세션 2가 14분). 위 "역할"대로 백그라운드로 실행한다.
+스크립트는 확인용 브랜치에서 세션 세 개를 차례로 열고, 끝나면 브랜치를 지운다. 세션이 commit하지 않은 변경은 stash에 남기고 알린다. 시작한 곳으로 돌아가지 못하면 브랜치를 그대로 두고 exit 1로 끝난다. 세 세션은 구독 사용량을 쓴다. 걸리는 시간은 `verify`에 달렸다. 작은 테스트 저장소에서는 3분, 앱을 처음 띄우는 데 8분이 걸린 Flutter 프로젝트에서는 16분이 걸렸다(세션 2가 14분). 위 "역할"대로 백그라운드로 실행한다.
 
 | 6.4의 번호 | 세션의 요청 | 통과 기준 |
 |---|---|---|
@@ -256,7 +284,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 ### PR 확인 (12, 13, 14, 16)
 
 1. `bash <skill>/scripts/wait-for.sh secret <소유자>/<저장소> --since <②의 명령을 준 UTC 시각>`으로 secret을 기다린다. 시각은 ②의 명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 기록한다. 다른 형식이면 스크립트가 exit 64로 멈춘다. secret이 이미 있어서 ②에서 뺐으면 `--since` 없이 실행한다. 값은 읽을 수 없다. 리뷰의 첫 실행으로 확인한다.
-2. `check-layer1.sh`가 끝났다는 알림을 받은 뒤에 시작한다. 그 스크립트는 같은 작업 트리에서 브랜치를 바꾸고 `git reset --hard`를 실행한다. default branch에서 확인용 브랜치를 만들고, 기본값의 문서 변경을 `CLAUDE.md`의 "commit" 절대로 commit한다.
+2. `check-layer1.sh`가 끝났다는 알림을 받은 뒤에 시작한다. 그 스크립트는 같은 작업 트리에서 브랜치를 바꾸고 `git reset --hard`를 실행한다. `git switch --no-track -c <확인용 브랜치> origin/<default branch>`로 확인용 브랜치를 만들고, 기본값의 문서 변경을 `CLAUDE.md`의 "commit" 절대로 commit한다.
 3. 그 브랜치에서 `claude -p "PR 만들어" --model sonnet --permission-mode auto`를 실행한다. 2.4의 설정 절차 1번과 같은 요청이다. 플레이북의 테스트도 같은 조건으로 실행했다(2.4의 "확인한 것"). PR의 URL과 번호를 기록한다.
 4. `gh pr checks <번호> --watch`로 check를 기다린다. PR을 연 직후에는 `no checks reported`와 exit 1이 나올 수 있다(2.2의 예외 "PR을 연 직후"). CI의 실패가 아니다. 잠시 뒤에 다시 실행한다.
 
@@ -270,7 +298,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 - 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번).
 - 확인을 통과시키려고 설정 파일이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 commit하기 전에 멈춘다. 실패의 원인과 diff를 보여 주고 AskUserQuestion으로 승인을 받는다. 선택지는 "이 diff로 고친다", "다른 방법", "이 PR에서 고치지 않는다"다. ① 승인은 설정 파일만 다룬다. 앱 코드의 변경은 따로 승인받는다.
   - 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 사용자가 직접 고른 답만 승인으로 본다.
-  - 설정 파일을 PR로 넣는 저장소(위 "commit과 push"의 `pull_request` 규칙)에서는 그 PR이 AI 리뷰 없이 merge된다(5.6의 "AI 리뷰를 받을 수 없는 PR"). 그 PR에 얹은 앱 코드도 AI 리뷰를 받지 못한다. 질문에 이 사실을 쓴다.
+  - 설정 PR(①)은 AI 리뷰 없이 merge된다(D5-7). 그 PR에 얹은 앱 코드도 AI 리뷰를 받지 못한다. 설정 PR에서 묻는 질문에는 이 사실을 쓴다. 확인용 PR의 앱 코드는 AI 리뷰를 받는다.
   - 실제 프로젝트(2026-12-10)에서 Claude가 `lib/`의 변경을 묻지 않고 설정 PR에 commit했다. 이 규칙은 그 일을 막기 위해 있다.
 
 ### ③ merge
@@ -280,9 +308,9 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 - PR의 URL. 본문의 네 항목을 읽으라고 쓴다(2.4의 6번).
 - 터미널에서 실행할 명령: `cd <프로젝트 절대 경로> && scripts/merge-pr.sh <번호>`. 이 등급(`risk:low`)에서 스크립트가 무엇을 묻는지 함께 쓴다. Claude Code 밖의 터미널 창에서 실행하라고 쓴다. Claude Code의 `!` 입력으로 실행하면 터미널이 없어서 스크립트가 merge를 거부한다(2026-12-10 실행).
 
-그다음 `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 확인되면 `git switch <default branch> && git pull --ff-only`로 로컬을 맞추고, 확인용 브랜치를 지운다.
+그다음 `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 확인되면 ②의 1–2번과 같이 로컬을 맞추고 확인용 브랜치를 지운다.
 
-**선택 (ruleset).** preflight가 "ruleset: 쓸 수 있음"이라고 알린 저장소에서만 해당한다. 사용자에게 알리고 원할 때만 실행한다. 계층 2–5를 강제하려면 `section.sh 5.6`의 설정 절차를, 계층 2만 강제하려면 `section.sh 2.2`의 절차를 따른다. ruleset은 저장소의 설정을 바꾼다. 실행하기 전에 다시 확인을 받는다. `pull_request` 규칙을 넣은 뒤에는 설정 파일의 변경도 PR을 거친다고 알린다(5.6). JSON 파일은 `<skill>/playbook/templates/reference/`에 있다.
+**선택 (ruleset).** preflight가 "ruleset: 쓸 수 있음"이라고 알린 저장소에서만 해당한다. 사용자에게 알리고 원할 때만 실행한다. 준비 3번의 최소 ruleset은 push만 막는다. 계층 2–5를 강제하려면 `section.sh 5.6`의 설정 절차를, 계층 2만 강제하려면 `section.sh 2.2`의 절차를 따른다. ruleset은 저장소의 설정을 바꾼다. 실행하기 전에 다시 확인을 받는다. 5.6의 전체 ruleset을 넣은 뒤에는 리뷰 workflow를 고치는 PR이 required check `risk`, `security-review`에 막힌다고 알린다(5.6의 "AI 리뷰를 받을 수 없는 PR"). JSON 파일은 `<skill>/playbook/templates/reference/`에 있다.
 
 ### 끝난 뒤
 
@@ -313,7 +341,7 @@ preflight를 다시 실행하고 아래를 보고한다.
 | husky나 lefthook이 git hook을 관리한다. Git LFS를 쓴다. `core.hooksPath`가 없는 폴더를 가리킨다 | 1.6의 예외. husky와 lefthook은 위 9번의 질문 |
 | default branch가 `main`이 아니다 | 5절의 "정한 것" D5-12. `merge-settings.sh`가 규칙의 이름을 바꾼다. |
 | CI에 Docker가 필요하다. SDK를 내려받는 빌드가 오래 걸린다. 여러 OS에서 실행하는 제품이다 | 2.1의 "러너를 고르는 기준"과 예외 |
-| default branch에 `pull_request` 규칙이 이미 있다 | 5.6. 직접 push가 거부된다. 위 "commit과 push"를 따른다. |
+| default branch에 `pull_request` 규칙이 이미 있다 | 5.6. push를 막는 방법은 묻지 않는다(준비 3번). 설정 PR에서 실패하는 `risk`, `security-review`가 required check이면 설정 PR의 merge가 막힌다. Merge Gate의 `label`은 required check가 될 수 없다(5.6). 5.6의 "AI 리뷰를 받을 수 없는 PR"을 읽고 사용자와 정한다. |
 | 공개 저장소, 또는 비공개 + GitHub 유료 요금제 | 2.2, 5.6(ruleset). 공개 저장소는 3.1의 예외 "공개 저장소"와 4.1의 예외도 읽는다. |
 | 구독 토큰 대신 API 키로 인증한다 | 3.1의 예외 "API 키로 인증하는 저장소" |
 | Dependabot이 PR을 연다 | 5.3의 "Dependabot에서 리뷰를 켜는 방법" |
@@ -328,5 +356,5 @@ preflight를 다시 실행하고 아래를 보고한다.
 ## 이미 설정된 저장소
 
 - **이어서 설정**: preflight가 끝나지 않은 번호를 알려 준다. 그 번호부터 한다.
-- **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`와 `scripts/commit-gate-test.sh`를 실행한다. 고치지 않고 보고한다.
+- **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`, `scripts/commit-gate-test.sh`, 있으면 `scripts/push-guard-test.sh`를 실행한다. 고치지 않고 보고한다.
 - **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 예: push 전 절차 3번이 서브에이전트 실행이 아니면 7번 확인에서 세션이 멈춘다(1.4). 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`.

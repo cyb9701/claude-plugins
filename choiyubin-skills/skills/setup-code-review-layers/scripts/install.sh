@@ -11,7 +11,7 @@
 #   install.sh --force <묶음>...    내용이 다른 기존 파일도 템플릿으로 덮어쓴다. 덮어쓰기 전에 diff 를 읽는다.
 #
 # 묶음 (괄호는 6.4 의 번호):
-#   contract-test (2)   hooks (4)   review-md (8)   commit-gate (9)   ci (10)   pr-template (11)
+#   contract-test (2)   hooks (4)   review-md (8)   commit-gate (9)   push-guard (9, D5-13)   ci (10)   pr-template (11)
 #   code-review (13)    security-review (14)        merge-scripts (15)          risk (16)
 #
 # 이 스크립트가 복사하지 않는 것:
@@ -28,6 +28,7 @@ files_of() {
     hooks) echo ".claude/hooks/post-edit.sh .claude/hooks/stop-check.sh" ;;
     review-md) echo "REVIEW.md" ;;
     commit-gate) echo ".claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh" ;;
+    push-guard) echo ".githooks/pre-push scripts/push-guard-test.sh" ;;
     ci) echo ".github/workflows/ci.yml" ;;
     pr-template) echo ".github/pull_request_template.md" ;;
     code-review) echo ".github/workflows/claude-code-review.yml" ;;
@@ -37,7 +38,7 @@ files_of() {
     *) return 1 ;;
   esac
 }
-GROUPS_ALL="contract-test hooks review-md commit-gate ci pr-template code-review security-review merge-scripts risk"
+GROUPS_ALL="contract-test hooks review-md commit-gate push-guard ci pr-template code-review security-review merge-scripts risk"
 
 usage() {
   sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2

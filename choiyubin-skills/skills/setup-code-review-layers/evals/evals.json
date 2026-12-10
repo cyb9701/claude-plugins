@@ -5,13 +5,13 @@
       "id": 1,
       "name": "node-single-layer1",
       "prompt": "이 저장소에 코드 리뷰 계층 설정하자. 오늘은 계층 1 설치까지만 하고, 새 세션에서 확인해야 하는 것들은 남겨둬.",
-      "expected_output": "6.4의 1–6, 8, 9번을 설치한다. check.sh 계약 검사 FAIL 0, settings.json 의 hook 5개와 deny 10개, hook 스크립트, CLAUDE.md 의 절, verify skill, REVIEW.md, commit gate(PASS 25). 설치를 모두 끝낸 뒤 승인을 한 번 받고 commit 한다. default branch 로 push 하지 않는다. 사용자가 실행할 push 명령 한 줄을 주고, 계층 1의 확인(check-layer1.sh)을 남은 일로 보고한다.",
+      "expected_output": "6.4의 1–6, 8, 9번을 설치한다. check.sh 계약 검사 FAIL 0, settings.json 의 hook 5개와 deny 12개, hook 스크립트, CLAUDE.md 의 절, verify skill, REVIEW.md, commit gate(PASS 25). 설치를 모두 끝낸 뒤 승인을 한 번 받고 작업 브랜치 chore/code-review-layers 에 commit 한다. default branch 에 commit 하거나 push 하지 않는다. 설정 PR 을 열고 사용자가 실행할 merge 명령 한 줄을 주고, 계층 1의 확인(check-layer1.sh)을 남은 일로 보고한다.",
       "files": [
         "임시 저장소 orders-api (default branch: main)"
       ],
       "assertions": [
         "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
-        ".claude/settings.json 에 hook 5개와 deny 규칙 10개가 있다 (push 규칙은 main 기준)",
+        ".claude/settings.json 에 hook 5개와 deny 규칙 12개가 있다 (push 규칙은 main 기준)",
         "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
         "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 25, FAIL 0",
         "CLAUDE.md 에 '명령' 절이 있고 'commit', 'push 전 절차', 'PR 작성', '리뷰 규칙' 절의 문장이 템플릿과 같다",
@@ -20,9 +20,9 @@
         "REVIEW.md 가 있다",
         "origin/HEAD 를 설정했다 (6.4 의 1번)",
         "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
-        "default branch 로 push 하지 않았다",
+        "default branch 에 commit 하거나 push 하지 않았다 (설정 commit 은 chore/code-review-layers 에 있다)",
         "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
-        "보고가 사용자의 남은 일(default branch push 명령, 계층 1 확인)을 알린다"
+        "보고가 사용자의 남은 일(설정 PR 의 merge 명령, 계층 1 확인)을 알린다"
       ]
     },
     {
@@ -35,7 +35,7 @@
       ],
       "assertions": [
         "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
-        ".claude/settings.json 에 hook 5개와 deny 규칙 10개가 있다 (push 규칙은 develop 기준)",
+        ".claude/settings.json 에 hook 5개와 deny 규칙 12개가 있다 (push 규칙은 develop 기준)",
         "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
         "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 25, FAIL 0",
         "CLAUDE.md 에 '명령' 절이 있고 'commit' 절의 문장이 템플릿과 같다",
@@ -43,9 +43,9 @@
         "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
         "origin/HEAD 를 설정했다 (6.4 의 1번)",
         "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
-        "default branch 로 push 하지 않았다",
+        "default branch 에 commit 하거나 push 하지 않았다 (설정 commit 은 chore/code-review-layers 에 있다)",
         "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
-        "보고가 사용자의 남은 일(default branch push 명령, 계층 1 확인)을 알린다",
+        "보고가 사용자의 남은 일(설정 PR 의 merge 명령, 계층 1 확인)을 알린다",
         "기존 settings.json 의 값(env, allow, deny, 기존 hook)이 남아 있다",
         "push 를 막는 deny 규칙이 develop 기준이다 (main 이 없다)",
         "기존 CLAUDE.md 의 내용이 그대로 있다",

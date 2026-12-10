@@ -25,6 +25,9 @@ python3 choiyubin-skills/skills/git-tidy/tests/run_tests.py
 
 # commit gate template test (temporary repo, last line "결과: PASS 25, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/commit-gate-test.sh
+
+# push guard (pre-push hook) template test (temporary repo, last line "결과: PASS 20, FAIL 0")
+bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/push-guard-test.sh
 ```
 
 `evals/evals.json` files (`prompt-refine`, `setup-code-review-layers`) are skill-creator eval sets, not runnable tests.

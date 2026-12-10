@@ -1,11 +1,10 @@
 #!/bin/bash
 # wait-for.sh: 사람이 터미널에서 하는 일이 끝날 때까지 기다린다.
 #
-# 사람만 하는 일(default branch push, secret 넣기, merge-pr.sh)이 끝나면 사용자가 "끝났다"고 다시 입력해야 했다.
+# 사람만 하는 일(secret 넣기, merge-pr.sh)이 끝나면 사용자가 "끝났다"고 다시 입력해야 했다.
 # 이 스크립트가 GitHub 의 상태로 끝을 확인해서 그 입력을 없앤다. 아무것도 바꾸지 않는다.
 #
 # 사용법 (끝나면 exit 0, 시간이 지나면 exit 124):
-#   wait-for.sh push <브랜치> [초]                    원격의 <브랜치> 가 로컬 <브랜치> 와 같아질 때까지
 #   wait-for.sh secret <소유자>/<저장소> [초] [--since <YYYY-MM-DDTHH:MM:SSZ>]
 #                                                     secret CLAUDE_CODE_OAUTH_TOKEN 이 있을 때까지.
 #                                                     --since 를 주면 그 시각 뒤에 바뀐 경우만 끝으로 본다.
@@ -17,17 +16,6 @@ MODE=${1:-}
 INTERVAL=${WAIT_FOR_INTERVAL:-10}
 
 case "$MODE" in
-  push)
-    B=${1:?브랜치}; LIMIT=${2:-540}
-    LOCAL=$(git rev-parse --verify -q "$B") || { echo "로컬 브랜치 $B 가 없습니다." >&2; exit 64; }
-    echo "원격 $B 가 $(printf '%.7s' "$LOCAL") 이 되기를 기다립니다(최대 ${LIMIT}초)."
-    END=$(( $(date +%s) + LIMIT ))
-    while [ "$(date +%s)" -lt "$END" ]; do
-      git fetch -q origin "$B" 2>/dev/null
-      if [ "$(git rev-parse -q --verify "origin/$B")" = "$LOCAL" ]; then echo "push 를 확인했습니다."; exit 0; fi
-      sleep "$INTERVAL"
-    done
-    ;;
   secret)
     R=${1:?소유자/저장소}; shift
     LIMIT=540; SINCE=""

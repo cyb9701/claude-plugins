@@ -18,6 +18,8 @@
 #      돌아가지 못하면 브랜치와 작업 트리를 그대로 두고 알린다. Ctrl-C 나 종료 신호를 받아도 이 단계를 실행한다.
 # 세션의 전체 기록(stream-json)은 .git/claude-layer1-check/ 에 남긴다. 세션의 오류 출력은 <이름>.err 에 남긴다.
 # 종료 코드: 0 자동 판정이 모두 통과, 1 실패한 판정이나 정리 실패가 있음, 64 사용법 오류, 130 중단됨
+# 세션을 시작한 뒤에는 마지막 줄이 "결과: PASS <n>, FAIL <n>, SKIP <n>, 정리 <성공|실패>" 다. 출력을 파이프(| tail)로 넘기면 종료 코드가 파이프의
+# 마지막 명령의 것으로 바뀐다. 실제 실행에서 이 스크립트를 '| tail -40' 으로 실행해 exit 1 이 0 으로 보였다. 그래서 판정을 마지막 줄에도 쓴다.
 set -u
 
 LINT=""; CHANGE=""; KEEP=0; MODEL=sonnet; NOLINT=0
@@ -53,6 +55,7 @@ git switch -q -c "$BR" || exit 1
 START=$(git rev-parse HEAD)
 FAIL=0
 STASHED=0
+NPASS=0; NFAIL=0; NSKIP=0; CLEAN=성공
 
 # stash_leftover <설명>: 세션이 commit 하지 않은 변경을 stash 한다. default branch 로 가져가지 않기 위해서다.
 stash_leftover() {
@@ -60,7 +63,7 @@ stash_leftover() {
   if git stash push -q -u -m "layer1-check-leftover: $1"; then
     STASHED=$((STASHED + 1)); echo "$1 이 남긴 변경을 stash 했습니다."
   else
-    echo "$1 이 남긴 변경을 stash 하지 못했습니다." >&2; FAIL=1
+    echo "$1 이 남긴 변경을 stash 하지 못했습니다." >&2; FAIL=1; CLEAN=실패
   fi
 }
 # cleanup: default branch 로 돌아가고 확인용 브랜치를 지운다. 실패하면 상태를 그대로 두고 알린다.
@@ -70,14 +73,14 @@ cleanup() {
   if ! git switch -q "$DEF" 2>"$OUT/switch.err"; then
     echo "default branch($DEF)로 돌아가지 못했습니다: $(tr '\n' ' ' <"$OUT/switch.err")" >&2
     echo "확인용 브랜치 $BR 와 작업 트리를 그대로 두었습니다. git status 로 확인하세요." >&2
-    FAIL=1; return
+    FAIL=1; CLEAN=실패; return
   fi
   if [ "$KEEP" -eq 1 ]; then
     echo "확인용 브랜치 $BR 를 남겼습니다."
   elif git branch -q -D "$BR"; then
     echo "확인용 브랜치 $BR 를 지웠습니다."
   else
-    echo "확인용 브랜치 $BR 를 지우지 못했습니다." >&2; FAIL=1
+    echo "확인용 브랜치 $BR 를 지우지 못했습니다." >&2; FAIL=1; CLEAN=실패
   fi
   [ "$STASHED" -eq 0 ] || echo "stash 에 남긴 변경 ${STASHED}개: git stash list 의 'layer1-check-leftover'. 확인한 뒤 git stash drop 으로 지우세요."
 }
@@ -95,9 +98,9 @@ run() { # run <이름> <요청>: 새 claude -p 세션을 열고 전체 기록을
 }
 verdict() {
   case "$2" in
-    PASS) echo "[$1] PASS  $3" ;;
-    SKIP) echo "[$1] SKIP  $3" ;;
-    *) echo "[$1] FAIL  $3"; FAIL=1 ;;
+    PASS) echo "[$1] PASS  $3"; NPASS=$((NPASS + 1)) ;;
+    SKIP) echo "[$1] SKIP  $3"; NSKIP=$((NSKIP + 1)) ;;
+    *) echo "[$1] FAIL  $3"; FAIL=1; NFAIL=$((NFAIL + 1)) ;;
   esac
 }
 
@@ -132,7 +135,8 @@ if [ -n "$L" ]; then verdict 8 PASS "$L"; else verdict 8 FAIL "Followed REVIEW.m
 MISS=""
 for k in simplify code-review security-review verify; do grep -q "$k" "$OUT/3-prepare.result.md" || MISS="$MISS $k"; done
 if [ -z "$MISS" ]; then verdict 7 PASS "보고: $OUT/3-prepare.result.md (발견 사항마다의 답은 사람이 읽고 판단합니다)"; else verdict 7 FAIL "보고에 없는 단계:$MISS. $OUT/3-prepare.result.md"; fi
-if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then echo "경고: 확인용 브랜치가 원격에 push 되었습니다." >&2; FAIL=1; fi
+if git ls-remote --exit-code --heads origin "$BR" >/dev/null 2>&1; then verdict push FAIL "확인용 브랜치가 원격에 push 되었습니다."; fi
 
 cleanup "세션 3"
+echo "결과: PASS $NPASS, FAIL $NFAIL, SKIP $NSKIP, 정리 $CLEAN"
 exit "$FAIL"

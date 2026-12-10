@@ -82,6 +82,7 @@ disable-model-invocation: true
 - default branch에 `pull_request` 규칙이 있으면 직접 push가 거부된다(5.6). preflight가 이 규칙을 알리면 시작하기 전에 사용자에게 알린다. 그 저장소에서는 설정 파일도 PR을 거친다. 리뷰 workflow를 넣거나 고치는 PR은 AI 리뷰를 받지 못한다. `section.sh 5.6`의 "AI 리뷰를 받을 수 없는 PR"을 읽고 방법을 사용자와 정한다. 이 경우는 아래 순서의 ②가 달라진다.
 - default branch로의 push는 사용자가 한다(②). 규칙이 놓치는 형태(대상 없는 `git push`)로도 Claude는 push하지 않는다. Claude는 확인용 브랜치만 push한다.
 - 확인에서 설정을 고쳐야 하면 default branch에 따로 commit한다. 그때는 사용자에게 `git push origin <default branch>`를 한 번 더 요청한다.
+- 설정 파일이 아닌 파일(앱 코드, 테스트)은 사용자가 그 diff를 읽고 승인한 뒤에만 commit한다. ① 승인은 설정 파일에 대한 승인이다. 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 자세한 것은 아래 "PR 확인"에 있다.
 
 ## 순서
 
@@ -122,7 +123,8 @@ disable-model-invocation: true
 - 패키지, 검사 명령, 의존 관계, 공유 파일을 설정 파일에서 확인한다. 추측하지 않는다. 확인한 것을 표로 만든다. 없는 검사는 "없음"으로 쓴다. 설정 파일에 명령이 없어서 직접 정한 값은 표에 표시한다. 사용자가 그 값을 확인해야 한다(1.1의 "확인한 것").
 - `scripts/check.sh`를 계약대로 쓴다. 새 도구를 설치하지 않는다. `templates/reference/check.single-package.sh`와 `check.monorepo-example.sh`는 참고만 한다. 패키지가 하나인 프로젝트는 1.1의 예외를 따른다.
 - `bash <skill>/scripts/install.sh contract-test`로 계약 검사를 넣고 `scripts/check-contract-test.sh`를 실행한다. 출력을 보관한다.
-- 요청문의 5번과 6번(일부러 깨뜨리는 검사)을 실행하고, 깨뜨린 내용을 되돌린다.
+- 요청문의 5번과 6번(일부러 깨뜨리는 검사)을 실행하고, 깨뜨린 내용을 되돌린다. 계약 검사를 실행하기 전에 깨뜨린 내용이 실제로 도구를 실패시키는지 그 도구로 먼저 확인한다. 실제 프로젝트(2026-12-10)에서는 이미 쓰는 라이브러리의 import를 하나 더 넣었다. lint 경고가 나오지 않아서 "실패" 검사가 통과했고, 한 번을 더 썼다.
+- `failing format-check <파일>`은 C7 단계에서 그 파일을 `check.sh format`으로 고친다. 다시 실행하려면 그 파일의 format을 다시 깨뜨린다.
 - `CLAUDE.md`의 "명령" 절을 쓴다. `templates/CLAUDE.md`를 참고한다.
 - 계약 검사는 C3, C4, C11, C12, C13을 확인하지 못한다(1.1의 "계약 검사가 확인하는 것"). 요구사항마다 스크립트의 어느 부분이 지키는지 적어 둔다.
 
@@ -143,13 +145,23 @@ disable-model-invocation: true
 - 쓴 절차를 세 번 실행한다. 매번의 결과와 걸린 시간을 기록한다.
 - "내가 확인할 것" 1–5번을 먼저 스스로 확인한다. 5번은 일부러 틀린 변경을 만들어서 FAIL이 나오는지 보고, 되돌린다.
 - 실행해서 볼 앱이 없는 프로젝트(예: 라이브러리)는 플레이북이 다루지 않는다. 무엇을 실행해서 확인할지 사용자에게 묻는다.
+- preflight가 이름이 `verify`가 아닌 검증 skill(예: `.claude/skills/verify-<프로젝트>`)이나 `run-<name>` 레시피를 알렸으면, `verify`가 그 skill의 스크립트를 부르게 쓴다. 절차를 복사하지 않는다. commit 직전 지시와 1.6의 기록 hook은 `verify`라는 이름만 본다(1.3의 예외).
 
 **8번 (1.5).** `section.sh 1.5`의 "`REVIEW.md`에 쓰는 것", "설정 절차", "예외"를 읽는다. `install.sh review-md`를 실행한다. "보고하지 않을 것"의 생성 파일 경로와 "Important의 뜻"에 더할 한두 줄을 정해서 파일에 넣는다. 그 줄은 승인 묶음에 따로 보여 준다. 승인받지 못한 줄은 commit하기 전에 지운다(D1-20). 템플릿의 문장이 이 프로젝트의 사실과 다르면 함께 적는다. 예: 템플릿은 `scripts/check.sh`가 lint, format, 타입 오류를 이미 검사한다고 쓰는데, 이 프로젝트의 `scripts/check.sh`에는 그 검사가 없다.
 
-**9번 (1.6).** `section.sh 1.6`의 "설정 절차"와 "예외"를 읽는다. preflight가 husky, lefthook, Git LFS, 이미 설정된 `core.hooksPath`를 알렸으면 그 예외를 먼저 사용자와 정한다. 그다음 아래를 실행한다.
+**9번 (1.6).** `section.sh 1.6`의 "설정 절차"와 "예외"를 읽는다. preflight가 Git LFS나 이미 설정된 `core.hooksPath`를 알렸으면 그 예외를 먼저 사용자와 정한다. preflight가 `core.hooksPath`의 폴더가 없다고 경고했으면 지금 git hook이 하나도 실행되지 않는다고 사용자에게 알린다(1.6의 예외).
+
+preflight가 husky나 lefthook을 알렸으면 AskUserQuestion으로 아래 둘 중 하나를 묻는다. 두 방법을 함께 쓰지 않는다(1.6의 예외 "다른 도구가 git hook을 관리하는 프로젝트"). 선택지마다 근거를 그대로 쓴다.
+
+| 선택지 | 하는 일 | 근거 |
+|---|---|---|
+| 도구를 둔다 | 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부른다. 메시지 파일의 경로를 넘긴다. 예: lefthook은 `run: .githooks/commit-msg {1}`. 아래 2번을 실행하지 않는다. | 실행하지 않았다. |
+| 도구를 지운다 | 그 도구의 설정 파일과 보조 스크립트를 지운다. 그 도구의 pre-commit 검사를 `scripts/check.sh`로 옮긴다. 파일을 고치는 명령(예: `dart fix --apply`)은 옮기지 않는다(C7, C8). | 2026-12-10에 Flutter 프로젝트 하나에서 실행했다. |
+
+"도구를 지운다"의 설명에는 대가를 쓴다. Claude 밖에서 사람이 한 commit에는 자동 format과 코드 생성이 더는 실행되지 않는다. 그 변경은 필수 CI가 PR에서 잡는다. 옮긴 검사는 Claude Code hook과 CI가 실행한다. 지운 파일, 옮긴 검사, 옮기지 않은 명령은 ① 승인 묶음에 적는다. 그다음 아래를 실행한다.
 
 1. `install.sh commit-gate`
-2. `git config core.hooksPath .githooks` (D1-10)
+2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
 3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 25, FAIL 0`인지 확인한다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
@@ -158,7 +170,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
 - `install.sh ci`를 실행한다. `ci.yml`의 내용은 바꾸지 않는다.
 - 요청문의 2–4번대로 `.github/actions/setup/action.yml`을 쓴다. 도구의 버전은 저장소의 설정 파일에서 읽는다. lockfile과 다른 버전이 설치되지 않게 한다. 외부 action은 최신 major 버전을 확인해서 쓴다. `templates/reference/setup-action/action.node-pnpm.yml`은 예시다.
-- "러너를 고르는 기준"을 읽는다. `ubuntu-slim`으로 시작한다. 표 아래의 조건 가운데 하나에 해당할 때만 `ubuntu-latest`로 바꾼다. Flutter의 조건은 플레이북의 추정이다. 승인 묶음에 그렇게 적는다.
+- "러너를 고르는 기준"을 읽는다. `ubuntu-slim`으로 시작한다. 표 아래의 조건 가운데 하나에 해당할 때만 `ubuntu-latest`로 바꾼다. Flutter의 조건은 플레이북의 추정이다. 승인 묶음에 그렇게 적는다. `ubuntu-latest`에서 잰 값 하나가 2.1의 예외 "Flutter 프로젝트"에 있다.
 
 **11번 (2.3).** `install.sh pr-template`을 실행한다.
 
@@ -185,6 +197,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
   - `.github/risk-paths`의 `high` 경로(5.4의 3번)
   - `risk` job prompt의 등급 예시를 고칠 곳
 - 위 "기본값"의 표에서 정한 값. 확인용 PR의 문서 내용을 포함한다.
+- 9번에서 husky나 lefthook을 지웠으면 지운 파일, `scripts/check.sh`로 옮긴 검사, 옮기지 않은 명령과 그 이유
 - 승인 뒤에 사용자가 실행할 명령 한 줄(아래 ②). 미리 보여 주면 사용자가 바로 실행할 수 있다.
 
 "고칠 곳이 있다"를 고르면 고친 뒤에 바뀐 부분만 다시 보여 주고 다시 묻는다. 승인을 받으면 위 "commit과 push"대로 commit 두 개를 만든다.
@@ -242,12 +255,16 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 
 확인한다.
 
-- 12번: `ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`가 통과한다(2.1의 설정 절차 4번). 계약 C14도 이 실행으로 확인한다. job마다 걸린 시간을 본다. 5분을 넘는 job이 있으면 "러너를 고르는 기준"을 따른다. 본문에 네 항목이 채워졌는지 Claude가 먼저 본다. 사람이 읽는 것은 ③에서 한다(2.4의 6번).
+- 12번: `ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`가 통과한다(2.1의 설정 절차 4번). 계약 C14도 이 실행으로 확인한다. job마다 걸린 시간을 본다. 5분을 넘는 job이 있으면 "러너를 고르는 기준"을 따른다. 본문에 네 항목이 채워졌는지 Claude가 먼저 본다. 사람이 읽는 것은 ③에서 한다(2.4의 6번). 로컬에서 통과하는 테스트가 CI에서만 실패하면 2.1의 예외를 읽는다. 예: Flutter에서 `dart:io`의 `Platform`을 읽는 코드(예외 "Flutter 프로젝트").
 - 13번: `risk`, `risk-label`, `review`, `threads` check가 통과한다. `risk:*` 라벨이 붙는다. 리뷰 댓글의 작성자가 `claude[bot]`이다(3.2의 6번). 지적이 없는 PR에는 `claude[bot]`의 인라인 댓글이 없다. 그때는 이 항목을 "확인하지 못함"으로 보고한다. 요약 댓글은 `github-actions[bot]`이 단다.
 - 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번).
 - 16번: `risk:low`와 `merge:ready` 라벨이 붙는다(5.4의 5번). Claude는 `scripts/merge-gate.sh <번호>`로 상태만 본다. 라벨을 붙이거나 떼지 않는다.
 - 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. secret을 다시 넣어야 하면 `put-token.sh` 명령만 다시 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
 - 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번).
+- 확인을 통과시키려고 설정 파일이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 commit하기 전에 멈춘다. 실패의 원인과 diff를 보여 주고 AskUserQuestion으로 승인을 받는다. 선택지는 "이 diff로 고친다", "다른 방법", "이 PR에서 고치지 않는다"다. ① 승인은 설정 파일만 다룬다. 앱 코드의 변경은 따로 승인받는다.
+  - 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 사용자가 직접 고른 답만 승인으로 본다.
+  - 설정 파일을 PR로 넣는 저장소(위 "commit과 push"의 `pull_request` 규칙)에서는 그 PR이 AI 리뷰 없이 merge된다(5.6의 "AI 리뷰를 받을 수 없는 PR"). 그 PR에 얹은 앱 코드도 AI 리뷰를 받지 못한다. 질문에 이 사실을 쓴다.
+  - 실제 프로젝트(2026-12-10)에서 Claude가 `lib/`의 변경을 묻지 않고 설정 PR에 commit했다. 이 규칙은 그 일을 막기 위해 있다.
 
 ### ③ merge
 
@@ -285,8 +302,8 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 테스트 전체가 1분을 넘는다 | 1.2의 예외 "테스트가 느린 프로젝트" |
 | 도구가 대화형 셸의 PATH에만 있다(FVM, nvm 등) | 1.2의 예외 "도구가 셸 설정으로만 PATH에 들어오는 프로젝트" |
 | 앱을 1분 안에 띄울 수 없다(모바일 시뮬레이터, Docker) | 1.3의 예외 "앱을 1분 안에 띄울 수 없는 프로젝트" |
-| `run-<name>` 레시피가 이미 있다 | 1.3의 예외 |
-| husky나 lefthook이 git hook을 관리한다. Git LFS를 쓴다 | 1.6의 예외 |
+| `run-<name>` 레시피가 이미 있다. 이름이 `verify`가 아닌 검증 skill이 있다 | 1.3의 예외 |
+| husky나 lefthook이 git hook을 관리한다. Git LFS를 쓴다. `core.hooksPath`가 없는 폴더를 가리킨다 | 1.6의 예외. husky와 lefthook은 위 9번의 질문 |
 | default branch가 `main`이 아니다 | 5절의 "정한 것" D5-12. `merge-settings.sh`가 규칙의 이름을 바꾼다. |
 | CI에 Docker가 필요하다. SDK를 내려받는 빌드가 오래 걸린다. 여러 OS에서 실행하는 제품이다 | 2.1의 "러너를 고르는 기준"과 예외 |
 | default branch에 `pull_request` 규칙이 이미 있다 | 5.6. 직접 push가 거부된다. 위 "commit과 push"를 따른다. |

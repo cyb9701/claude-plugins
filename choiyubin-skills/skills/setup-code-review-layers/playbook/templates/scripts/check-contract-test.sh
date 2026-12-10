@@ -98,6 +98,9 @@ if [ "$MODE" = "failing" ]; then
     expect_zero "C7 check.sh format <파일> 이 exit 0 으로 끝난다"
     run "$ROOT" format-check
     expect_zero "C7 format 으로 고친 뒤에 check.sh format-check 이 통과한다"
+    # C7 단계가 깨뜨린 파일을 고쳐 놓는다. 다시 실행하면 잡을 것이 없어서 통과해 버리고 check.sh 의 버그처럼 보인다.
+    # 실제 세션(2026-12-10)이 이 때문에 한 번을 더 썼다. 그래서 끝에 알린다.
+    echo "참고: C7 단계가 check.sh format 으로 이 파일을 이미 고쳤습니다: $FILE. 다시 실행하려면 그 파일의 format 을 다시 깨뜨리세요."
   fi
   echo
   echo "결과: PASS $PASS, FAIL $FAIL"

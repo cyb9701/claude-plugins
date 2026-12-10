@@ -86,10 +86,51 @@ if have claude; then echo "Claude Code: $(claude --version 2>/dev/null | head -n
 
 HP=$(git config --get core.hooksPath 2>/dev/null || true)
 echo "core.hooksPath: ${HP:-설정 안 됨}"
+# core.hooksPath 가 없는 폴더를 가리키면 git 은 오류 없이 hook 을 하나도 실행하지 않는다.
+# 실제 프로젝트(2026-12-10)에서 저장소를 옮긴 뒤에 옛 절대 경로(<옛 위치>/.git/hooks)가 남아서 lefthook 이 조용히 멈춰 있었다.
+# 값만 출력하면 이 상태를 놓친다. 그래서 git 과 같은 방법으로 경로를 풀어서 폴더가 있는지 본다.
+# git 은 이 값의 ~/ 를 홈 폴더로 풀고, 상대 경로는 hook 이 실행되는 폴더(작업 트리의 루트)를 기준으로 본다(git-config 문서).
+HPSTAT=""
+if [ -n "$HP" ]; then
+  case "$HP" in
+    "~/"*) HPABS="$HOME/${HP#\~/}" ;;
+    /*) HPABS=$HP ;;
+    *) HPABS="$ROOT/$HP" ;;
+  esac
+  COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ ! -d "$HPABS" ]; then
+    HPSTAT=" (폴더 없음)"
+    echo "→ 경고: core.hooksPath 가 가리키는 폴더가 없습니다($HPABS). git 은 오류 없이 git hook 을 하나도 실행하지 않습니다. husky, lefthook 의 hook 도 실행되지 않습니다. 저장소를 옮긴 뒤에 남은 옛 경로일 수 있습니다. 1.6 의 예외를 읽고 사용자에게 알리세요."
+  else
+    case "$HP" in
+      /* | "~/"*)
+        # 이 저장소(작업 트리, 또는 worktree 가 함께 쓰는 git 폴더) 밖의 절대 경로는 저장소를 옮기거나 다시 clone 하면 맞지 않는다.
+        REAL=$(cd "$HPABS" && pwd -P)
+        case "$REAL/" in
+          "$ROOT"/* | "${COMMON:-$ROOT}"/*) ;;
+          *)
+            HPSTAT=" (저장소 밖의 절대 경로)"
+            echo "→ 참고: core.hooksPath 가 저장소 밖의 절대 경로입니다($REAL). 저장소를 옮기거나 다시 clone 하면 hook 이 실행되지 않습니다. 1.6 의 예외를 읽으세요."
+            ;;
+        esac
+        ;;
+    esac
+  fi
+fi
 [ -d .husky ] && echo "→ husky 가 있습니다. 1.6 의 예외(다른 도구가 git hook 을 관리하는 프로젝트)를 읽으세요."
 { [ -f lefthook.yml ] || [ -f lefthook.yaml ] || [ -f .lefthook.yml ]; } && echo "→ lefthook 이 있습니다. 1.6 의 예외를 읽으세요."
 if grep -qs 'filter=lfs' .gitattributes 2>/dev/null; then echo "→ Git LFS 를 씁니다. 1.6 의 예외(Git LFS)를 읽으세요."; fi
 ls -d .claude/skills/run-* >/dev/null 2>&1 && echo "→ run-<name> 레시피가 있습니다. 1.3 의 예외를 읽으세요."
+# Claude Code 의 commit 직전 지시와 1.6 의 기록 hook 은 이름이 verify 인 skill 만 본다.
+# 실제 프로젝트(2026-12-10)에 verify-<프로젝트> 라는 검증 skill 이 이미 있었다. 이름을 모르면 같은 절차를 verify 에 다시 쓰게 된다.
+VOTHER=""
+for d in .claude/skills/*verif*/; do
+  [ -d "$d" ] || continue
+  n=$(basename "$d")
+  [ "$n" = verify ] && continue
+  VOTHER="$VOTHER $n"
+done
+[ -n "$VOTHER" ] && echo "→ 이름이 verify 가 아닌 검증 skill 이 있습니다:$VOTHER. commit 직전 지시와 기록 hook 은 verify 라는 이름만 봅니다. 1.3 의 예외를 읽으세요. verify 가 그 skill 을 부르게 씁니다."
 
 if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
   if INFO=$(gh repo view --json nameWithOwner,visibility,isInOrganization,defaultBranchRef --jq '[.nameWithOwner, .visibility, (.isInOrganization|tostring), .defaultBranchRef.name] | @tsv' 2>/dev/null); then
@@ -186,7 +227,7 @@ echo "[7] push 전 절차의 실행: 파일로 알 수 없습니다. 스킬의 '
 echo "[8] REVIEW.md: $(cmp_tpl REVIEW.md) ($(on_remote REVIEW.md))"
 
 MODE=$(sed -n 's/^DEFAULT_MODE=//p' .githooks/commit-msg 2>/dev/null | head -n 1)
-echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh)$(exec_bit .claude/hooks/record-check.sh) | .githooks/commit-msg: $(cmp_tpl .githooks/commit-msg)$(exec_bit .githooks/commit-msg)${MODE:+ (DEFAULT_MODE=$MODE)} | scripts/commit-gate-test.sh: $(cmp_tpl scripts/commit-gate-test.sh) | core.hooksPath: ${HP:-설정 안 됨}"
+echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh)$(exec_bit .claude/hooks/record-check.sh) | .githooks/commit-msg: $(cmp_tpl .githooks/commit-msg)$(exec_bit .githooks/commit-msg)${MODE:+ (DEFAULT_MODE=$MODE)} | scripts/commit-gate-test.sh: $(cmp_tpl scripts/commit-gate-test.sh) | core.hooksPath: ${HP:-설정 안 됨}${HPSTAT}"
 
 A=.github/actions/setup/action.yml
 echo "[10] .github/workflows/ci.yml: $(cmp_tpl .github/workflows/ci.yml) ($(on_remote .github/workflows/ci.yml)) | $A: $([ -f "$A" ] && echo "있음 ($(on_remote "$A"))" || echo 없음)"

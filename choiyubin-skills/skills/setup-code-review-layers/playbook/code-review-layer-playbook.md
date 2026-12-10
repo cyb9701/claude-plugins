@@ -205,7 +205,7 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 | # | 요구사항 |
 |---|---|
 | C1 | 파일은 저장소 루트의 `scripts/check.sh`이고 실행 권한이 있습니다. 어느 폴더에서 불러도 같은 결과를 냅니다. |
-| C2 | 모든 검사가 통과하면 exit 0으로 끝납니다. 검사가 하나라도 실패하면 0도 64도 아닌 값으로 끝납니다. 작업이 없거나 모르는 작업이면 exit 64로 끝납니다. |
+| C2 | 모든 검사가 통과하면 exit 0으로 끝납니다. 검사가 하나라도 실패하면 0도 64도 아닌 값으로 끝납니다. 작업이 없거나 모르는 작업이면 exit 64로 끝납니다. 도구도 64로 끝날 수 있습니다. 예: `dart`는 사용법 오류에 64를 돌려줍니다(실제 프로젝트, 2026-12-10). `check.sh`는 도구의 64를 1로 바꿔서 돌려줍니다. 두 참고 구현이 그렇게 합니다. |
 | C3 | 도구의 출력을 그대로 내보냅니다. 패키지가 둘 이상이면 어느 패키지의 출력인지 한 줄로 표시합니다. |
 | C4 | 패키지에 없는 검사는 건너뛰고 성공으로 봅니다. 예: 타입이 없는 패키지의 `typecheck`. 도구 하나가 lint와 타입 검사를 함께 하면 그 도구를 `lint`와 `typecheck`에 모두 넣습니다. 한쪽을 비우지 않습니다. 예: `dart analyze`, `flutter analyze`. hook이 `lint`는 파일에, `typecheck`는 패키지에 따로 부르기 때문입니다. |
 | C5 | 파일을 받으면 그 파일이 속한 패키지의 도구로 그 파일만 검사합니다. 그 패키지의 폴더에서 실행합니다. 절대 경로를 받습니다. 상대 경로는 저장소 루트 기준입니다. `test <파일>`은 그 테스트 파일만 실행합니다. |
@@ -526,6 +526,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 **예외**
 
 - **`run-<name>` 레시피가 이미 있는 프로젝트**: 지우지 않아도 됩니다. `verify` skill이 그 레시피의 스크립트를 부르게 쓰면 됩니다. 레시피만 있고 `verify` skill이 없으면 commit 직전 지시가 붙지 않습니다. 레시피가 있으면 `/verify`는 `verify` skill 파일을 만들지 않았습니다. (테스트)
+- **이름이 `verify`가 아닌 검증 skill이 이미 있는 프로젝트**: 예: `.claude/skills/verify-<프로젝트>`. Claude Code의 commit 직전 지시는 이름이 `verify`나 `simplify`인 skill에만 붙습니다(문서). 1.6의 기록 hook도 `verify`와 `<폴더>:verify`만 기록합니다. 기존 skill은 지우지 않아도 됩니다. `.claude/skills/verify/SKILL.md`를 쓰고, 그 skill이 기존 skill의 스크립트를 부르게 하세요. 절차를 복사하지 마세요. 복사하면 실행 방법이 바뀔 때 두 파일을 고쳐야 합니다. 2026-12-10에 Flutter 프로젝트 하나에서 이렇게 `verify`를 썼습니다(1회).
 - **앱을 1분 안에 띄울 수 없는 프로젝트**: 모바일 시뮬레이터나 Docker가 필요한 앱이 해당합니다. skill에 `disable-model-invocation: true`를 넣으면 commit 직전 지시가 붙지 않습니다(문서). 그때는 PR 전에 `/verify`를 한 번 입력하세요. 이 설정은 실행하지 않았습니다.
 - **대화형이 아닌 세션**: `claude -p`와 `acceptEdits` mode에서는 `.claude/skills/`에 쓰지 못했습니다. auto mode에서는 썼습니다. (테스트)
 - **브라우저**: 테스트한 세션은 이 컴퓨터의 전역 `CLAUDE.md`에 따라 ego-browser를 썼습니다. skill에 브라우저 도구의 이름을 쓰면 다른 컴퓨터에서 동작하지 않을 수 있습니다. 예제는 "브라우저로"라고만 씁니다.
@@ -1063,8 +1064,11 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 
 - **`git merge`와 `git pull`의 merge commit**: commit gate는 표시만 하고 막지 않습니다. enforce에서 막으면 저장소가 merge 중인 상태로 남기 때문입니다. 충돌을 손으로 푼 코드는 계층 3의 리뷰가 봅니다. `git merge --squash` 뒤의 commit도 같습니다. 이때는 `MERGE_HEAD` 대신 `SQUASH_MSG`가 있습니다. (로컬 실행으로 확인, `commit-gate-test.sh`)
 - **`core.hooksPath`를 설정하지 않은 clone**: hook이 실행되지 않습니다. commit에 trailer가 없습니다. `none`과 다릅니다. trailer가 없는 commit은 "hook이 실행되지 않은 commit"입니다.
+- **`core.hooksPath`가 없는 폴더를 가리키는 clone**: git은 오류 없이 hook을 하나도 실행하지 않습니다. `.git/hooks/`의 hook도 실행하지 않습니다(로컬 실행으로 확인, git 2.54). 저장소를 옮기면 절대 경로로 넣은 값이 옛 위치를 가리킵니다. 실제 프로젝트에서 이 상태로 lefthook이 멈춰 있었습니다(2026-12-10). 스킬의 `preflight.sh`가 이 상태를 경고합니다. 사용자에게 알리고, 이 절의 설정 절차 3번으로 값을 다시 넣으세요. 저장소 밖의 절대 경로도 옮기거나 다시 clone하면 맞지 않습니다. 상대 경로(`.githooks`)를 쓰세요.
 - **Git LFS를 쓰는 저장소**: `core.hooksPath`를 바꾸면 `.git/hooks/`에 있는 LFS의 hook이 실행되지 않습니다. 테스트에서 push는 성공했고 LFS 객체는 원격에 올라가지 않았습니다. LFS hook 네 개(`pre-push`, `post-checkout`, `post-commit`, `post-merge`)를 `git lfs update --manual`이 출력하는 대로 `.githooks/`에 만드세요. 테스트는 삭제한 pre-push 템플릿에 `git lfs pre-push` 줄을 넣은 구성으로 했습니다. LFS hook만 둔 구성은 실행하지 않았습니다. ([git-lfs-update](https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-update.adoc), [테스트 기록 1.6](playbook-test-records.md#16-commit-gate와-commit-표시))
-- **다른 도구가 git hook을 관리하는 프로젝트**: 예는 husky와 lefthook입니다. 두 방법을 함께 쓰지 마세요. 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부르세요. 실행하지 않았습니다.
+- **다른 도구가 git hook을 관리하는 프로젝트**: 예는 husky와 lefthook입니다. 두 방법을 함께 쓰지 마세요. 아래 둘 중 하나를 고르세요.
+  - **도구를 둡니다**: 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부르세요. 메시지 파일의 경로를 인자로 넘기세요. 예: lefthook은 `run: .githooks/commit-msg {1}`. 설정 절차 3번(`git config core.hooksPath .githooks`)은 실행하지 않습니다. 실행하지 않았습니다.
+  - **도구를 지웁니다**: 그 도구의 설정 파일과 보조 스크립트를 지우세요. 그 도구의 pre-commit이 하던 검사를 `scripts/check.sh`로 옮기세요. 그다음 설정 절차 3번을 실행하세요. 옮긴 검사는 Claude Code hook(1.2)과 필수 CI(2.1)가 실행합니다. 파일을 고치는 명령(예: `dart fix --apply`)은 옮기지 않습니다. `format` 말고는 파일을 고치지 않기 때문입니다(C7, C8). 대가가 있습니다. Claude 밖에서 사람이 한 commit에는 자동 format과 코드 생성이 더는 실행되지 않습니다. 그 변경은 필수 CI가 PR에서 잡습니다. 2026-12-10에 Flutter 프로젝트 하나에서 실행했습니다. `lefthook.yml`과 보조 스크립트를 지웠습니다. lefthook의 pre-commit(build_runner 생성 파일이 최신인지 검사, `dart format`, slang analyze)을 `scripts/check.sh`로 옮겼습니다. `commit-gate-test.sh`는 `결과: PASS 25, FAIL 0`이었고, 그 뒤의 commit에 `Verification: none`이 붙었습니다(1회).
 - **Claude가 hook 파일을 고칠 수 있습니다**: `.husky`와 `lefthook.yml`은 Claude Code의 보호된 경로입니다. `.githooks`는 그 목록에 없습니다. `acceptEdits` mode에서 Claude는 묻지 않고 `.githooks/commit-msg`를 고칠 수 있습니다. hook 파일의 변경은 PR의 diff에서 확인하세요. `.github/risk-paths`가 `.githooks/`의 최소 등급을 medium으로 올립니다(5.1). ([권한 모드: 보호된 경로](https://code.claude.com/docs/ko/permission-modes#protected-paths))
 - **squash merge**: PR을 squash로 merge하면 브랜치의 commit들이 commit 하나가 됩니다. 그 commit의 메시지는 GitHub가 만듭니다. commit이 하나인 PR을 squash로 merge하면 `main`의 commit 메시지에 `Verification:` 줄이 남았습니다(테스트, 2회). commit이 여러 개인 PR은 GitHub에서 실행하지 않았습니다. GitHub의 본문 형식을 가정하고 로컬에서 흉내 냈습니다. 그 결과 마지막 commit의 trailer만 trailer로 읽혔습니다(2026-12-09). 그래서 `main`의 표시는 PR 전체를 나타내지 않을 수 있습니다. 표시는 PR의 commit에서 보세요: `gh pr view <번호> --json commits`. `merge-pr.sh`가 merge한 뒤에 브랜치를 지우기 때문에 로컬의 `git log`로는 볼 수 없습니다.
 - **`git rebase`, `git cherry-pick`, `git revert`**: 충돌이 없으면 git이 hook을 실행하지 않습니다. `cherry-pick -e`로 메시지를 고쳐도 실행하지 않습니다. 충돌을 푼 뒤의 `--continue`와 `rebase -i`의 reword는 hook을 실행합니다. 이때 hook은 메시지를 바꾸지 않고 막지 않습니다. `CHERRY_PICK_HEAD`, `REVERT_HEAD`, rebase 중의 폴더로 판단합니다. 그래서 충돌과 관계없이 원래 commit의 trailer가 그대로 남습니다. 막으면 저장소가 cherry-pick이나 rebase 중인 상태로 남습니다. TBD의 release 브랜치는 trunk의 commit을 cherry-pick으로 받습니다([trunk-based-rules.md](trunk-based-rules.md)). 충돌을 손으로 푼 코드는 계층 3의 리뷰가 봅니다. rebase 중에 멈춘 곳에서 하는 `git commit --amend`도 같은 이유로 막지 않습니다. `git revert`의 commit은 새 메시지를 쓰므로 trailer가 없습니다. (`commit-gate-test.sh`, git 2.54)
@@ -1094,7 +1098,7 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 - 문서는 `/clear` 뒤에 `CLAUDE_CODE_SESSION_ID`가 바뀐다고 씁니다. 기록 파일의 이름이 세션 ID라서 그 전의 `verify` 기록은 이어지지 않습니다. 실행하지 않았습니다. `/clear`는 대화형 세션의 명령입니다. `claude -p --continue`로 이어 간 세션은 세션 ID가 같았습니다(테스트, 1회).
 - enforce에서 Claude는 한 번 막힌 뒤에 commit을 다시 시도하지 않았습니다. 막힌 이유와 통과하는 방법을 보고하고 멈췄습니다(테스트, 1회. 요청이 `verify`, `/code-review`, `Skipped-Verification`을 모두 금지한 경우입니다). 두 번 막힌 뒤의 통과는 스크립트의 규칙으로만 확인했습니다.
 - observe를 실제 프로젝트에서 오래 쓴 기록이 없습니다. `would-block`이 얼마나 나오는지 모릅니다.
-- husky와 함께 쓰는 구성과 Windows는 확인하지 않았습니다.
+- husky나 lefthook을 두고 `.githooks/commit-msg`를 부르는 구성과 Windows는 확인하지 않았습니다.
 
 ---
 
@@ -1198,10 +1202,11 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 - `ubuntu-slim`으로 시작하세요. 아래 중 하나에 해당하면 `ci.yml`의 `runs-on`을 `ubuntu-latest`로 바꾸세요. 5분은 이 플레이북의 기준입니다. 테스트에서 같은 job이 평소의 5배 가까이 걸린 적이 있어서, 15분 제한의 1/3로 잡았습니다.
   - `ubuntu-slim`에서 5분을 넘는 job이 있습니다.
   - 검사가 Docker를 실행합니다.
-  - Flutter처럼 SDK를 내려받고 빌드하는 데 오래 걸리는 프로젝트입니다. 이 조건은 추정입니다. Flutter 프로젝트로는 실행하지 않았습니다.
+  - Flutter처럼 SDK를 내려받고 빌드하는 데 오래 걸리는 프로젝트입니다. 이 조건은 추정입니다. Flutter 프로젝트를 `ubuntu-slim`에서 실행하지 않았습니다. `ubuntu-latest`에서 잰 값 하나가 아래 예외 "Flutter 프로젝트"에 있습니다.
 
 **예외**
 
+- **Flutter 프로젝트**: 첫 `ci-test`가 `ubuntu-latest`에서 실패할 수 있습니다. macOS에서는 통과하는 테스트입니다. 테스트하는 코드가 `dart:io`의 `Platform`을 읽으면 Linux 러너에서 다른 분기를 탑니다. 실제 프로젝트에서 기존 테스트 파일 두 개가 28개 실패했습니다. 그 앱의 `isIos`는 `Platform.isIOS || Platform.isMacOS`였습니다(2026-12-10). 고치려면 앱 코드나 테스트를 바꿔야 합니다. 설정 파일이 아니므로 diff를 사람이 보고 정하세요. 같은 실행에서 `ubuntu-latest`의 job 시간은 `ci-lint` 3분 5초, `ci-typecheck` 2분 35초, `ci-build` 2분 39초, `ci-test` 5분 11초였습니다(1회). `ci-build`는 build_runner 생성 파일이 최신인지만 검사했습니다. APK와 IPA는 만들지 않았습니다. 이 값은 관측 하나입니다. 위 러너 조건이 추정이라는 점은 바뀌지 않습니다.
 - **여러 OS에서 실행하는 제품**: 블로그 팀은 모든 플랫폼에서 테스트합니다. `ci-test`의 matrix에 OS를 더하세요. macOS와 Windows 러너는 분당 요금이 더 높습니다.
 - **packaging**: 블로그의 CI에는 packaging이 있습니다. 배포물을 만드는 프로젝트만 `ci-build` 뒤에 더하세요.
 - **`test-integration`**: 외부 서비스가 필요한 테스트(계약 C11)는 이 workflow에 넣지 않았습니다. 넣으려면 job을 따로 만드세요.
@@ -1220,7 +1225,7 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 **확인하지 못한 것**
 
 - 패키지가 둘 이상인 저장소에서는 실행하지 않았습니다. `--since`가 CI에서 패키지를 골라내는지 확인하지 않았습니다.
-- Flutter, Supabase, Docker를 쓰는 프로젝트에서는 실행하지 않았습니다.
+- Supabase, Docker를 쓰는 프로젝트에서는 실행하지 않았습니다. Flutter 프로젝트는 `ubuntu-latest`에서 한 번 실행했습니다(예외 "Flutter 프로젝트"). `ubuntu-slim`에서는 실행하지 않았습니다.
 - 에이전트가 요청문으로 `.github/actions/setup/action.yml`을 만드는 것은 실행하지 않았습니다. 예시 파일은 직접 썼습니다.
 - fork에서 온 PR에서는 실행하지 않았습니다.
 
@@ -2228,7 +2233,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | CI, 위험 등급, 버그 리뷰, 보안 리뷰 (7–10) | GitHub에서 항상 실행 | 초안 PR. `Important`를 단 리뷰 3번 뒤의 버그 리뷰. AI 리뷰가 실행되지 않는 PR([5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우") | `scripts/merge-gate.sh`가 check의 통과를 요구합니다. 초안 PR과 실패한 job은 `merge:blocked`입니다. 상한 뒤에는 알림 댓글이 달리고 마지막 리뷰의 스레드가 열려 있습니다. |
 | `merge:*` 라벨 (11) | 표시 | 비공개 + GitHub Free에서는 GitHub의 merge 버튼이 라벨을 보지 않습니다. | 없습니다. |
 | `scripts/merge-pr.sh`로만 merge (13) | 내 규칙. 스크립트가 조건을 다시 판정합니다. | 내가 GitHub의 merge 버튼이나 `gh pr merge`를 쓸 때 | 없습니다. 막을 수 있는 조건은 [5.6](#56-merge를-실제로-막을-수-있는-조건)에 있습니다. |
-| Claude는 merge하지 않음 | 지침과 deny 규칙(`Bash(gh pr merge *)`, `Bash(gh api *pulls/*/merge*)`, default branch로의 push 5개). `scripts/merge-pr.sh`는 터미널이 없으면 거부합니다. | Claude가 규칙에 맞지 않는 명령으로 merge할 때. 예: `gh api graphql`의 `mergePullRequest` | 없습니다. 5.7의 deny 규칙 테스트를 보세요. |
+| Claude는 merge하지 않음 | 지침과 deny 규칙(`Bash(gh pr merge *)`, `Bash(gh api *pulls/*/merge*)`, default branch로의 push 8개). `scripts/merge-pr.sh`는 터미널이 없으면 거부합니다. | Claude가 규칙에 맞지 않는 명령으로 merge할 때. 예: `gh api graphql`의 `mergePullRequest` | 없습니다. 5.7의 deny 규칙 테스트를 보세요. |
 | 등급에 맞게 읽기 (13) | 내 규칙 | 내가 읽지 않고 `y`나 확인 문구를 입력할 때 | 없습니다. 스크립트는 입력만 확인합니다. |
 
 - 항상 실행되는 것은 Claude Code hook, git hook, GitHub Actions의 workflow입니다.

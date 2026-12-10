@@ -257,7 +257,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 
 - 12번: `ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`가 통과한다(2.1의 설정 절차 4번). 계약 C14도 이 실행으로 확인한다. job마다 걸린 시간을 본다. 5분을 넘는 job이 있으면 "러너를 고르는 기준"을 따른다. 본문에 네 항목이 채워졌는지 Claude가 먼저 본다. 사람이 읽는 것은 ③에서 한다(2.4의 6번). 로컬에서 통과하는 테스트가 CI에서만 실패하면 2.1의 예외를 읽는다. 예: Flutter에서 `dart:io`의 `Platform`을 읽는 코드(예외 "Flutter 프로젝트").
 - 13번: `risk`, `risk-label`, `review`, `threads` check가 통과한다. `risk:*` 라벨이 붙는다. 리뷰 댓글의 작성자가 `claude[bot]`이다(3.2의 6번). 지적이 없는 PR에는 `claude[bot]`의 인라인 댓글이 없다. 그때는 이 항목을 "확인하지 못함"으로 보고한다. 요약 댓글은 `github-actions[bot]`이 단다.
-- 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번).
+- 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번). "보안 리뷰" 요약 댓글이 달린다.
 - 16번: `risk:low`와 `merge:ready` 라벨이 붙는다(5.4의 5번). Claude는 `scripts/merge-gate.sh <번호>`로 상태만 본다. 라벨을 붙이거나 떼지 않는다.
 - 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. secret을 다시 넣어야 하면 `put-token.sh` 명령만 다시 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
 - 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번).
@@ -271,7 +271,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 `section.sh 5.3`의 "동작 순서"와 "예외"를 읽는다. 사용자에게 아래를 한 메시지로 알린다.
 
 - PR의 URL. 본문의 네 항목을 읽으라고 쓴다(2.4의 6번).
-- 터미널에서 실행할 명령: `cd <프로젝트 절대 경로> && scripts/merge-pr.sh <번호>`. 이 등급(`risk:low`)에서 스크립트가 무엇을 묻는지 함께 쓴다.
+- 터미널에서 실행할 명령: `cd <프로젝트 절대 경로> && scripts/merge-pr.sh <번호>`. 이 등급(`risk:low`)에서 스크립트가 무엇을 묻는지 함께 쓴다. Claude Code 밖의 터미널 창에서 실행하라고 쓴다. Claude Code의 `!` 입력으로 실행하면 터미널이 없어서 스크립트가 merge를 거부한다(2026-12-10 실행).
 
 그다음 `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 확인되면 `git switch <default branch> && git pull --ff-only`로 로컬을 맞추고, 확인용 브랜치를 지운다.
 

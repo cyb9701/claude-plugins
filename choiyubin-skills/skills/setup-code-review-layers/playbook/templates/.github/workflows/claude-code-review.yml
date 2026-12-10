@@ -36,7 +36,10 @@ jobs:
       id-token: write
     outputs:
       tier: ${{ steps.final.outputs.tier }}
-      summary: ${{ steps.final.outputs.summary }}
+      judged: ${{ steps.final.outputs.judged }}
+      reason: ${{ steps.final.outputs.reason }}
+      floor: ${{ steps.floor.outputs.floor }}
+      matched: ${{ steps.floor.outputs.matched }}
     steps:
       # 변경 전체를 base 와 비교하려면 PR 의 기록과 base 브랜치가 모두 있어야 한다.
       - uses: actions/checkout@v7
@@ -113,7 +116,6 @@ jobs:
         env:
           STRUCTURED: ${{ steps.claude.outputs.structured_output }}
           FLOOR: ${{ steps.floor.outputs.floor }}
-          MATCHED: ${{ steps.floor.outputs.matched }}
         run: |
           if ! judged=$(jq -re '.tier | select(. == "low" or . == "medium" or . == "high")' <<<"$STRUCTURED" 2>/dev/null); then
             echo "::error::분류기가 등급을 내지 않았습니다. 이 PR 은 위험 등급이 없습니다. Action 단계의 로그에서 이유를 읽으세요."
@@ -124,13 +126,12 @@ jobs:
           tier=$judged
           if [ "$(rank "$FLOOR")" -gt "$(rank "$judged")" ]; then tier=$FLOOR; fi
           echo "분류기: $judged, 경로 목록: $FLOOR, 확정: $tier"
-          summary="분류기: $judged. $reason"
-          if [ "$FLOOR" != low ]; then summary="$summary 경로 목록: $FLOOR ($MATCHED)."; fi
-          echo "tier=$tier" >> "$GITHUB_OUTPUT"
           {
-            echo "summary<<RISK_SUMMARY_EOF"
-            printf '%s\n' "$summary"
-            echo "RISK_SUMMARY_EOF"
+            echo "tier=$tier"
+            echo "judged=$judged"
+            echo "reason<<RISK_REASON_EOF"
+            printf '%s\n' "$reason"
+            echo "RISK_REASON_EOF"
           } >> "$GITHUB_OUTPUT"
   # 등급을 PR 에 표시한다. 쓰기 권한이 필요해서 risk job 과 나눴다. PR 의 코드를 checkout 하지 않는다.
   # risk job 이 실패해도 실행한다. 앞 commit 의 등급이 라벨로 남으면 안 되기 때문이다.
@@ -144,15 +145,20 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TIER: ${{ needs.risk.outputs.tier }}
-      SUMMARY: ${{ needs.risk.outputs.summary }}
+      JUDGED: ${{ needs.risk.outputs.judged }}
+      REASON: ${{ needs.risk.outputs.reason }}
+      FLOOR: ${{ needs.risk.outputs.floor }}
+      MATCHED: ${{ needs.risk.outputs.matched }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       # 라벨은 PR 목록에서 등급을 보려고 붙인다. 이름은 "키:값" 형식이다.
+      # 색은 댓글의 표시와 맞춘다: low 초록(🟢), medium 주황(🟠), high 빨강(🔴).
+      # --force: 라벨이 이미 있으면 색과 설명을 이 값으로 고친다. 옛 템플릿으로 만든 라벨(medium 노랑)도 맞춰진다.
       - name: risk 라벨 붙이기
         run: |
-          gh label create "risk:low" --repo "$REPO" --color 0E8A16 --description "계층 5: 자동 검사가 통과하면 merge 할 수 있음" 2>/dev/null || true
-          gh label create "risk:medium" --repo "$REPO" --color FBCA04 --description "계층 5: 사람이 PR 본문과 리뷰 지적을 읽고 merge" 2>/dev/null || true
-          gh label create "risk:high" --repo "$REPO" --color B60205 --description "계층 5: 사람이 diff 전체를 읽고 merge" 2>/dev/null || true
+          gh label create "risk:low" --repo "$REPO" --force --color 0E8A16 --description "계층 5: 자동 검사가 통과하면 merge 할 수 있음" 2>/dev/null || true
+          gh label create "risk:medium" --repo "$REPO" --force --color D93F0B --description "계층 5: 사람이 PR 본문과 리뷰 지적을 읽고 merge" 2>/dev/null || true
+          gh label create "risk:high" --repo "$REPO" --force --color B60205 --description "계층 5: 사람이 diff 전체를 읽고 merge" 2>/dev/null || true
           for t in low medium high; do
             if [ "$t" = "$TIER" ]; then
               gh api "repos/$REPO/issues/$PR/labels" --silent -f "labels[]=risk:$t"
@@ -161,18 +167,49 @@ jobs:
             fi
           done
           echo "라벨: ${TIER:+risk:}${TIER:-없음}"
-      # 사람이 merge 전에 등급의 이유를 읽는다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
+      # 사람이 merge 전에 등급과 이유를 읽는다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
+      # 색 표시(🟢🟠🔴)는 PR 화면에서 등급을 바로 알아보게 한다. 색을 구별하기 어려운 사람도 읽도록 등급 이름을 함께 쓴다.
+      # 표의 칸에 | 가 들어가면 표가 깨진다. 분류기의 이유와 파일 이름의 | 를 \| 로 바꾼다.
       - name: 등급의 이유를 댓글로 남기기
         run: |
+          badge() { case "$1" in low) echo "🟢 LOW" ;; medium) echo "🟠 MEDIUM" ;; high) echo "🔴 HIGH" ;; *) echo "⚪ 없음" ;; esac; }
+          cell() { printf '%s' "$1" | sed 's/|/\\|/g'; }
           marker="<!-- risk-tier -->"
-          if [ -n "$TIER" ]; then
-            body="$marker
-          **Risk: $TIER** (commit ${HEAD_SHA:0:7})
-
-          $SUMMARY"
+          case "$TIER" in
+            low) rule="자동 검사가 통과하면 merge 할 수 있습니다." ;;
+            medium) rule="사람이 PR 본문과 리뷰 지적을 읽고 merge 합니다." ;;
+            high) rule="사람이 diff 전체를 읽고 merge 합니다." ;;
+            *) rule="merge-gate 가 막습니다. \`--reviewed-by-me\` 로만 merge 할 수 있습니다." ;;
+          esac
+          if [ -n "$FLOOR" ] && [ "$FLOOR" != low ]; then
+            floor_cell="$(badge "$FLOOR") ($(cell "$MATCHED"))"
+          elif [ -n "$FLOOR" ]; then
+            floor_cell="$(badge low) (목록에 맞은 파일 없음)"
           else
-            body="$marker
-          **Risk: 정하지 못함** (commit ${HEAD_SHA:0:7})
+            floor_cell="⚪ 없음 (경로 목록 단계가 실행되지 않음)"
+          fi
+          if [ -n "$TIER" ]; then
+            title="### 위험도: $(badge "$TIER")"
+          else
+            title="### 위험도: ⚪ 정하지 못함"
+          fi
+          body="$marker
+          $title
+
+          | 항목 | 내용 |
+          |---|---|
+          | 확정 등급 | $(badge "$TIER")${TIER:+ (\`risk:$TIER\`)} |
+          | merge 조건 | $rule |
+          | 분류기 판정 | $(badge "$JUDGED") |
+          | 경로 목록 | $floor_cell |
+          | 근거 | $(cell "${REASON:-분류기가 답하지 않았습니다.}") |
+          | commit | ${HEAD_SHA:0:7} |"
+          if [ -n "$TIER" ]; then
+            body="$body
+
+          확정 등급은 분류기 판정과 경로 목록(\`.github/risk-paths\`) 가운데 높은 쪽입니다."
+          else
+            body="$body
 
           분류가 실패했습니다. Code Review workflow 의 risk job 로그에서 이유를 읽으세요.
           - 이 PR 이 Code Review workflow 파일을 고쳤으면 AI 리뷰를 받을 수 없습니다. 사람이 diff 전체를 읽고 \`scripts/merge-pr.sh $PR --reviewed-by-me \"<이유>\"\` 로 merge 합니다.
@@ -335,28 +372,61 @@ jobs:
           gh pr comment "$PR" --repo "$REPO" --body "$marker
           자동 리뷰를 멈췄습니다. 이 PR 은 Important 지적이 있는 리뷰를 $ROUNDS 번 받았습니다 (상한 $MAX_ROUNDS).
           접근 방법을 다시 검토하세요. 다시 리뷰를 받으려면 PR 을 닫았다가 다시 여세요."
-      # 사람이 PR 첫 화면에서 지적 수를 본다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
+      # 사람이 PR 첫 화면에서 지적 수와 지적 목록을 본다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
       # 리뷰가 실패하면 이 job 이 실행되지 않아서 앞 실행의 값이 남는다. 댓글의 commit SHA 로 낡은 값인지 구별한다.
+      # 목록은 이번 리뷰의 인라인 댓글마다 한 줄이다: 심각도, 위치(댓글로 가는 링크), 첫 줄의 앞 120글자.
+      #   지적의 내용은 인라인 댓글에 있다. 목록은 어느 파일의 무슨 지적인지 알아보는 데까지만 쓴다.
+      #   Important 를 먼저, 그다음 Nit, 그 밖의 지적 순서로 적는다. 댓글이 너무 길어지지 않게 20개까지만 적는다.
       - name: 리뷰 요약 댓글
         if: env.SKIPPED != 'true'
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           marker="<!-- code-review-summary -->"
-          heads=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq ".[] | select(.user.login == \"claude[bot]\") | select(.created_at >= \"$STARTED\") | select(.in_reply_to_id == null) | .body | split(\"\n\")[0]")
-          total=$(printf '%s\n' "$heads" | grep -c . || true)
-          important=$(printf '%s\n' "$heads" | grep -c '^Important' || true)
-          nit=$(printf '%s\n' "$heads" | grep -c '^Nit' || true)
+          # 한 줄에 "순위<TAB>표의 행" 을 낸다. 순위로 정렬한 뒤 떼어 낸다. --paginate 는 페이지마다 --jq 를 따로 실행해서 jq 안에서 정렬할 수 없다.
+          rows=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+            --jq '.[] | select(.user.login == "claude[bot]") | select(.created_at >= "'"$STARTED"'") | select(.in_reply_to_id == null)
+              | (.body | split("\n")[0]) as $h
+              | (if ($h | startswith("Important")) then [1, "🔴 Important"]
+                 elif ($h | startswith("Nit")) then [2, "🟠 Nit"]
+                 else [3, "⚪ " + (($h | capture("^(?<s>[A-Za-z-]+)") | .s) // "그 밖")] end) as $sev
+              | ($h | sub("^[A-Za-z-]+( \\([^)]*\\))?: *"; "")) as $t
+              | (if ($t | length) > 120 then $t[0:120] + "…" else $t end) as $t
+              | "\($sev[0])\t| \($sev[1]) | [\(.path)\((.line // .original_line) | if . then ":\(.)" else "" end)](\(.html_url)) | \($t | gsub("\\|"; "\\|")) |"' \
+            | sort -s -t "$(printf '\t')" -k1,1n)
+          total=$(printf '%s\n' "$rows" | grep -c . || true)
+          important=$(printf '%s\n' "$rows" | grep -c '^1' || true)
+          nit=$(printf '%s\n' "$rows" | grep -c '^2' || true)
+          other=$((total - important - nit))
           if [ "$total" -eq 0 ]; then
-            line="AI 리뷰: 고칠 것 없음"
+            verdict="🟢 고칠 것 없음"
+          elif [ "$important" -gt 0 ]; then
+            verdict="🔴 Important ${important}개"
+          elif [ "$nit" -gt 0 ]; then
+            verdict="🟠 Nit 만 있음"
           else
-            line="AI 리뷰: 지적 ${total}개 (Important $important, Nit $nit)"
-            other=$((total - important - nit))
-            if [ "$other" -gt 0 ]; then line="$line, 그 밖의 지적 ${other}개 (Pre-existing 등)"; fi
+            verdict="⚪ 그 밖의 지적만 있음 (Pre-existing 등)"
           fi
+          line="AI 리뷰: $verdict. 지적 ${total}개 (Important $important, Nit $nit, 그 밖 $other)"
           body="$marker
-          $line (commit ${HEAD_SHA:0:7})"
+          ### AI 리뷰: $verdict
+
+          | 🔴 Important | 🟠 Nit | ⚪ 그 밖의 지적 | 합계 | commit |
+          |:-:|:-:|:-:|:-:|---|
+          | $important | $nit | $other | $total | ${HEAD_SHA:0:7} |"
+          if [ "$total" -gt 0 ]; then
+            list=$(printf '%s\n' "$rows" | head -n 20 | cut -f2-)
+            body="$body
+
+          | 심각도 | 위치 | 내용 |
+          |---|---|---|
+          $list"
+            if [ "$total" -gt 20 ]; then
+              body="$body
+
+          그 밖의 지적 $((total - 20))개는 Files changed 탭에서 읽으세요."
+            fi
+          fi
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\") | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)
           if [ -n "$id" ]; then

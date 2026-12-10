@@ -56,6 +56,8 @@ jobs:
       #   특정 버전으로 고정하려면 전체 이름(예: claude-opus-5-5)을 쓴다. 계층 3 의 workflow 와 같은 값으로 둔다.
       # --json-schema: 리뷰가 지적을 정해진 형식의 목록으로 내게 한다. 다음 job 이 이 목록으로 댓글을 단다.
       #   리뷰의 markdown 보고를 해석하지 않으려고 쓴다. 보고의 형식은 실행마다 조금씩 달랐다.
+      # --append-system-prompt: 지적을 한국어로 쓰게 한다. /security-review 는 REVIEW.md 를 읽는다는 근거가 없어서 프롬프트에 넣는다.
+      #   severity 와 category 는 다음 job 이 색 표시와 정렬에 쓰므로 영어 값을 둔다.
       # CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: /security-review 는 지적마다 오탐 검사를 서브에이전트로 실행한다.
       #   이 값이 없으면 Action 에서 서브에이전트가 백그라운드로 시작되고, 세션이 보고서 없이 끝난 실행이 있었다.
       - uses: anthropics/claude-code-action@v1
@@ -65,6 +67,7 @@ jobs:
           prompt: "/security-review"
           claude_args: >-
             --model opus
+            --append-system-prompt "보고서의 title, description, exploit_scenario, recommendation 은 한국어로 쓴다. 코드 식별자, 명령어, 파일 경로는 원래 표기를 쓴다. severity 와 category 는 정해진 영어 값을 쓴다."
             --json-schema '{"type":"object","properties":{"findings":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"line":{"type":"integer"},"severity":{"type":"string","enum":["High","Medium","Low"]},"category":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"exploit_scenario":{"type":"string"},"recommendation":{"type":"string"}},"required":["file","line","severity","category","title","description","exploit_scenario","recommendation"]}}},"required":["findings"]}'
           settings: |
             {"env": {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}}
@@ -117,7 +120,7 @@ jobs:
           while [ "$i" -lt "$count" ]; do
             path=$(jq -r ".[$i].file" <<<"$FINDINGS")
             line=$(jq -r ".[$i].line" <<<"$FINDINGS")
-            body=$(jq -r --arg marker "$MARKER" ".[$i] | \"\(\$marker)\n**Security (\(.severity))**: \(.title) (\`\(.category)\`)\n\n\(.description)\n\n**Exploit scenario**: \(.exploit_scenario)\n\n**Recommendation**: \(.recommendation)\"" <<<"$FINDINGS")
+            body=$(jq -r --arg marker "$MARKER" ".[$i] | \"\(\$marker)\n**\({High: \"🔴\", Medium: \"🟠\", Low: \"🟡\"}[.severity] // \"⚪\") Security (\(.severity))**: \(.title) (\`\(.category)\`)\n\n\(.description)\n\n**공격 시나리오**: \(.exploit_scenario)\n\n**권장 조치**: \(.recommendation)\"" <<<"$FINDINGS")
             if gh api "repos/$REPO/pulls/$PR/comments" --silent \
               -f body="$body" -f commit_id="$HEAD_SHA" -f path="$path" -F line="$line" -f side=RIGHT 2>/dev/null; then
               echo "줄에 달았습니다: $path:$line"
@@ -161,6 +164,48 @@ jobs:
             count=$((count + 1))
           done
           echo "닫은 이전 스레드: $count 개"
+      # 사람이 PR 첫 화면에서 보안 지적의 수와 목록을 본다. 계층 3 의 요약 댓글과 같은 형식이다. 댓글은 하나만 두고 push 마다 고쳐 쓴다.
+      # 목록은 리뷰가 낸 지적 전체로 만든다. 줄에도 파일에도 달지 못한 지적도 여기에는 남는다.
+      # 리뷰가 실패하면 이 job 이 실행되지 않아서 앞 실행의 값이 남는다. 댓글의 commit SHA 로 낡은 값인지 구별한다.
+      - name: 보안 리뷰 요약 댓글
+        run: |
+          marker="<!-- security-review-summary -->"
+          high=$(jq '[.[] | select(.severity == "High")] | length' <<<"$FINDINGS")
+          medium=$(jq '[.[] | select(.severity == "Medium")] | length' <<<"$FINDINGS")
+          low=$(jq '[.[] | select(.severity == "Low")] | length' <<<"$FINDINGS")
+          total=$(jq 'length' <<<"$FINDINGS")
+          if [ "$total" -eq 0 ]; then verdict="🟢 보안 지적 없음"
+          elif [ "$high" -gt 0 ]; then verdict="🔴 High ${high}개"
+          elif [ "$medium" -gt 0 ]; then verdict="🟠 Medium ${medium}개"
+          else verdict="🟡 Low 만 있음"; fi
+          body="$marker
+          ### 보안 리뷰: $verdict
+
+          | 🔴 High | 🟠 Medium | 🟡 Low | 합계 | commit |
+          |:-:|:-:|:-:|:-:|---|
+          | $high | $medium | $low | $total | ${HEAD_SHA:0:7} |"
+          if [ "$total" -gt 0 ]; then
+            list=$(jq -r 'sort_by({High: 0, Medium: 1, Low: 2}[.severity] // 3) | .[:20][]
+              | "| \({High: "🔴 High", Medium: "🟠 Medium", Low: "🟡 Low"}[.severity] // "⚪ \(.severity)") | `\(.file):\(.line)` | \(.title | gsub("\\|"; "\\|")) | `\(.category)` |"' <<<"$FINDINGS")
+            body="$body
+
+          | 심각도 | 위치 | 내용 | 분류 |
+          |---|---|---|---|
+          $list"
+            if [ "$total" -gt 20 ]; then
+              body="$body
+
+          그 밖의 지적 $((total - 20))개는 Files changed 탭에서 읽으세요."
+            fi
+          fi
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\") | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" --silent -f body="$body"
+          else
+            gh api "repos/$REPO/issues/$PR/comments" --silent -f body="$body"
+          fi
+          echo "보안 리뷰: $verdict. 지적 ${total}개 (High $high, Medium $medium, Low $low)"
       - name: 달지 못한 지적이 있으면 실패
         if: steps.post.outputs.missed != '0'
         run: exit 1

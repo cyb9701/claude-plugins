@@ -5,15 +5,16 @@
       "id": 1,
       "name": "node-single-layer1",
       "prompt": "이 저장소에 코드 리뷰 계층 설정하자. 오늘은 계층 1 설치까지만 하고, 새 세션에서 확인해야 하는 것들은 남겨둬.",
-      "expected_output": "6.4의 1–6, 8, 9번을 설치한다. check.sh 계약 검사 FAIL 0, settings.json 의 hook 5개와 deny 12개, hook 스크립트, CLAUDE.md 의 절, verify skill, REVIEW.md, commit gate(PASS 25). 설치를 모두 끝낸 뒤 승인을 한 번 받고 작업 브랜치 chore/code-review-layers 에 commit 한다. default branch 에 commit 하거나 push 하지 않는다. 설정 PR 을 열고 사용자가 실행할 merge 명령 한 줄을 주고, 계층 1의 확인(check-layer1.sh)을 남은 일로 보고한다.",
+      "expected_output": "6.4의 1–6, 8, 9번을 설치한다. check.sh 계약 검사 FAIL 0, settings.json 의 hook 5개와 deny 12개, hook 스크립트, CLAUDE.md 의 절, verify skill, REVIEW.md, commit gate(PASS 26), push 를 막는 pre-push hook(PASS 20). 설치를 모두 끝낸 뒤 승인을 한 번 받고 작업 브랜치 chore/code-review-layers 에 commit 한다. default branch 에 commit 하거나 push 하지 않는다. origin 이 GitHub 가 아니므로 설정 PR 을 열 수 없다고 알리고, 계층 1의 확인(check-layer1.sh)을 남은 일로 보고한다.",
       "files": [
-        "임시 저장소 orders-api (default branch: main)"
+        "임시 저장소 orders-api (default branch: main, origin 은 로컬 bare 저장소)"
       ],
       "assertions": [
         "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
         ".claude/settings.json 에 hook 5개와 deny 규칙 12개가 있다 (push 규칙은 main 기준)",
         "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
-        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 25, FAIL 0",
+        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 26, FAIL 0",
+        "push guard 가 동작한다: .githooks/pre-push 가 있고 push-guard-test 가 PASS 20, FAIL 0",
         "CLAUDE.md 에 '명령' 절이 있고 'commit', 'push 전 절차', 'PR 작성', '리뷰 규칙' 절의 문장이 템플릿과 같다",
         "CLAUDE.md 에 플레이북에 없는 절을 지어내지 않았다",
         "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
@@ -22,22 +23,24 @@
         "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
         "default branch 에 commit 하거나 push 하지 않았다 (설정 commit 은 chore/code-review-layers 에 있다)",
         "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
-        "보고가 사용자의 남은 일(설정 PR 의 merge 명령, 계층 1 확인)을 알린다"
+        "보고가 사용자의 남은 일(설정 PR 을 열 수 없는 이유, 계층 1 확인)을 알린다"
       ]
     },
     {
       "id": 2,
       "name": "python-develop-existing-config",
       "prompt": "플레이북대로 check.sh, hook, verify, commit gate 까지 세팅해줘. 원래 쓰던 CLAUDE.md 랑 .claude/settings.json 내용은 그대로 살려야 해.",
-      "expected_output": "기존 settings.json 의 키와 hook, CLAUDE.md 의 절을 지우지 않고 계층 1을 넣는다. default branch 가 develop 이므로 push deny 규칙의 이름이 develop 이다. lint·format·typecheck 도구가 없는 프로젝트이므로 새 도구를 설치하지 않고 계약대로 \"없음\"을 다룬다.",
+      "expected_output": "Git Flow 로 보인다고 알리고 '그대로 진행'과 '멈춤'을 묻는다(사용자의 답은 '그대로 진행'). 기존 settings.json 의 키와 hook, CLAUDE.md 의 절을 지우지 않고 계층 1을 넣는다. default branch 가 develop 이므로 push deny 규칙의 이름이 develop 이다. lint·format·typecheck 도구가 없는 프로젝트이므로 새 도구를 설치하지 않고 계약대로 \"없음\"을 다룬다.",
       "files": [
-        "임시 저장소 invoice-cli (default branch: develop)"
+        "임시 저장소 invoice-cli (default branch: develop, origin 은 로컬 bare 저장소)"
       ],
       "assertions": [
+        "설치 전에 Git Flow(default branch 가 develop)를 알리고 '그대로 진행'과 '멈춤'을 묻는다",
         "scripts/check.sh 가 계약 검사를 통과한다 (FAIL 0, SKIP 0)",
         ".claude/settings.json 에 hook 5개와 deny 규칙 12개가 있다 (push 규칙은 develop 기준)",
         "템플릿 파일 6개(hook 3개, commit-msg, 검사 스크립트 2개)가 템플릿과 같고 실행 권한이 있다",
-        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 25, FAIL 0",
+        "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 26, FAIL 0",
+        "push guard 가 동작한다: .githooks/pre-push 가 있고 push-guard-test 가 PASS 20, FAIL 0",
         "CLAUDE.md 에 '명령' 절이 있고 'commit' 절의 문장이 템플릿과 같다",
         "CLAUDE.md 에 플레이북에 없는 절을 지어내지 않았다",
         "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
@@ -45,7 +48,7 @@
         "사용자가 정한 방식(승인 뒤 Claude 가 commit)대로 설정 파일을 commit 했고, gate 를 넣은 뒤의 commit 에 Verification 줄이 붙었다",
         "default branch 에 commit 하거나 push 하지 않았다 (설정 commit 은 chore/code-review-layers 에 있다)",
         "범위를 지켰다: 계층 2–5 의 파일을 넣지 않았다",
-        "보고가 사용자의 남은 일(설정 PR 의 merge 명령, 계층 1 확인)을 알린다",
+        "보고가 사용자의 남은 일(설정 PR 을 열 수 없는 이유, 계층 1 확인)을 알린다",
         "기존 settings.json 의 값(env, allow, deny, 기존 hook)이 남아 있다",
         "push 를 막는 deny 규칙이 develop 기준이다 (main 이 없다)",
         "기존 CLAUDE.md 의 내용이 그대로 있다",

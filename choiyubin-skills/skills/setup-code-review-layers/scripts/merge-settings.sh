@@ -13,7 +13,7 @@
 #     --default-branch  생략하면 origin/HEAD 가 가리키는 브랜치를 쓴다. origin/HEAD 가 없으면 원격에 묻는다.
 #                       origin 이 없으면 지금 브랜치를 쓴다. 알 수 없으면 exit 65 로 멈춘다.
 #     --dry-run         파일을 쓰지 않고 결과를 출력한다.
-# 종료 코드: 0 성공, 1 실패(jq 없음, 기존 파일이 JSON 이 아님 등), 64 사용법 오류
+# 종료 코드: 0 성공, 1 실패(jq 없음, 기존 파일이 JSON 이 아님 등), 64 사용법 오류, 65 default branch 를 알 수 없음
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 TPL="$HERE/../playbook/templates/.claude/settings.json"
@@ -85,8 +85,8 @@ OUT=$(jq -n --argjson cur "$CUR" --slurpfile tpl "$TPL" --arg b "$BRANCH" "$ADJU
 if [ "$DRY" -eq 1 ]; then
   printf '%s\n' "$OUT"
 else
-  mkdir -p .claude
-  printf '%s\n' "$OUT" >"$DEST"
+  # 쓰지 못했는데 아래의 확인이 5/5 와 12/12 를 출력하면 설정된 것으로 잘못 읽는다.
+  { mkdir -p .claude && printf '%s\n' "$OUT" >"$DEST"; } || { echo "merge-settings.sh: $DEST 에 쓰지 못했습니다." >&2; exit 1; }
 fi
 
 # 6.4 의 3번의 확인 방법: hook 다섯 개와 deny 규칙 열두 개가 파일에 있다.
@@ -99,10 +99,21 @@ printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" --arg b "$BRANCH" 'def tripl
     "hook: \([ $want[] | select(. as $c | any($have[]; . == $c)) ] | length)/\($want | length)",
     "deny: \([ $t.permissions.deny[] | select(. as $r | $d | index($r)) ] | length)/\($t.permissions.deny | length)"
 ' >&2
+if [ "$(printf '%s\n' "$OUT" | jq -r '.disableAllHooks // false')" = true ]; then
+  echo "알림: disableAllHooks 가 true 입니다. hook 이 하나도 실행되지 않습니다. 사용자에게 알리세요." >&2
+fi
 # D5-12 는 "규칙의 이름을 바꿉니다"라고 쓴다. 이 스크립트는 기존 규칙을 지우지 않는다.
 # 그래서 default branch 가 main 이 아닌데 main 을 막는 템플릿 규칙이 남아 있으면 알린다. 지울지는 사용자가 정한다.
 if [ "$BRANCH" != main ]; then
   LEFT=$(printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" '[ $tpl[0].permissions.deny[] | select(startswith("Bash(git push") and contains("main")) ] as $m | [ (.permissions.deny // [])[] | select(. as $r | any($m[]; . == $r)) ] | length')
   [ "$LEFT" = 0 ] || echo "알림: 'main' 을 막는 push 규칙 ${LEFT}개가 파일에 남아 있습니다. default branch 는 '$BRANCH' 입니다. 지울지는 사용자가 정합니다(D5-12)." >&2
 fi
+# default branch 를 바꾼 저장소(예: develop 에서 main 으로)에는 옛 이름의 규칙 8개가 남는다. 8개가 모두 있는 이름만 알린다.
+# 일부만 있으면 프로젝트가 직접 쓴 규칙일 수 있다. main 은 위에서 알린다.
+OLD=$(printf '%s\n' "$OUT" | jq -r --slurpfile tpl "$TPL" --arg b "$BRANCH" '
+  (.permissions.deny // []) as $d
+  | [ $tpl[0].permissions.deny[] | select(startswith("Bash(git push") and contains("main")) ] as $m
+  | [ $d[] | capture("^Bash\\(git push \\* (?<n>[^*+: ]+)\\)$") | .n | select(. != $b and . != "main") ] | unique
+  | map(select(. as $n | all($m[]; sub("main"; $n) as $r | $d | index($r)))) | join(", ")')
+[ -z "$OLD" ] || echo "알림: default branch 가 아닌 '$OLD' 을 막는 push 규칙이 파일에 남아 있습니다. default branch 는 '$BRANCH' 입니다. 지울지는 사용자가 정합니다(D5-12)." >&2
 [ "$DRY" -eq 1 ] || echo "쓴 파일: $ROOT/$DEST" >&2

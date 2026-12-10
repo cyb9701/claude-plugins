@@ -61,7 +61,21 @@ if [ ! -t 0 ]; then
   exit 1
 fi
 
-gate="$(dirname "$0")/merge-gate.sh"
+# 판정 기준은 default branch 의 merge-gate.sh 다. merge-gate.yml 과 같다.
+# 이 명령은 보통 작업 브랜치가 checkout 된 폴더에서 실행한다. 그 폴더의 파일을 쓰면 PR 이 자기를 판정하는 기준을 고칠 수 있다.
+# default branch 에 파일이 없을 때(설정 PR)는 --reviewed-by-me 로만 지금 폴더의 파일을 쓴다. 사람이 diff 전체를 읽는 경로이기 때문이다.
+gate=$(mktemp) || exit 1
+trap 'rm -f "$gate"' EXIT
+trap 'exit 130' INT TERM
+def=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name) || exit 1
+git fetch -q origin "$def" || { echo "merge 하지 않음: origin 에서 $def 를 가져오지 못했습니다." >&2; exit 1; }
+if ! git show "FETCH_HEAD:scripts/merge-gate.sh" > "$gate" 2>/dev/null; then
+  if [ -z "$reason" ]; then
+    echo "merge 하지 않음: $def 브랜치에 scripts/merge-gate.sh 가 없습니다. 이 파일을 처음 넣는 PR 이면 --reviewed-by-me 를 쓰세요." >&2
+    exit 1
+  fi
+  cp "$(dirname "$0")/merge-gate.sh" "$gate" || exit 1
+fi
 
 # 판정한 commit 과 merge 하는 commit 이 같아야 한다. 기다리는 동안 새 commit 이 오면 merge 를 거부하게 한다.
 head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || exit 1

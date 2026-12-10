@@ -52,7 +52,12 @@ else
   echo "origin: $ORIGIN"
   case "$ORIGIN" in
     *github.com*) echo "GitHub: 예" ;;
-    *) echo "GitHub: 아니오  → 계층 2–5 의 workflow 는 GitHub Actions 입니다. 플레이북의 전제(D0-1)와 다릅니다." ;;
+    *)
+      # SSH 별칭(git@gh-personal:o/r.git)은 주소에 github.com 이 없다. gh 가 저장소를 읽으면 GitHub 다.
+      if [ "$OFFLINE" -eq 0 ] && have gh && gh repo view --json name >/dev/null 2>&1; then echo "GitHub: 예"
+      else echo "GitHub: 아니오  → 계층 2–5 의 workflow 는 GitHub Actions 입니다. 플레이북의 전제(D0-1)와 다릅니다."
+      fi
+      ;;
   esac
 fi
 
@@ -78,6 +83,12 @@ if [ -n "$GF" ]; then
 else
   echo "브랜치 방식: develop 브랜치 없음"
 fi
+# 설정 전에 자른 release 브랜치에는 ci.yml 이 없다. 그 브랜치로 가는 cherry-pick PR 은 필수 CI 가 없어서 merge-pr.sh 가 막는다.
+# 급한 hotfix 때 처음 알게 되지 않도록 여기서 알린다.
+git for-each-ref --format='%(refname)' 'refs/remotes/origin/release' 'refs/remotes/origin/releases' 2>/dev/null | while IFS= read -r ref; do
+  git cat-file -e "$ref:.github/workflows/ci.yml" 2>/dev/null ||
+    echo "release 브랜치: ${ref#refs/remotes/} 에 ci.yml 이 없습니다.  → 그 브랜치로 가는 PR 은 merge-pr.sh 가 막습니다. trunk-based-rules.md 의 13절 4번을 사용자에게 알리세요."
+done
 
 if have jq; then echo "jq: 있음"; else echo "jq: 없음  → hook 스크립트와 merge-settings.sh 가 씁니다(1.2 의 설정 절차 1번)."; fi
 GITV=$(git version | sed 's/[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/')
@@ -117,8 +128,29 @@ if [ -n "$HP" ]; then
     esac
   fi
 fi
+# core.hooksPath 를 .githooks 로 바꾸면 아래 도구와 .git/hooks/ 의 hook 이 오류 없이 멈춘다. 그래서 바꾸기 전에 알린다.
 [ -d .husky ] && echo "→ husky 가 있습니다. 1.6 의 예외(다른 도구가 git hook 을 관리하는 프로젝트)를 읽으세요."
-{ [ -f lefthook.yml ] || [ -f lefthook.yaml ] || [ -f .lefthook.yml ]; } && echo "→ lefthook 이 있습니다. 1.6 의 예외를 읽으세요."
+for f in lefthook.* .lefthook.* .config/lefthook.*; do
+  case "$f" in *.yml | *.yaml | *.toml | *.json | *.jsonc) ;; *) continue ;; esac
+  [ -f "$f" ] && { echo "→ lefthook 이 있습니다($f). 1.6 의 예외를 읽으세요."; break; }
+done
+for f in .pre-commit-config.yaml .pre-commit-config.yml; do
+  [ -f "$f" ] && { echo "→ pre-commit 프레임워크가 있습니다($f). 1.6 의 예외(다른 도구가 git hook 을 관리하는 프로젝트)를 읽으세요."; break; }
+done
+if [ -z "$HP" ]; then
+  GH=""
+  for f in "$(git rev-parse --git-common-dir)"/hooks/*; do
+    case "$f" in *.sample) continue ;; esac
+    [ -f "$f" ] && [ -x "$f" ] && GH="$GH $(basename "$f")"
+  done
+  [ -n "$GH" ] && echo "→ .git/hooks/ 에 실행되는 hook 이 있습니다:$GH. core.hooksPath 를 바꾸면 실행되지 않습니다. 1.6 의 예외를 읽으세요."
+fi
+# .claude/ 가 gitignore 되어 있으면 파일은 있어도 설정 PR 에 들어가지 않는다. commit 할 때 처음 드러나지 않게 여기서 알린다.
+IGN=""
+for f in .claude/settings.json .claude/hooks/post-edit.sh .claude/skills/verify/SKILL.md; do
+  git check-ignore -q "$f" 2>/dev/null && IGN="$IGN $f"
+done
+[ -n "$IGN" ] && echo "→ .gitignore 가 설정 파일을 제외합니다:$IGN. 설정 PR 에 들어가지 않습니다. .gitignore 를 고칠지 사용자에게 물으세요."
 if grep -qs 'filter=lfs' .gitattributes 2>/dev/null; then echo "→ Git LFS 를 씁니다. 1.6 의 예외(Git LFS)를 읽으세요."; fi
 ls -d .claude/skills/run-* >/dev/null 2>&1 && echo "→ run-<name> 레시피가 있습니다. 1.3 의 예외를 읽으세요."
 # Claude Code 의 commit 직전 지시와 1.6 의 기록 hook 은 이름이 verify 인 skill 만 본다.
@@ -169,7 +201,11 @@ if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
       echo "secret: 확인하지 못함"
     fi
   else
-    echo "GitHub 저장소: gh 로 읽지 못했습니다(gh auth status 를 확인하세요)."
+    # GitHub 가 아닌 원격에서는 gh 의 인증과 관계없이 실패한다. 그때 인증을 확인하라고 하면 원인을 잘못 짚는다.
+    case "$ORIGIN" in
+      *github.com*) echo "GitHub 저장소: gh 로 읽지 못했습니다(gh auth status 를 확인하세요)." ;;
+      *) echo "GitHub 저장소: gh 로 읽지 못했습니다(origin 이 GitHub 가 아니면 정상입니다)." ;;
+    esac
   fi
 elif [ "$OFFLINE" -eq 0 ] && ! have gh; then
   echo "gh: 없음  → 계층 2–5 의 스크립트(merge-gate.sh, merge-pr.sh)와 PR 작성이 gh 를 씁니다."
@@ -194,6 +230,7 @@ if [ -f .claude/settings.json ] && have jq; then
     | (.permissions.deny // []) as $d
     | "hook \([ $want[] | select(. as $c | any($have[]; . == $c)) ] | length)/\($want | length), deny \([ $t.permissions.deny[] | select(. as $r | $d | index($r)) ] | length)/\($t.permissions.deny | length)"
   ' .claude/settings.json 2>/dev/null) || COUNTS="JSON 으로 읽지 못함"
+  [ -n "$COUNTS" ] || COUNTS="빈 파일"
   if [ -n "$DEF" ]; then
     echo "[3] .claude/settings.json: $COUNTS (deny 는 default branch '$B' 기준)"
   else

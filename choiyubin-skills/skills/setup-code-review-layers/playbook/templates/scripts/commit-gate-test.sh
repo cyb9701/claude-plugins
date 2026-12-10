@@ -83,6 +83,10 @@ change
 CLAUDE_CODE_SESSION_ID=s2 git commit -q -m "docs" -m "Skipped-Verification: 문서만 바꿈"
 ok "이유가 있으면 skipped-with-reason 을 기록한다" "$(tail -n 1 "$LOG" | cut -f3)" "skipped-with-reason"
 ok "이유와 표시가 둘 다 남는다" "$(git log -1 --format='%(trailers:key=Skipped-Verification,valueonly)' | tr -d '\n')/$(stamp)" "문서만 바꿈/none"
+# Claude Code 는 Co-Authored-By 를 별도 문단으로 맨 끝에 붙인다. 이유가 마지막 문단이 아니어도 읽어야 한다.
+change
+CLAUDE_CODE_SESSION_ID=s2 git commit -q -m "docs" -m "Skipped-Verification: 문서만 바꿈" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+ok "이유 뒤에 다른 문단이 있어도 이유를 읽는다" "$(tail -n 1 "$LOG" | cut -f3)" "skipped-with-reason"
 
 # off
 N=$(lines)

@@ -15,6 +15,13 @@ MODE=${1:-}
 [ $# -gt 0 ] && shift
 INTERVAL=${WAIT_FOR_INTERVAL:-10}
 
+# 숫자가 아닌 [초] 는 아래의 계산에서 오류가 나고, 기다리지 않은 채 성공(exit 0)으로 끝날 수 있다.
+check_limit() {
+  case "$1" in
+    "" | *[!0-9]*) echo "wait-for.sh: [초] 는 숫자로 주세요: $1" >&2; exit 64 ;;
+  esac
+}
+
 case "$MODE" in
   secret)
     R=${1:?소유자/저장소}; shift
@@ -31,6 +38,7 @@ case "$MODE" in
         *) LIMIT=$1; shift ;;
       esac
     done
+    check_limit "$LIMIT"
     echo "$R 의 secret CLAUDE_CODE_OAUTH_TOKEN 을 기다립니다(최대 ${LIMIT}초)."
     END=$(( $(date +%s) + LIMIT ))
     while [ "$(date +%s)" -lt "$END" ]; do
@@ -45,6 +53,7 @@ case "$MODE" in
     ;;
   merge)
     R=${1:?소유자/저장소}; N=${2:?PR 번호}; LIMIT=${3:-540}
+    check_limit "$LIMIT"
     echo "$R 의 PR #$N 이 merge 되기를 기다립니다(최대 ${LIMIT}초)."
     END=$(( $(date +%s) + LIMIT ))
     while [ "$(date +%s)" -lt "$END" ]; do

@@ -28,7 +28,7 @@ jobs:
   risk:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-slim
-    # PR 의 코드를 읽는 job 이다. 쓰기 권한을 주지 않는다. 라벨은 risk-label job 이 붙인다.
+    # PR 의 코드를 읽는 job 이다. GITHUB_TOKEN 에는 쓰기 권한을 주지 않는다. 라벨은 risk-label job 이 붙인다.
     permissions:
       contents: read
       pull-requests: read
@@ -65,7 +65,14 @@ jobs:
             ftier=""
             # 편집기가 마지막 줄의 줄바꿈을 빼면 read 는 그 줄을 읽고도 실패를 돌려준다. 그 규칙도 읽는다.
             while read -r tier pattern || [ -n "$tier" ]; do
-              case "$tier" in medium | high) ;; *) continue ;; esac
+              # 줄 끝이 CRLF 이면 pattern 에 CR 이 남아서 어떤 경로와도 맞지 않는다.
+              tier=${tier%$'\r'}; pattern=${pattern%$'\r'}
+              case "$tier" in
+                medium | high) ;;
+                "" | "#"*) continue ;;
+                # 틀린 줄을 조용히 넘기면 그 경로의 최소 등급이 없어진 것을 아무도 모른다.
+                *) echo "::warning::.github/risk-paths 에 읽지 못한 줄이 있습니다: $tier $pattern"; continue ;;
+              esac
               # shellcheck disable=SC2254
               case "$file" in
                 $pattern) if [ "$tier" = high ] || [ -z "$ftier" ]; then ftier=$tier; fi ;;
@@ -179,7 +186,7 @@ jobs:
             low) rule="자동 검사가 통과하면 merge 할 수 있습니다." ;;
             medium) rule="사람이 PR 본문과 리뷰 지적을 읽고 merge 합니다." ;;
             high) rule="사람이 diff 전체를 읽고 merge 합니다." ;;
-            *) rule="merge-gate 가 막습니다. \`--reviewed-by-me\` 로만 merge 할 수 있습니다." ;;
+            *) rule="merge-gate 가 막습니다. 아래 안내를 따르세요." ;;
           esac
           if [ -n "$FLOOR" ] && [ "$FLOOR" != low ]; then
             floor_cell="$(badge "$FLOOR") ($(cell "$MATCHED"))"
@@ -223,11 +230,13 @@ jobs:
             gh api "repos/$REPO/issues/$PR/comments" --silent -f body="$body"
           fi
   review:
-    needs: risk
+    # risk-label 도 기다린다. merge-gate 는 등급을 라벨에서 읽는다. 라벨을 고치지 못했는데 리뷰가 통과하면 앞 commit 의 낮은 등급으로 merge 할 수 있다.
+    needs: [risk, risk-label]
     # 초안은 아직 작업 중이라는 표시다. Ready for review 로 바꿀 때 리뷰한다.
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-slim
-    # PR 의 코드를 읽는 job 이다. 쓰기 권한을 주지 않는다. 리뷰 댓글은 Claude GitHub App 의 토큰으로 단다.
+    # PR 의 코드를 읽는 job 이다. GITHUB_TOKEN 에는 쓰기 권한을 주지 않는다. 리뷰 댓글은 Claude GitHub App 의 토큰으로 단다.
+    # 그 토큰에는 쓰기 권한이 있다. Claude 가 그 토큰을 잘못 쓰지 않게 하는 것은 auto mode 의 검사와 base 브랜치의 .claude/settings.json 의 deny 규칙이다.
     permissions:
       contents: read
       pull-requests: read
@@ -284,7 +293,7 @@ jobs:
           claude_args: '--model opus --allowedTools "mcp__github_inline_comment__create_inline_comment"'
       # 리뷰가 지적을 보고만 하고 댓글을 달지 않은 실행이 있었다. 그대로 두면 check 는 통과하고 지적은 로그에만 남는다.
       # 이 job 이 실패하면 threads job 이 실행되지 않아서 이전 지적도 그대로 남는다.
-      # 리뷰는 지적 목록을 "N findings (...)" 나 "1 finding:" 으로 시작한다. 마지막 보고는 이 문장을 바꿔 쓸 때가 있어서 실행 기록 전체에서 찾는다.
+      # 리뷰는 지적 목록을 "N findings (...)" 나 그 단수형으로 시작한다. 예시에 숫자를 쓰지 않는다. 리뷰가 이 파일을 읽으면 예시가 지적 수로 세어진다. 마지막 보고는 이 문장을 바꿔 쓸 때가 있어서 실행 기록 전체에서 찾는다.
       # 이 형식이 바뀌면 이 단계는 아무것도 잡지 못한다.
       # PR 이 이 workflow 파일을 바꾸면 Action 은 경고만 남기고 리뷰를 건너뛴다. 그 단계는 성공으로 표시된다.
       # 리뷰를 받지 않은 PR 이 통과로 보이지 않게, 실행 기록이 없으면 실패시킨다.
@@ -312,6 +321,10 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error::리뷰가 지적 $reported 개를 보고했지만 PR 에 댓글을 달지 않았습니다. 이 실행의 Summary 에서 지적을 읽으세요."
             exit 1
+          fi
+          # 리뷰는 지적 여러 개를 댓글 하나로 합칠 때가 있다. 그래서 실패시키지 않고 알린다.
+          if [ "${reported:-0}" -gt "$posted" ]; then
+            echo "::warning::리뷰가 지적 $reported 개를 보고했고 댓글은 $posted 개입니다. 빠진 지적이 있는지 Action 단계의 로그에서 확인하세요."
           fi
   # 리뷰가 성공한 뒤에만 실행한다. 리뷰가 실패하거나 취소되면 이전 지적이 그대로 남는다.
   # PR 의 코드를 checkout 하지 않고 Claude 도 실행하지 않는다. GitHub API 만 부른다.
@@ -384,7 +397,8 @@ jobs:
         run: |
           marker="<!-- code-review-summary -->"
           # 한 줄에 "순위<TAB>표의 행" 을 낸다. 순위로 정렬한 뒤 떼어 낸다. --paginate 는 페이지마다 --jq 를 따로 실행해서 jq 안에서 정렬할 수 없다.
-          rows=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+          # gh 와 sort 를 파이프로 잇지 않는다. GitHub 의 기본 shell 에는 pipefail 이 없어서, gh 가 실패해도 지적 0개("고칠 것 없음")로 쓴다.
+          raw=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
             --jq '.[] | select(.user.login == "claude[bot]") | select(.created_at >= "'"$STARTED"'") | select(.in_reply_to_id == null)
               | (.body | split("\n")[0]) as $h
               | (if ($h | startswith("Important")) then [1, "🔴 Important"]
@@ -392,8 +406,8 @@ jobs:
                  else [3, "⚪ " + (($h | capture("^(?<s>[A-Za-z-]+)") | .s) // "그 밖")] end) as $sev
               | ($h | sub("^[A-Za-z-]+( \\([^)]*\\))?: *"; "")) as $t
               | (if ($t | length) > 120 then $t[0:120] + "…" else $t end) as $t
-              | "\($sev[0])\t| \($sev[1]) | [\(.path)\((.line // .original_line) | if . then ":\(.)" else "" end)](\(.html_url)) | \($t | gsub("\\|"; "\\|")) |"' \
-            | sort -s -t "$(printf '\t')" -k1,1n)
+              | "\($sev[0])\t| \($sev[1]) | [\(.path)\((.line // .original_line) | if . then ":\(.)" else "" end)](\(.html_url)) | \($t | gsub("\\|"; "\\|")) |"')
+          rows=$(printf '%s\n' "$raw" | sort -s -t "$(printf '\t')" -k1,1n)
           total=$(printf '%s\n' "$rows" | grep -c . || true)
           important=$(printf '%s\n' "$rows" | grep -c '^1' || true)
           nit=$(printf '%s\n' "$rows" | grep -c '^2' || true)

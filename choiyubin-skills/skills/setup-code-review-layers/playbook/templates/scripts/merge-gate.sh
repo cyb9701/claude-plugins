@@ -58,9 +58,9 @@ fi
 
 tab=$(printf '\t')
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)} || exit 2
-info=$(gh pr view "$pr" --json state,isDraft,headRefOid,labels \
-  --jq '[.state, (.isDraft | tostring), .headRefOid, ([.labels[].name] | join(","))] | @tsv') || exit 2
-IFS=$tab read -r state draft head labels <<EOF
+info=$(gh pr view "$pr" --json state,isDraft,headRefOid,mergeable,labels \
+  --jq '[.state, (.isDraft | tostring), .headRefOid, .mergeable, ([.labels[].name] | join(","))] | @tsv') || exit 2
+IFS=$tab read -r state draft head mergeable labels <<EOF
 $info
 EOF
 
@@ -116,6 +116,13 @@ blocked=0
 pending=0
 if [ "$draft" = true ]; then
   echo "  막음: 초안 PR 입니다"
+  blocked=1
+fi
+# 충돌이 있는 PR 에서는 GitHub 가 pull_request workflow 를 실행하지 않는다. 그러면 check 가 계속 "없음"이라 기다리면 될 것처럼 보인다.
+# check 가 통과한 뒤에 충돌이 생긴 PR 은 조건을 모두 채운 것처럼 보인다. 그래서 따로 알린다.
+# GitHub 가 아직 계산하지 않았으면 UNKNOWN 이다. 그때는 막지 않는다.
+if [ "$mergeable" = CONFLICTING ]; then
+  echo "  막음: base 브랜치와 충돌합니다. 충돌을 풀고 push 하세요"
   blocked=1
 fi
 if [ -n "$problems" ]; then

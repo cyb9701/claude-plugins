@@ -33,7 +33,7 @@
 #     cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 #
 # enforce 의 예외 두 가지:
-#   1. 메시지에 "Skipped-Verification: <이유>" trailer 가 있으면 통과시킨다.
+#   1. 메시지에 "Skipped-Verification: <이유>" 줄이 있으면 통과시킨다.
 #      문서만 바꾼 commit 처럼 검증하지 않는 이유가 있는 commit 을 위한 것이다. 이유는 git log 에 남는다.
 #      이름이 "Verification-"으로 시작하지 않는 이유: git interpret-trailers 는 한 key 가 다른 key 의 앞부분이면
 #      같은 key 로 본다. "Verification-Skipped"로 쓰면 아래의 replace 가 그 줄을 지운다.
@@ -105,7 +105,9 @@ if [ -n "$SESSION" ] && [ -f "$DIR/session-$SESSION" ]; then
   grep -qx 'verify' "$DIR/session-$SESSION" && CHECKS="${CHECKS:+$CHECKS, }verify"
 fi
 
-REASON=$(git interpret-trailers --parse "$HEAD_PART" | sed -n 's/^Skipped-Verification:[[:space:]]*//p' | head -n 1)
+# 메시지 전체에서 찾는다. git interpret-trailers --parse 는 마지막 문단만 본다.
+# Claude Code 는 Co-Authored-By 를 별도 문단으로 맨 끝에 붙인다. 그래서 --parse 로는 그 앞 문단에 쓴 이유를 읽지 못한다.
+REASON=$(printf '%s\n' "$CLEAN" | sed -n 's/^Skipped-Verification:[[:space:]]*//p' | head -n 1)
 
 if [ -n "$SESSION" ]; then
   git interpret-trailers --in-place --if-exists replace --trailer "Verification: ${CHECKS:-none}" "$HEAD_PART"

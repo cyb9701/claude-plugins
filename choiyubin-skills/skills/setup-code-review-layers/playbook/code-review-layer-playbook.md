@@ -276,7 +276,9 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 
 **예외**
 
-- **패키지가 하나인 프로젝트**: 참고 구현을 `scripts/check.sh`로 복사하고 "프로젝트 설정" 블록만 고쳐도 됩니다. 계약 검사는 똑같이 실행하세요.
+- **패키지가 하나인 프로젝트**: 참고 구현을 `scripts/check.sh`로 복사하고 "프로젝트 설정" 블록과 맨 위 주석(C13)만 고쳐도 됩니다. 계약 검사는 똑같이 실행하세요. 참고 구현은 확장자 목록 하나(`FILE_EXTENSIONS`)를 lint, format, 테스트에 함께 씁니다. 셋이 다르면 `is_target`도 나눠 고치세요. 예: prettier는 `.md`도 검사합니다. `node --test src/server.js`는 서버를 띄우고 끝나지 않습니다.
+- **Python**: 요청문의 5번과 6번에서 파일의 크기가 같은 수정(예: `0.1` → `0.2`)을 같은 초에 하면 Python이 옛 `__pycache__`를 읽습니다. 깨뜨린 내용도 되돌린 내용도 적용되지 않습니다(로컬 실행으로 확인, Python 3.14, 2026-12-10). 이 확인을 하는 동안 `PYTHONDONTWRITEBYTECODE=1`을 두고, 시작하기 전에 `__pycache__`를 지우세요.
+- **pnpm**: pnpm 11은 `package.json`과 lock 파일이 다르면 `pnpm run`과 `pnpm test` 앞에서 설치를 실행하고 `pnpm-lock.yaml`을 고칩니다. 검사가 파일을 바꾸므로 C8을 어깁니다. 계약 검사는 작업 트리가 깨끗할 때 실행해서 이것을 잡지 못합니다. `check.sh`에 `export pnpm_config_verify_deps_before_run=false`를 넣으세요(로컬 실행으로 확인, pnpm 11.10, 2026-12-10).
 - **Supabase**: `supabase db lint`와 `supabase test db`는 로컬 DB가 켜져 있어야 합니다. C11에 따라 `test`에 넣지 않고 `test-integration`에 넣습니다. (결정)
 - **Windows**: `sh`나 `bash`가 필요합니다. Git Bash나 WSL을 쓰세요.
 
@@ -296,7 +298,7 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 - Next.js, Nx, React Native 저장소에서는 실행하지 않았습니다.
 - 에이전트가 만든 스크립트로는 간접 의존(A → B → C)을 실행하지 않았습니다. 예시 스크립트로만 확인했습니다.
 - 저장소와 모델의 조합마다 1번씩 실행했습니다. 저장소 C의 haiku만 3번 실행했습니다.
-- 테스트 저장소는 모두 파일이 몇 개뿐입니다. 실제 크기의 프로젝트에서는 실행하지 않았습니다.
+- 테스트 저장소는 모두 파일이 몇 개뿐입니다. 실제 프로젝트는 Flutter 앱 하나에서만 실행했습니다(6.7).
 
 ### 1.2 Claude Code hook
 
@@ -329,11 +331,12 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 
 - 편집한 파일에 formatter를 실행하는 `PostToolUse` hook은 문서의 예시입니다. `Edit|Write` matcher와 `jq -r '.tool_input.file_path'`를 씁니다. ([Hooks 가이드](https://code.claude.com/docs/ko/hooks-guide))
 - `Stop` hook이 exit code 2로 끝나면 턴이 끝나지 않습니다. hook의 stderr가 Claude에게 갑니다. 문서의 예시는 `pnpm tsc --noEmit 1>&2 || exit 2` 한 줄입니다. ([모범 사례](https://code.claude.com/docs/ko/best-practices))
+- 예외가 있습니다. stdout이 비어 있고 stderr에 `No such file`이나 `can't open`이 있으면, Claude Code는 hook 파일이 없는 것으로 보고 턴을 막지 않습니다. 없는 파일을 여는 테스트의 출력이 이 문구입니다. 문서는 이때 `decision: "block"` JSON을 stdout에 쓰고 exit 0으로 끝내라고 씁니다. 그래서 `stop-check.sh`는 이 JSON으로 막습니다. ([Hooks 참조](https://code.claude.com/docs/en/hooks#exit-code-output))
 - Claude Code는 `Stop` hook이 8번 연속으로 막으면 다음 차단을 무시하고 턴을 끝냅니다. Claude가 도구를 호출하면 횟수를 다시 셉니다. ([Hooks 참조](https://code.claude.com/docs/ko/hooks))
 - 문서는 풀리지 않는 조건에서 계속 막지 않도록 `stop_hook_active`를 확인하라고 씁니다. ([Hooks 참조](https://code.claude.com/docs/ko/hooks), [Hooks 가이드](https://code.claude.com/docs/ko/hooks-guide))
 - 상한은 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`으로 바꿉니다. 기본값은 8입니다. ([환경 변수](https://code.claude.com/docs/ko/env-vars))
 - hook이 사용자에게 경고를 보이려면 JSON 출력의 `systemMessage`를 씁니다. ([Hooks 참조](https://code.claude.com/docs/ko/hooks))
-- `Edit|Write` matcher는 Claude가 Bash 명령으로 파일을 바꿀 때 실행되지 않습니다. 문서는 그 경우에 `FileChanged` hook을 쓰라고 씁니다. `FileChanged`는 파일 경로의 목록을 감시합니다. matcher에 파일 이름을 쓰거나, hook이 `watchPaths`로 목록을 바꿉니다. 폴더 전체를 감시하는 방법은 문서에 없습니다. ([Hooks 참조](https://code.claude.com/docs/ko/hooks#filechanged))
+- `Edit|Write` matcher는 Claude가 Bash 명령으로 파일을 바꿀 때 실행되지 않습니다. 문서는 정해진 파일에는 `FileChanged` hook을, 모든 변경을 봐야 할 때는 턴마다 작업 트리를 훑는 `Stop` hook을 권합니다. Claude가 고칠 파일은 미리 알 수 없으므로 이 플레이북은 뒤의 방법을 씁니다. ([Hooks 가이드](https://code.claude.com/docs/ko/hooks-guide), [Hooks 참조](https://code.claude.com/docs/ko/hooks#filechanged))
 - `UserPromptSubmit`은 내가 입력한 메시지에만 실행되지 않습니다. 세션의 예약 작업, 백그라운드 서브에이전트의 결과 보고, 다른 세션의 메시지에도 실행됩니다. 그때도 hook이 턴 시작 상태를 다시 기록합니다. ([Hooks 참조](https://code.claude.com/docs/ko/hooks#userpromptsubmit))
 - 검증 글은 check가 세 번 뒤에도 실패하면 Claude가 멈추고 사람을 부른다고 씁니다. ([블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#failing-tests-require-human-attention))
 
@@ -344,7 +347,6 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 | 막는 횟수 | 통과할 때까지. 상한은 8번 연속 | 한 턴에 3번. 변경이 없으면 바로 통과 | 아래 "문서의 한 줄 방식을 그대로 쓰지 않는 이유" |
 | 검사하는 턴 | 모든 턴 | 작업 트리가 바뀐 턴 | 질문만 한 턴에서 Claude가 내 작업 중인 코드를 고치기 시작하는 것을 막습니다. |
 | 횟수를 세는 방법 | `stop_hook_active`는 참·거짓만 줍니다. | 스크립트가 파일에 횟수를 적습니다. | `stop_hook_active`만으로는 "1번만 막기"만 됩니다. |
-| Bash 명령으로 고친 파일 | `FileChanged` hook을 권합니다. | 턴 종료 hook이 이번 턴에 바뀐 파일을 모읍니다. | `FileChanged`는 파일 경로의 목록만 감시합니다. hook이 `watchPaths`로 목록을 바꿀 수 있지만, 폴더 전체나 새로 생기는 파일을 감시하는 방법은 문서에 없습니다. Claude가 고칠 파일은 미리 알 수 없습니다. |
 
 **문서의 한 줄 방식을 그대로 쓰지 않는 이유** (테스트)
 
@@ -362,7 +364,7 @@ scripts/check.sh <작업> [--since <git ref>] [파일...]
 
 | 템플릿 | 프로젝트에 둘 곳 | 하는 일 |
 |---|---|---|
-| [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | hook 다섯 개를 등록합니다. 세 개는 이 절의 hook입니다. 두 개는 [1.6](#16-commit-gate와-commit-표시)의 기록 hook입니다. `permissions.deny`에는 계층 5의 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`, default branch로의 push를 막는 규칙 8개가 있습니다([5.3](#53-merge-명령-scriptsmerge-prsh)). |
+| [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | hook 다섯 개를 등록합니다. 세 개는 이 절의 hook입니다. 두 개는 [1.6](#16-commit-gate와-commit-표시)의 기록 hook입니다. `permissions.deny`에는 계층 5의 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`, default branch로의 push를 막는 규칙 8개, `--no-verify` push를 막는 규칙 2개가 있습니다([5.3](#53-merge-명령-scriptsmerge-prsh)). |
 | [templates/.claude/hooks/post-edit.sh](templates/.claude/hooks/post-edit.sh) | `.claude/hooks/post-edit.sh` | 편집한 파일에 `check.sh format`과 `check.sh lint`를 실행합니다. |
 | [templates/.claude/hooks/stop-check.sh](templates/.claude/hooks/stop-check.sh) | `.claude/hooks/stop-check.sh` | 상태를 기록합니다. 턴이 끝날 때 바뀐 파일에 `check.sh format`과 `check.sh lint`를 실행하고, `check.sh typecheck --since <commit>`과 `check.sh test --since <commit>`을 실행합니다. |
 
@@ -387,6 +389,8 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - **턴 끝의 format이 남기는 것**: hook은 Claude의 마지막 답변 뒤에 파일을 고칩니다. Claude는 그 변경을 보지 못합니다. Claude가 턴 안에서 commit한 파일을 hook이 고치면 commit하지 않은 변경이 남습니다. (테스트로 확인했습니다.)
 - **턴 전부터 lint를 어기던 파일**: 턴 끝의 lint는 그 파일을 보지 않습니다. CI(2.1)는 그 파일의 패키지가 PR에 들어 있을 때 잡습니다. CI의 lint는 바뀐 패키지 전체를 봅니다. push 전 절차의 `scripts/check.sh all`(1.4)은 저장소 전체를 보므로 PR과 관계없이 잡습니다.
 - **git 저장소가 아닌 폴더**: 턴 종료 검사가 실행되지 않습니다. 상태 비교에 git을 쓰기 때문입니다.
+- **worktree로 옮긴 세션**: `CLAUDE_PROJECT_DIR`은 세션이 시작한 폴더에 머뭅니다. 문서는 worktree의 경로를 hook 입력의 `cwd`에서 읽으라고 씁니다([문서](https://code.claude.com/docs/en/worktrees)). 그래서 두 hook은 파일이나 `cwd`가 같은 저장소의 다른 작업 트리에 있으면 그 작업 트리를 검사합니다. hook에 입력을 직접 넣어서 확인했습니다. 실제 worktree 세션에서는 실행하지 않았습니다.
+- **턴 안에서 브랜치를 바꿀 때**: hook은 두 브랜치의 차이를 모두 이번 턴의 변경으로 봅니다. format이 어긋났거나 테스트가 깨진 브랜치(예: 오래된 release 브랜치)로 바꾸면, Claude가 고치지 않은 파일을 format하거나 턴을 막을 수 있습니다. 그 변경은 commit하지 말고 되돌리세요. (hook에 입력을 직접 넣어서 확인했습니다.)
 - **검사가 파일을 만드는 프로젝트**: 그 파일(예: `__pycache__/`, `coverage/`)을 `.gitignore`에 넣으세요. 넣지 않으면 검사가 만든 파일을 "이번 턴의 변경"으로 봅니다.
 - **도구가 셸 설정으로만 PATH에 들어오는 프로젝트**: hook은 Claude Code를 시작한 환경의 PATH를 씁니다. 도구가 그 PATH에 없으면 `check.sh`가 실패합니다. 예: FVM으로 설치한 Flutter. `check.sh`가 도구를 찾는 방법(예: `fvm flutter`)을 스크립트에 넣게 하세요. (테스트: 이 플레이북을 만든 컴퓨터에서 `flutter`는 대화형이 아닌 셸의 PATH에 없었습니다. `fvm flutter`로 부르는 방법은 실행하지 않았습니다.)
 
@@ -553,7 +557,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 **확인하지 못한 것**
 
 - 대화형 세션에서는 실행하지 않았습니다. `.claude/` 쓰기를 묻는 화면은 보지 않았습니다.
-- 실행 방법이 복잡한 프로젝트(Supabase, Flutter 모바일 앱)와 모노레포에서는 실행하지 않았습니다. 그런 앱에서 `verify`가 1분 안에 끝나는지 모릅니다.
+- Supabase 프로젝트와 모노레포에서는 실행하지 않았습니다. 그런 앱에서 `verify`가 1분 안에 끝나는지 모릅니다. 실행 방법이 복잡한 프로젝트는 Flutter 앱 하나에서 한 번 실행했습니다. 앱을 처음 띄우는 데 8분이 걸렸습니다.
 - `/ship`과 `/steward`의 watch 중에 Claude가 `verify` skill을 실행하는지 확인하지 않았습니다. 표준 절차는 두 명령을 쓰지 않습니다.
 - 전역 `CLAUDE.md`가 없는 환경에서는 실행하지 않았습니다.
 
@@ -699,7 +703,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 
 - `medium`은 Sonnet 5.5와 Opus 5.5의 기본 effort이고, 범위가 분명한 일상 작업에 맞습니다. `high`는 검증이 중요하거나 edge case가 많은 작업에 씁니다. effort 척도는 모델마다 따로 보정됩니다. 같은 이름의 수준이 모델마다 같은 값은 아닙니다. ([effort 수준 조정](https://code.claude.com/docs/ko/model-config#adjust-effort-level))
 - 리뷰의 수준 인자는 범위와 확신도를 정합니다. `low`는 가장 확신하는 발견 사항만 보고합니다. `medium`부터 범위가 넓어집니다. 수준을 입력한 적이 없을 때만 리뷰가 세션의 effort를 씁니다. ([effort 및 인수 조정](https://code.claude.com/docs/ko/code-review-local#tune-effort-and-arguments))
-- Sonnet은 대부분의 코딩 작업을 처리하고 Opus보다 비용이 적습니다. Opus는 복잡한 설계 결정이나 여러 단계의 추론에 남겨 둡니다. Opus로 바꾸면 세션의 모델을 상속하는 서브에이전트도 Opus로 실행됩니다. ([올바른 모델 선택](https://code.claude.com/docs/ko/costs#choose-the-right-model))
+- 문서는 대부분의 코딩과 복잡한 작업을 Opus로 시작하고, 가볍고 범위가 분명한 작업에 Sonnet을 쓰라고 씁니다. push 전 리뷰는 범위가 변경 하나로 정해진 작업이고, PR에서 Opus가 다시 리뷰합니다(3절). 그래서 push 전 리뷰에는 비용이 적은 Sonnet을 씁니다. Opus로 바꾸면 세션의 모델을 상속하는 서브에이전트도 Opus로 실행됩니다. ([올바른 모델 선택](https://code.claude.com/docs/ko/costs#choose-the-right-model))
 - 세션의 모델은 `/model sonnet`, `claude --model sonnet`, 설정 파일의 `model` 필드로 정합니다. ([모델 설정하기](https://code.claude.com/docs/ko/model-config#setting-your-model))
 - 블로그는 문제가 실제로 어려울 때(찾기 어려운 버그, 낯선 분야, 설계 결정) 큰 모델을 고르라고 씁니다. Claude가 파일을 건너뛰거나 다시 확인하지 않았을 때는 effort를 올리라고 씁니다. ([블로그: 모델과 effort 수준](https://claude.com/resources/articles/claude-model-and-effort-level-in-claude-code))
 - 블로그는 effort를 올린 효과가 코드 리뷰와 보안처럼 검증이 중요한 작업에서 컸다고 씁니다. ([블로그: Spending your effort](https://claude.dev/blog/spending-your-effort/))
@@ -724,7 +728,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 확인하지 못한 것 (모델과 수준)
 
 - 표본이 작습니다. 구성마다 두 번 실행했고, 버그는 직접 심었습니다. 실제 PR에서는 실행하지 않았습니다.
-- 발견 사항의 기본 상한이 10건이라고 추정합니다. 문서는 "일반적인 제한"이라고만 쓰고 숫자를 쓰지 않습니다. 이 상한이 구성 사이의 차이를 가렸을 수 있습니다. `--max-findings all`로 실행하면 같은 변경에서 지적이 6건에서 8건으로 늘었습니다(1회). 두 실행 모두 10건을 넘지 않아서 상한의 숫자는 확인하지 못했습니다. `--max-findings`의 값은 `--max-findings default`를 줄 때까지 남습니다. PR의 `xhigh` 리뷰는 한 번에 지적 15개를 달았습니다(3.5). `high` 리뷰는 10개를 넘지 않았습니다.
+- 발견 사항의 기본 상한이 10건이라고 추정합니다. 문서는 리뷰가 findings 도구로 보고할 때의 상한이 32라고 쓰고, 그 밖의 경우에는 숫자를 쓰지 않습니다. 이 상한이 구성 사이의 차이를 가렸을 수 있습니다. `--max-findings all`로 실행하면 같은 변경에서 지적이 6건에서 8건으로 늘었습니다(1회). 두 실행 모두 10건을 넘지 않아서 상한의 숫자는 확인하지 못했습니다. 대화형 세션에서 준 `--max-findings`의 값은 `--max-findings default`를 줄 때까지 남습니다. `claude -p`에서 준 값은 남지 않습니다(문서). PR의 `xhigh` 리뷰는 한 번에 지적 15개를 달았습니다(3.5). `high` 리뷰는 10개를 넘지 않았습니다.
 - 비용은 `total_cost_usd`(API 기준 환산값)입니다. 구독의 사용량 한도가 같은 비율로 줄어드는지는 확인하지 않았습니다.
 - Opus `high`, Fable, 수백 줄이 넘는 변경은 테스트하지 않았습니다.
 
@@ -768,7 +772,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 절차: "PR 준비해"와 "push해"에서 Claude가 `/simplify`, `/code-review`, `/security-review`, `scripts/check.sh all`, 앱 실행 확인을 순서대로 실행했습니다. 심은 문제 세 개(버그, XSS, 중복 helper)를 찾았습니다. 발견 사항마다 "고침"이나 "고치지 않음과 이유"를 보고했습니다.
 - `README.md`만 바꾼 commit에서는 절차를 실행하지 않고 push했습니다. 절차를 끝낸 세션을 이어서 push하게 하면 절차를 다시 실행하지 않았습니다.
 - 발견 사항이 없는 한 줄 변경의 절차는 $1.05(API 기준)였습니다. `/simplify`의 에이전트 4개와 `/security-review`의 에이전트 1개가 들어 있습니다.
-- `claude -p` 세션이 `/security-review`의 보고에서 끝난 실행이 한 번 있었습니다. 같은 세션을 이어서 요청하자 Claude가 나머지 단계를 실행했습니다. 실제 Flutter 프로젝트의 계층 1 확인에서도 같은 일이 있었습니다(2026-12-10). 원인과 고친 방법은 아래 "`/security-review`를 서브에이전트에서 실행하는 이유"에 있습니다.
+- `claude -p` 세션이 `/security-review`의 보고에서 끝난 실행이 두 번 있었습니다. 같은 세션을 이어서 요청하자 Claude가 나머지 단계를 실행했습니다. 실제 Flutter 프로젝트의 계층 1 확인에서도 같은 일이 있었습니다(2026-12-10). 원인과 고친 방법은 아래 "`/security-review`를 서브에이전트에서 실행하는 이유"에 있습니다.
 - GitHub 원격이 있는 저장소에서 "함수를 추가하고 PR 만들어"를 요청하면 Claude는 `/simplify`, `/code-review medium`, `/security-review`, `verify`를 실행한 뒤에 push하고 PR을 열었습니다(2026-12-06, sonnet, 1회). 83초, $0.32(API 기준)였습니다.
 - 표와 실행 기록: [테스트 기록 1.4](playbook-test-records.md#14-push-전-리뷰-simplify-code-review-security-review)
 
@@ -777,9 +781,9 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 현상: 세션이 `/security-review`의 보고를 쓰고 턴을 끝냈습니다. 발견 사항 처리, `scripts/check.sh all`, `verify`, commit을 하지 않았습니다. 테스트에서 2번, 실제 Flutter 프로젝트에서 1번 있었습니다.
 - 원인: Claude는 `/security-review`를 Skill 도구로 부릅니다. 그 지시문이 메인 대화에 그대로 들어갑니다(문서: skill의 내용은 대화에 메시지 하나로 들어가 남습니다). 지시문의 마지막 줄은 "Your final reply must contain the markdown report and nothing else."입니다. 실제 기록에서 Claude는 하위 작업을 띄우지 않고 보고만 썼고, 세션은 `end_turn`으로 끝났습니다. `/code-review`는 서브에이전트로 실행되어 이 문제가 없습니다(기록의 "forked execution").
 - 고친 방법: 템플릿 `CLAUDE.md`의 push 전 절차 3번(위 표의 4번)이 Agent 도구로 서브에이전트를 열고, 그 안에서 `/security-review`를 실행하게 합니다. "보고만 쓰고 끝내라"는 지시는 서브에이전트에만 적용됩니다. 메인 대화는 보고를 받고 다음 번호로 갑니다.
-- 문서는 `/security-review`가 Skill 도구로 부를 수 있는 내장 명령이라고 씁니다. 서브에이전트가 이 명령을 부를 수 있는지는 쓰지 않습니다. ([문서: skill 접근 제한](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access), [문서: skill 내용의 수명](https://code.claude.com/docs/en/skills#skill-content-lifecycle))
+- 문서는 `/security-review`가 Skill 도구로 부를 수 있는 내장 명령이라고 씁니다. 서브에이전트의 예는 쓰지 않습니다. 아래 시험에서 서브에이전트가 이 명령을 불렀습니다. ([문서: skill 접근 제한](https://code.claude.com/docs/en/skills), [문서: skill 내용의 수명](https://code.claude.com/docs/en/skills#skill-content-lifecycle))
 - 시험(2026-12-10, Claude Code 2.1.340, sonnet, `claude -p`): 세 가지 문구로 각각 3번 실행했습니다. 문구는 지금처럼 직접 실행, 직접 실행하고 "턴을 끝내지 않는다"를 더한 문구, 서브에이전트 실행입니다. 9번 모두 끝까지 실행했습니다. 서브에이전트 실행에서는 서브에이전트가 `/security-review`를 불렀습니다. 작은 저장소에서는 멈춤을 재현하지 못했습니다. 그래서 이 시험은 서브에이전트 방식이 절차를 끝까지 실행한다는 것만 보여 줍니다. 멈춤을 막는다는 근거는 위의 원인입니다.
-- 공식 문서는 매번 지켜야 하는 규칙을 hook으로 옮기라고 씁니다([문서](https://code.claude.com/docs/en/skills#claude-stops-following-a-skill)). Stop hook으로 남은 단계를 강제하려면 이번 턴에 어떤 skill을 불렀는지 알아야 합니다. hook 입력에는 그 정보가 없고, 기록 파일(`transcript_path`)의 형식은 문서에 없습니다. 그래서 hook을 쓰지 않고 원인을 없앴습니다.
+- 공식 문서는 매번 지켜야 하는 규칙을 hook으로 옮기라고 씁니다([문서](https://code.claude.com/docs/en/skills#claude-stops-following-a-skill)). Stop hook으로 남은 단계를 강제하려면 이번 턴에 어떤 skill을 불렀는지 알아야 합니다. Stop hook의 입력에는 그 정보가 없습니다. `PostToolUse`(Skill) hook으로 따로 기록하면 알 수 있지만, 만들지 않고 원인을 없앴습니다.
 - 대화형 세션에서는 시험하지 않았습니다. 대화형 세션에서는 서브에이전트가 백그라운드로 실행될 수 있습니다. 그래서 템플릿은 "보고를 받기 전에는 4번으로 가지 않는다"를 함께 씁니다.
 
 **확인하지 못한 것**
@@ -803,7 +807,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 |---|---|---|
 | 코드가 따를 규칙 | `CLAUDE.md` | D1-18 |
 | 리뷰에만 쓰는 규칙 | 저장소 루트의 `REVIEW.md` | D1-18 |
-| `REVIEW.md`의 처음 내용 | 어느 프로젝트에나 맞는 다섯 절의 짧은 기본 내용. [templates/REVIEW.md](templates/REVIEW.md) | D1-19 |
+| `REVIEW.md`의 처음 내용 | 어느 프로젝트에나 맞는 여섯 절의 짧은 기본 내용. [templates/REVIEW.md](templates/REVIEW.md) | D1-19 |
 | 규칙을 더하는 방법 | Claude가 push 전 절차의 보고에 "규칙 제안"을 씁니다. 내가 승인한 뒤에만 파일을 고칩니다. | D1-20 |
 | `REVIEW.md`를 고치는 쪽 | 나. Claude는 내가 승인한 문장만 넣습니다. | D1-20 |
 
@@ -908,7 +912,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 하위 폴더의 `REVIEW.md`는 changelog 2.1.334가 지원한다고 씁니다. 테스트에서 리뷰는 `packages/api/REVIEW.md`의 규칙을 그 폴더의 파일에만 적용했습니다. 리뷰의 출력은 commit한 변경만 폴더의 `REVIEW.md`를 고른다고 씁니다. 이 플레이북은 루트 파일 하나만 씁니다.
 - `/security-review`는 `REVIEW.md`를 읽지 않았습니다(테스트, 1회). `/security-review`의 규칙은 이 절에서 다루지 않습니다. 규칙을 바꾸는 방법은 아직 정하지 않았습니다([4.5](#45-확인한-것과-확인하지-못한-것)).
 - 팀 저장소에서는 `REVIEW.md`와 `.claude/`를 `CODEOWNERS`에 넣는 것을 검토하세요. [부록 B](#부록-b-팀으로-넘어갈-때-바꿀-것)에서 다룹니다.
-- 관리형 Code Review로 넘어가면 같은 `REVIEW.md`를 씁니다. 그때는 default branch를 보호해야 등급 낮추기, 경로 제외, Nit 상한이 적용됩니다. ([문서](https://code.claude.com/docs/ko/code-review-customize#which-branch-review-md-is-read-from))
+- 관리형 Code Review로 넘어가면 같은 `REVIEW.md`를 씁니다. 그때는 default branch를 보호해야 등급 낮추기, 경로 제외, Nit 상한이 적용됩니다. 승인을 1개 이상 요구하고 새 push 때 그 승인을 무효로 하는 ruleset 등이 보호입니다. 이 플레이북의 ruleset은 승인이 0개라서 보호로 세지 않습니다. ([문서](https://code.claude.com/docs/ko/code-review-customize#which-branch-review-md-is-read-from))
 
 **확인한 것** (테스트)
 
@@ -1020,7 +1024,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 | [templates/.claude/hooks/record-check.sh](templates/.claude/hooks/record-check.sh) | `.claude/hooks/record-check.sh` | `code-review`와 `verify`의 실행을 세션의 기록 파일에 씁니다. |
 | [templates/.claude/settings.json](templates/.claude/settings.json) | `.claude/settings.json` | `UserPromptExpansion`과 `PostToolUse`(`Skill`)에 위 스크립트를 등록합니다. 1.2의 hook과 같은 파일입니다. |
 | [templates/.githooks/commit-msg](templates/.githooks/commit-msg) | `.githooks/commit-msg` | trailer를 붙이고 gate를 실행합니다. |
-| [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh) | `scripts/commit-gate-test.sh` | 위 두 스크립트의 규칙 25개를 임시 저장소에서 확인합니다. |
+| [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh) | `scripts/commit-gate-test.sh` | 위 두 스크립트의 규칙 26개를 임시 저장소에서 확인합니다. |
 | `CLAUDE.md`의 "commit" 절 | [templates/CLAUDE.md](templates/CLAUDE.md) | `Skipped-Verification:`을 쓰는 경우, `Verification:` 줄을 직접 쓰지 않는다, `--no-verify`를 쓰지 않는다. |
 
 `record-check.sh`는 `jq`가 필요합니다. 두 hook은 git 2.31 이상이 필요합니다(`git rev-parse --path-format`).
@@ -1032,7 +1036,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 1. `record-check.sh`, `commit-msg`, `commit-gate-test.sh`를 위 표의 위치에 복사하세요.
 2. `chmod +x .claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh`를 실행하세요.
 3. `git config core.hooksPath .githooks`를 실행하세요(D1-10). 이 설정은 commit되지 않습니다. clone마다 한 번 실행하세요.
-4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 25, FAIL 0`인지 확인하세요.
+4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 26, FAIL 0`인지 확인하세요.
 5. 파일을 commit하세요. 이 commit의 메시지 끝에 `Verification: none`이 붙었는지 `git log -1`로 확인하세요.
 6. 새 Claude 세션에서 작은 코드 변경을 시키고 commit하게 하세요. `git log -1`에 `Verification: verify`가 있는지 확인하세요.
 
@@ -1080,7 +1084,7 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 - **`core.hooksPath`를 설정하지 않은 clone**: hook이 실행되지 않습니다. commit에 trailer가 없습니다. `none`과 다릅니다. trailer가 없는 commit은 "hook이 실행되지 않은 commit"입니다.
 - **`core.hooksPath`가 없는 폴더를 가리키는 clone**: git은 오류 없이 hook을 하나도 실행하지 않습니다. `.git/hooks/`의 hook도 실행하지 않습니다(로컬 실행으로 확인, git 2.54). 저장소를 옮기면 절대 경로로 넣은 값이 옛 위치를 가리킵니다. 실제 프로젝트에서 이 상태로 lefthook이 멈춰 있었습니다(2026-12-10). 스킬의 `preflight.sh`가 이 상태를 경고합니다. 사용자에게 알리고, 이 절의 설정 절차 3번으로 값을 다시 넣으세요. 저장소 밖의 절대 경로도 옮기거나 다시 clone하면 맞지 않습니다. 상대 경로(`.githooks`)를 쓰세요.
 - **Git LFS를 쓰는 저장소**: `core.hooksPath`를 바꾸면 `.git/hooks/`에 있는 LFS의 hook이 실행되지 않습니다. 테스트에서 push는 성공했고 LFS 객체는 원격에 올라가지 않았습니다. LFS hook 네 개(`pre-push`, `post-checkout`, `post-commit`, `post-merge`)를 `git lfs update --manual`이 출력하는 대로 `.githooks/`에 만드세요. 테스트는 삭제한 pre-push 템플릿에 `git lfs pre-push` 줄을 넣은 구성으로 했습니다. LFS hook만 둔 구성은 실행하지 않았습니다. push guard(D5-13)를 넣은 저장소는 `pre-push`를 새로 만들지 말고 `.githooks/pre-push`의 맨 끝에 그 파일의 주석에 있는 줄을 더하세요. 이 구성에서 작업 브랜치의 push는 LFS 객체를 올렸고 default branch로의 push는 거부됐습니다(로컬 실행, git 2.54, 2026-12-10). ([git-lfs-update](https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-update.adoc), [테스트 기록 1.6](playbook-test-records.md#16-commit-gate와-commit-표시))
-- **다른 도구가 git hook을 관리하는 프로젝트**: 예는 husky와 lefthook입니다. 두 방법을 함께 쓰지 마세요. 아래 둘 중 하나를 고르세요.
+- **다른 도구가 git hook을 관리하는 프로젝트**: 예는 husky, lefthook, pre-commit 프레임워크, `.git/hooks/`에 직접 둔 hook입니다. `core.hooksPath`를 바꾸면 이 hook이 오류 없이 멈춥니다. 두 방법을 함께 쓰지 마세요. 아래 둘 중 하나를 고르세요.
   - **도구를 둡니다**: 그 도구의 `commit-msg` 설정에서 `.githooks/commit-msg`를 부르세요. 메시지 파일의 경로를 인자로 넘기세요. 예: lefthook은 `run: .githooks/commit-msg {1}`. 설정 절차 3번(`git config core.hooksPath .githooks`)은 실행하지 않습니다. `commit-msg` 연결은 실행하지 않았습니다. push를 hook으로 막는 저장소(D5-13)는 `pre-push`도 연결하세요. lefthook 2.2.2에서는 `run: .githooks/pre-push {1} {2}`와 `use_stdin: true`로 동작했습니다(로컬 실행, 2026-12-10).
   - **도구를 지웁니다**: 그 도구의 설정 파일과 보조 스크립트를 지우세요. 그 도구의 pre-commit이 하던 검사를 `scripts/check.sh`로 옮기세요. 그다음 설정 절차 3번을 실행하세요. 옮긴 검사는 Claude Code hook(1.2)과 필수 CI(2.1)가 실행합니다. 파일을 고치는 명령(예: `dart fix --apply`)은 옮기지 않습니다. `format` 말고는 파일을 고치지 않기 때문입니다(C7, C8). 대가가 있습니다. Claude 밖에서 사람이 한 commit에는 자동 format과 코드 생성이 더는 실행되지 않습니다. 그 변경은 필수 CI가 PR에서 잡습니다. 2026-12-10에 Flutter 프로젝트 하나에서 실행했습니다. `lefthook.yml`과 보조 스크립트를 지웠습니다. lefthook의 pre-commit(build_runner 생성 파일이 최신인지 검사, `dart format`, slang analyze)을 `scripts/check.sh`로 옮겼습니다. `commit-gate-test.sh`는 `결과: PASS 25, FAIL 0`이었고, 그 뒤의 commit에 `Verification: none`이 붙었습니다(1회).
 - **Claude가 hook 파일을 고칠 수 있습니다**: `.husky`와 `lefthook.yml`은 Claude Code의 보호된 경로입니다. `.githooks`는 그 목록에 없습니다. `acceptEdits` mode에서 Claude는 묻지 않고 `.githooks/commit-msg`를 고칠 수 있습니다. hook 파일의 변경은 PR의 diff에서 확인하세요. `.github/risk-paths`가 `.githooks/`의 최소 등급을 medium으로 올립니다(5.1). ([권한 모드: 보호된 경로](https://code.claude.com/docs/ko/permission-modes#protected-paths))
@@ -1095,7 +1099,7 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 
 **확인한 것** (테스트)
 
-- [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh)를 실행했습니다. 22개가 모두 통과했습니다(git 2.54). 2026-12-09에 cherry-pick, rebase, `merge --squash`의 규칙 3개를 더했습니다. 25개가 모두 통과했습니다(git 2.54).
+- [templates/scripts/commit-gate-test.sh](templates/scripts/commit-gate-test.sh)를 실행했습니다. 22개가 모두 통과했습니다(git 2.54). 2026-12-09에 cherry-pick, rebase, `merge --squash`의 규칙 3개를 더했습니다. 25개가 모두 통과했습니다(git 2.54). 2026-12-10에 이유 뒤에 다른 문단이 있는 commit의 규칙을 더했습니다. 26개가 모두 통과했습니다(git 2.54).
 - Claude Code의 hook 입력(2.1.336): 내가 입력한 `/code-review`는 `UserPromptExpansion` hook에 `command_name`으로 왔습니다. Claude가 Skill 도구로 호출한 skill은 `PostToolUse` hook에 `tool_input.skill`로 왔습니다. `commit-msg` hook 안의 `CLAUDE_CODE_SESSION_ID`는 그 세션의 `session_id`와 같았습니다.
 - observe: 코드 commit에 `Verification: verify`가 붙었습니다. "PR 준비해" 뒤의 commit에 `Verification: code-review, verify`가 붙었습니다. 문서만 바꾼 commit에는 Claude가 `Skipped-Verification:`을 썼습니다.
 - enforce: 첫 commit이 막히자 Claude가 `/code-review medium`을 실행하고 다시 commit했습니다. `--no-verify`를 쓰지 않았습니다.
@@ -1208,7 +1212,7 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 | job 제한 | 15분. 넘으면 job이 실패합니다. | 15분 제한이 없습니다. |
 | 못 하는 것 | Docker 안의 Docker, 파일 시스템 mount 같은 권한이 필요한 동작 | 없습니다. |
 | 분당 요금 (비공개 저장소) | $0.002 | $0.006 |
-| 월 무료 한도 (GitHub Free) | 6,000분 | 2,000분 |
+| 월 포함 사용액 (GitHub Free). 두 러너가 함께 씁니다. | 이 러너만 쓰면 6,000분 | 이 러너만 쓰면 2,000분 |
 | PR의 push 한 번 (job이 1분 안에 끝날 때) | job 4개, 4분, $0.008 | job 4개, 4분, $0.024 |
 
 - GitHub 문서는 `ubuntu-slim`이 자동화 작업과 짧은 job에 맞고, 무거운 CI/CD 빌드에는 맞지 않는다고 씁니다. ([GitHub 문서: Single-CPU runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#single-cpu-runners))
@@ -1216,7 +1220,7 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 - `ubuntu-slim`으로 시작하세요. 아래 중 하나에 해당하면 `ci.yml`의 `runs-on`을 `ubuntu-latest`로 바꾸세요. 5분은 이 플레이북의 기준입니다. 테스트에서 같은 job이 평소의 5배 가까이 걸린 적이 있어서, `ubuntu-slim`의 15분 제한의 1/3로 잡았습니다. `ubuntu-latest`에는 이 제한이 없어서 5분 기준을 쓰지 않습니다. 블로그는 CI가 걸려야 할 시간을 쓰지 않습니다.
   - `ubuntu-slim`에서 5분을 넘는 job이 있습니다.
   - 검사가 Docker를 실행합니다.
-  - Flutter처럼 SDK를 내려받고 빌드하는 데 오래 걸리는 프로젝트입니다. 이 조건은 추정입니다. Flutter 프로젝트를 `ubuntu-slim`에서 실행하지 않았습니다. `ubuntu-latest`에서 잰 값 하나가 아래 예외 "Flutter 프로젝트"에 있습니다.
+  - Flutter처럼 SDK를 내려받고 빌드하는 데 오래 걸리는 프로젝트입니다. 이 조건은 추정입니다. Flutter 프로젝트를 `ubuntu-slim`에서 실행하지 않았습니다. `ubuntu-latest`에서 잰 값이 아래 예외 "Flutter 프로젝트"에 있습니다.
 
 **예외**
 
@@ -1226,7 +1230,7 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 - **`test-integration`**: 외부 서비스가 필요한 테스트(계약 C11)는 이 workflow에 넣지 않았습니다. 넣으려면 job을 따로 만드세요.
 - **default branch의 실행**: 이 workflow는 merge한 뒤의 default branch에서 실행되지 않습니다. 블로그 팀은 merge 큐가 최신 main에서 검사를 다시 실행합니다. merge 큐는 계층 6이고 이 플레이북의 범위 밖입니다.
 - **workflow 파일을 고치는 PR**: PR이 자기 CI를 고칠 수 있습니다. 블로그 팀은 CI workflow 파일을 항상 사람이 봅니다. `.github/risk-paths`가 `.github/`의 최소 등급을 medium으로 올립니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)).
-- **캐시**: PR 브랜치에서 만든 캐시는 다른 PR이 쓰지 못합니다. default branch에서 workflow가 실행되지 않으므로 공유 캐시가 생기지 않습니다. 설치가 느리면 default branch에 push할 때도 실행하게 `on`에 `push`를 더하세요. 이 항목은 추정입니다. 문서와 실행으로 확인하지 않았습니다.
+- **캐시**: PR 브랜치에서 만든 캐시는 다른 PR이 쓰지 못합니다. default branch에서 workflow가 실행되지 않으므로 공유 캐시가 생기지 않습니다. 설치가 느리면 default branch에 push할 때 캐시를 만드는 workflow를 따로 두세요. `ci.yml`에는 `push`를 더하지 마세요. 그 파일이 쓰는 PR 번호와 `github.base_ref`가 `push`에서는 비어 있습니다. 이 항목의 캐시 효과는 추정입니다. 문서와 실행으로 확인하지 않았습니다.
 
 **확인한 것** (테스트)
 
@@ -1239,7 +1243,7 @@ lint, 타입 검사, 테스트, 빌드는 계층 1과 계층 2에 모두 있습�
 **확인하지 못한 것**
 
 - 패키지가 둘 이상인 저장소에서는 실행하지 않았습니다. `--since`가 CI에서 패키지를 골라내는지 확인하지 않았습니다.
-- Supabase, Docker를 쓰는 프로젝트에서는 실행하지 않았습니다. Flutter 프로젝트는 `ubuntu-latest`에서 한 번 실행했습니다(예외 "Flutter 프로젝트"). `ubuntu-slim`에서는 실행하지 않았습니다.
+- Supabase, Docker를 쓰는 프로젝트에서는 실행하지 않았습니다. Flutter 프로젝트 하나는 `ubuntu-latest`에서 실행했습니다(예외 "Flutter 프로젝트"). `ubuntu-slim`에서는 실행하지 않았습니다.
 - 에이전트가 요청문으로 `.github/actions/setup/action.yml`을 만드는 것은 실행하지 않았습니다. 예시 파일은 직접 썼습니다.
 - fork에서 온 PR에서는 실행하지 않았습니다.
 
@@ -1312,7 +1316,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 **예외**
 
-- **`ci.yml`의 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 `REQUIRED_CI`와 ruleset의 `context`를 함께 고치세요. 이름이 다르면 스크립트는 merge를 거부하고, ruleset은 check를 계속 기다립니다.
+- **`ci.yml`의 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 `REQUIRED_CI`와 ruleset의 `context`를 함께 고치세요. PR 두 개로 나누는 방법은 [5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)의 예외에 있습니다. 이름이 다르면 스크립트는 merge를 거부하고, ruleset은 check를 계속 기다립니다.
 - **PR을 연 직후**: check가 아직 없습니다. `gh pr checks`는 `no checks reported`를 출력하고 exit 1로 끝납니다(테스트). 스크립트는 check가 보일 때까지 90초까지 기다립니다.
 - **공개 저장소를 비공개로 바꿀 때 (GitHub Free)**: 만들어 둔 ruleset이 적용되지 않습니다. 테스트에서 막혀 있던 PR의 상태가 `BLOCKED`에서 `UNSTABLE`로 바뀌었습니다.
 
@@ -1424,9 +1428,9 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 반복을 줄이는 장치 | 초안 PR은 건너뜁니다. 리뷰 중에 push가 오면 앞의 실행을 취소합니다. 새 리뷰가 성공하면 이전 리뷰의 스레드를 닫습니다. | D3-4 |
 | 리뷰 횟수 상한 | `Important`를 단 리뷰가 3번이면 자동 리뷰를 멈추고 알림을 답니다. PR을 닫았다가 다시 열면 다시 리뷰합니다. | D3-5 |
 | 리뷰가 실행되지 않았거나 댓글이 달리지 않은 경우 | Action이 리뷰를 건너뛰었거나, 리뷰가 지적을 보고했는데 댓글이 0개면 job을 실패시킵니다. | D3-6 |
-| 러너와 job | `ubuntu-slim`. 등급을 정하는 job과 리뷰하는 job(읽기 권한)을, 라벨을 붙이는 job과 스레드를 닫는 job(쓰기 권한)과 나눕니다. `risk-label` job은 `pull-requests: write`와 `issues: write`를 가집니다. `threads` job은 `contents: write`와 `pull-requests: write`를 가집니다. | D3-7 |
+| 러너와 job | `ubuntu-slim`. 등급을 정하는 job과 리뷰하는 job(`GITHUB_TOKEN`은 읽기 권한)을, 라벨을 붙이는 job과 스레드를 닫는 job(쓰기 권한)과 나눕니다. `risk-label` job은 `pull-requests: write`와 `issues: write`를 가집니다. `threads` job은 `contents: write`와 `pull-requests: write`를 가집니다. | D3-7 |
 | 인증 | 구독 토큰(secret `CLAUDE_CODE_OAUTH_TOKEN`)과 Claude GitHub App | D3-8 |
-| 요약 댓글 | 리뷰가 성공하면 `threads` job이 PR에 댓글 하나를 답니다. 제목은 판정입니다: 🟢 고칠 것 없음, 🟠 Nit 만 있음, 🔴 Important N개. 그 아래에 심각도별 지적 수와 commit SHA의 표가 있습니다. 지적이 있으면 지적 목록 표가 이어집니다. 한 행은 심각도, 위치(인라인 댓글로 가는 링크), 첫 줄의 앞 120글자입니다. Important부터 20개까지 적습니다. push마다 같은 댓글을 고쳐 씁니다. 블로그는 지적 수로 시작하는 요약을 권합니다. 리뷰가 실패하면 앞 실행의 값이 남습니다. | D3-9 |
+| 요약 댓글 | 리뷰가 성공하면 `threads` job이 PR에 댓글 하나를 답니다. 제목은 판정입니다: 🟢 고칠 것 없음, 🟠 Nit 만 있음, 🔴 Important N개, ⚪ 그 밖의 지적만 있음. 그 아래에 심각도별 지적 수와 commit SHA의 표가 있습니다. 지적이 있으면 지적 목록 표가 이어집니다. 한 행은 심각도, 위치(인라인 댓글로 가는 링크), 첫 줄의 앞 120글자입니다. Important부터 20개까지 적습니다. push마다 같은 댓글을 고쳐 씁니다. 블로그는 지적 수로 시작하는 요약을 권합니다. 리뷰가 실패하면 앞 실행의 값이 남습니다. | D3-9 |
 
 **블로그·관리형 Code Review와의 대응**
 
@@ -1454,7 +1458,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | # | 실행하는 곳 | 동작 |
 |---|---|---|
 | 1 | GitHub | PR 이벤트가 오면 러너(`ubuntu-slim`)를 만듭니다. 같은 PR의 리뷰가 실행 중이면 취소합니다. 초안 PR이면 끝냅니다. |
-| 1a | `risk` job, `risk-label` job | 위험 등급을 정하고 `risk:*` 라벨을 붙입니다. 계층 5의 job입니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). `review` job은 `risk` job이 성공한 뒤에 실행됩니다. |
+| 1a | `risk` job, `risk-label` job | 위험 등급을 정하고 `risk:*` 라벨을 붙입니다. 계층 5의 job입니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). `review` job은 두 job이 모두 성공한 뒤에 실행됩니다. 라벨을 고치지 못하면 앞 commit의 등급이 남기 때문입니다. |
 | 2 | `review` job | PR의 코드를 checkout하고, default branch를 git에 알려 줍니다. |
 | 3 | `review` job | 이 PR에서 `Important`를 단 리뷰의 수를 셉니다. 3번 이상이면 리뷰를 건너뜁니다. |
 | 4 | `review` job | `anthropics/claude-code-action@v1`이 Claude Code를 설치하고 `/code-review high --comment <PR 번호>`를 실행합니다. 위험 등급이 high면 `high` 자리에 `xhigh`를 씁니다. 모델은 Anthropic의 서버에서 동작합니다. |
@@ -1473,8 +1477,8 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 - 블로그는 리뷰의 깊이를 위험에 맞추라고 씁니다. `high`가 기본입니다. 위험 등급이 high인 변경은 `xhigh`로 리뷰합니다(D5-5). ([블로그: 도입 목록](https://claude.dev/blog/solving-code-review-at-anthropic/#how-you-can-adopt-this-process))
 - `/code-review`는 `REVIEW.md`를 default branch의 commit에서 읽습니다. PR이 리뷰 규칙을 바꿀 수 없습니다. 얕은 checkout에는 `origin/HEAD`가 없어서, workflow가 default branch를 git에 알려 주는 단계를 둡니다. 이 단계가 없으면 리뷰가 "REVIEW.md wasn't followed"라고 보고합니다. 문서는 리뷰가 `origin`의 default branch에서 `REVIEW.md`를 읽는다고 씁니다([1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd)). (문서, 테스트)
 - Action은 `.claude/`, `CLAUDE.md` 등을 PR의 base branch에서 복원합니다. PR이 `CLAUDE.md`를 바꿔도 그 리뷰에는 적용되지 않습니다. ([Action 저장소](https://github.com/anthropics/claude-code-action))
-- `concurrency`의 `cancel-in-progress`는 같은 group의 진행 중인 실행을 취소합니다. ([GitHub 문서: concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs))
-- `pull_request` 이벤트의 `synchronize`는 PR의 head 브랜치가 바뀔 때 발생합니다. ([GitHub 문서: pull_request](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#pull_request))
+- `concurrency`의 `cancel-in-progress`는 같은 group의 진행 중인 실행을 취소합니다. ([GitHub 문서: concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency))
+- `pull_request` 이벤트의 `synchronize`는 PR의 head 브랜치가 바뀔 때 발생합니다. ([GitHub 문서: pull_request](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request))
 - GitHub의 merge queue는 조직이 소유한 저장소에서만 쓸 수 있습니다. 비공개 저장소는 Enterprise Cloud가 필요합니다. 개인 계정의 저장소에서는 쓸 수 없습니다. "merge 직전에 한 번"을 이벤트로 받을 수 없습니다. ([GitHub 문서: merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue))
 
 **job을 둘로 나눈 이유** (테스트)
@@ -1486,7 +1490,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 스레드 닫기 | 실패 | 실패 | 성공 |
 | 댓글 숨기기 (`minimizeComment`) | 성공 | 실행하지 않음 | 실행하지 않음 |
 
-실패할 때의 오류는 `Resource not accessible by integration`입니다. `review` job은 PR의 코드를 읽고 Claude를 실행합니다. 이 job에는 문서의 예제와 같은 읽기 권한만 둡니다. `threads` job은 PR의 코드를 checkout하지 않고 Claude도 실행하지 않습니다. GitHub API만 부릅니다. ([GitHub 문서: GITHUB_TOKEN의 권한](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication))
+실패할 때의 오류는 `Resource not accessible by integration`입니다. `review` job은 PR의 코드를 읽고 Claude를 실행합니다. 이 job의 `GITHUB_TOKEN`에는 문서의 예제와 같은 읽기 권한만 둡니다. Claude 세션은 Claude GitHub App의 토큰도 받습니다. 그 토큰에는 쓰기 권한이 있습니다. 세션이 그 토큰을 잘못 쓰지 않게 하는 것은 auto mode의 검사와 base 브랜치의 `.claude/settings.json`의 deny 규칙입니다. Action 문서는 auto mode가 경계가 아니라고 씁니다([Action의 보안 문서](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md)). `threads` job은 PR의 코드를 checkout하지 않고 Claude도 실행하지 않습니다. GitHub API만 부릅니다. ([GitHub 문서: GITHUB_TOKEN의 권한](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token))
 
 **파일**
 
@@ -1519,8 +1523,8 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 **예외**
 
-- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `review` job은 45–245초였습니다. 큰 PR에서 제한에 닿으면 `review` job의 `runs-on`을 `ubuntu-latest`로 바꾸세요.
-- **fork의 PR**: secret이 전달되지 않아서 리뷰가 인증에 실패한다고 추정합니다([5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우").
+- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `review` job은 45–245초였습니다. 큰 PR에서 제한에 닿으면 `review` job의 `runs-on`을 `ubuntu-latest`로 바꾸고 `timeout-minutes: 30`을 더하세요. `ubuntu-latest`의 기본 제한은 6시간입니다.
+- **fork의 PR**: Action이 Claude를 시작하지 않아서 리뷰 job이 실패합니다([5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우").
 - **API 키로 인증하는 저장소**: `claude_code_oauth_token` 줄을 `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`로 바꾸세요. 문서의 예제가 이 형태입니다. 실행하지 않았습니다.
 - **이 workflow 파일을 바꾸는 PR**: Action이 Claude를 실행하지 않아서 그 PR은 AI 리뷰를 받지 않습니다. workflow를 처음 넣는 PR도 같습니다. job과 라벨, merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다. (테스트)
 - **default branch의 workflow를 고친 직후의 열린 PR**: `pull_request` 실행은 PR의 merge commit을 씁니다. 그 commit이 고치기 전의 `main`으로 만들어졌으면 workflow가 달라서 Action이 토큰을 받지 못합니다. 오류와 해결 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다. (테스트)
@@ -1539,7 +1543,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 1 | 나 | [Claude GitHub App](https://github.com/apps/claude)을 저장소에 설치하세요. |
 | 2 | 나 | 터미널에서 `claude setup-token`을 실행해서 구독 토큰을 만드세요. 토큰은 1년 동안 유효합니다. |
 | 3 | 나 | 토큰을 저장소의 secret `CLAUDE_CODE_OAUTH_TOKEN`으로 넣으세요. 아래 "토큰을 넣는 방법"을 따르세요. |
-| 4 | Claude | [templates/.github/workflows/claude-code-review.yml](templates/.github/workflows/claude-code-review.yml)을 프로젝트에 복사하고 default branch에 넣습니다. PR로 넣으면 그 PR의 `risk` check는 실패하고 `review` check는 건너뜁니다. 정상입니다(3.1의 예외). |
+| 4 | Claude | [templates/.github/workflows/claude-code-review.yml](templates/.github/workflows/claude-code-review.yml)을 프로젝트에 복사하고 PR로 default branch에 넣습니다(D6-1). 그 PR의 `risk` check는 실패하고 `review` check는 건너뜁니다. 정상입니다(3.1의 예외). |
 | 5 | Claude | `REVIEW.md`가 default branch에 있는지 확인합니다. |
 | 6 | 나 | 작은 PR을 열어서 `risk`, `risk-label`, `review`, `threads` check가 통과하는지, `risk:*` 라벨이 붙었는지, 댓글의 작성자가 `claude[bot]`인지 확인하세요. |
 
@@ -1549,7 +1553,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 1. `read -rs "T?token: "`를 실행하고 토큰을 붙여 넣으세요. 화면에 보이지 않습니다.
 2. `print -r -- "${T[1,13]} / ${#T}"`로 앞 13글자가 `sk-ant-oat01-`인지 확인하세요.
-3. `CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok"`로 토큰이 동작하는지 확인하세요.
+3. `(unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok")`로 토큰이 동작하는지 확인하세요. 두 변수가 있으면 Claude Code가 토큰보다 먼저 써서 틀린 토큰도 통과합니다.
 4. `print -rn -- "$T" | gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <소유자>/<저장소>`로 secret에 넣으세요.
 5. `unset T`를 실행하세요.
 
@@ -1584,12 +1588,12 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 **알아 둘 것** (테스트)
 
-- **Claude가 연 스레드 중 열린 것은 최신 리뷰의 것입니다.** 이전 리뷰의 스레드는 닫혀 있습니다. 지금 남은 문제는 열린 스레드만 보면 됩니다. 리뷰가 실패하거나 상한으로 건너뛴 경우에는 마지막으로 성공한 리뷰의 스레드가 열려 있습니다.
+- **Claude가 연 스레드 중 열린 것은 최신 리뷰의 것입니다.** 이전 리뷰의 스레드는 닫혀 있습니다. 지금 남은 문제는 보통 열린 스레드만 보면 됩니다. 다만 새 리뷰가 고치지 않은 지적을 놓쳐도 이전 스레드는 닫힙니다. `Important`를 고치지 않고 push했으면 닫힌 스레드도 보세요. 리뷰가 실패하거나 상한으로 건너뛴 경우에는 마지막으로 성공한 리뷰의 스레드가 열려 있습니다.
 - **고치지 않은 `Nit`은 리뷰마다 다시 달립니다.** 같은 `Nit`이 테스트의 한 PR에서 3번 나왔습니다. 상한은 `Important`를 단 리뷰만 세므로 `Nit`은 상한에 영향을 주지 않습니다.
 - **`Nit`을 고쳐도 새 `Nit`이 달립니다.** 실제 프로젝트의 문서 PR에서 Claude가 `Nit`을 고쳐 push할 때마다 리뷰가 고친 문장에 새 `Nit` 2개를 달았습니다. 세 번 연속이었고, 지적은 모두 `Nit`이었습니다(2026-12-10). 그래서 템플릿 `CLAUDE.md`는 열린 지적이 `Nit`뿐이면 고치지 않고 닫자고 먼저 제안하게 합니다. 블로그는 사람은 `Nit`을 몇 초 만에 넘기지만 에이전트는 고쳐서 commit과 리뷰가 하나씩 늘어난다고 씁니다([블로그: 리뷰어를 개선하는 방법](https://claude.dev/blog/solving-code-review-at-anthropic/#how-we-make-the-reviewer-better)).
 - **스레드에 쓴 답글은 다음 리뷰에 전달되지 않습니다.** "의도한 동작"이라고 답해도 같은 지적이 다시 나올 수 있습니다. 반복되는 지적은 `REVIEW.md`의 "보고하지 않을 것"이나 "항상 검사할 것"으로 옮기세요(1.5, D1-20). 관리형 Code Review는 다음 리뷰가 이전 지적의 답글을 읽습니다([문서](https://code.claude.com/docs/ko/code-review-pull-requests#respond-to-findings)).
 - **check의 통과는 "지적이 없다"는 뜻이 아닙니다.** 지적이 있어도 `review` check는 통과합니다. 상한으로 리뷰를 건너뛴 실행도 통과합니다. 지적은 댓글에서 읽으세요.
-- **고치지 않기로 한 `Important`는 다음 리뷰에서 다시 달립니다.** 그 리뷰도 상한의 횟수에 들어갑니다. 의도한 동작이면 `REVIEW.md`에 규칙으로 옮기세요.
+- **고치지 않기로 한 `Important`는 다음 리뷰에서 다시 달릴 수 있습니다.** 다시 달리면 그 리뷰도 상한의 횟수에 들어갑니다. 의도한 동작이면 `REVIEW.md`에 규칙으로 옮기세요.
 - **1–2초 간격의 push 두 번은 실행 하나가 됩니다.** GitHub가 마지막 commit의 실행만 만듭니다.
 - **다시 리뷰는 값이 있습니다.** 테스트에서 네 번째 리뷰가 수정 commit에 든 실제 버그 1개를 찾았습니다.
 
@@ -1623,7 +1627,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 - 2026-12-06에 새 테스트 저장소(비공개, GitHub Free, Claude Code 2.1.337)의 PR 13개(#4–#16)에서 다시 실행했습니다. `review` job은 `high`에서 52–112초, `xhigh`에서 142–245초였습니다.
 - 지적이 없는 리뷰는 댓글을 달지 않았습니다. README의 한 문장을 바꾼 PR과 함수 하나를 더한 PR(25줄)에서 `review` job이 52초와 66초에 통과했고 인라인 댓글, 요약 댓글, 리뷰가 모두 없었습니다(2회). 두 PR의 라벨은 `merge:ready`가 됐습니다. 문서는 플러그인 예제의 `--comment`가 지적이 없으면 요약 댓글 하나를 단다고 씁니다([문서](https://code.claude.com/docs/ko/github-actions#run-a-skill)). 이 workflow는 플러그인을 쓰지 않습니다.
 - 요약 댓글(D3-9)은 측정용 저장소에서 9번 실행했습니다(2026-12-08). 지적 수가 인라인 댓글 수와 9번 모두 맞았고, 지적 0개에서는 "고칠 것 없음"을 썼습니다. push마다 같은 댓글을 고쳐 썼습니다. 이 단계를 넣기 전의 테스트에는 요약 댓글이 없습니다. 표와 실행 기록: [테스트 기록의 개선 제안 측정](playbook-test-records.md#부록-개선-제안의-측정-2026-12-08)
-- 색 표시 표 형식(플러그인 1.3.2의 위험도 댓글, AI 리뷰 요약 댓글, 보안 리뷰 요약 댓글)은 GitHub Actions에서 실행하지 않았습니다. 확인한 것은 두 가지입니다. workflow 파일이 YAML로 읽힙니다. 댓글을 만드는 스크립트를 로컬에서 실행했습니다. 입력은 goldengoose PR #285의 실제 리뷰 댓글 6개와 지어낸 지적(Important, Pre-existing, `|`가 든 제목, 지적 0개)입니다. 출력이 표 형식이었습니다(2026-12-10).
+- 색 표시 표 형식(플러그인 1.3.2의 위험도 댓글, AI 리뷰 요약 댓글, 보안 리뷰 요약 댓글)은 GitHub Actions에서 실행하지 않았습니다. 확인한 것은 두 가지입니다. workflow 파일이 YAML로 읽힙니다. 댓글을 만드는 스크립트를 로컬에서 실행했습니다. 입력은 실제 프로젝트의 PR 하나에 달린 실제 리뷰 댓글 6개와 지어낸 지적(Important, Pre-existing, `|`가 든 제목, 지적 0개)입니다. 출력이 표 형식이었습니다(2026-12-10).
 - 같은 버전에서 넣은 한국어 지시(`REVIEW.md`의 "언어" 절, 보안 리뷰의 `--append-system-prompt`)는 실제 리뷰에서 실행하지 않았습니다. 리뷰가 지시를 따르지 않으면 지적은 영어로 나옵니다. 첫 단어가 영어로 남으면 지적 수와 표는 그대로 맞습니다.
 - 문서 파일 하나(5줄)를 더한 PR에도 `Nit` 3개가 달렸습니다. 스레드 3개를 닫은 뒤에 `scripts/merge-gate.sh <번호> --label`이 `merge:ready`를 붙였습니다.
 - 258줄을 더한 PR: `high` 리뷰가 112초 걸렸고 지적 10개(`Important` 7, `Nit` 3)를 달았습니다. 비용은 $0.30(API 기준)였습니다.
@@ -1660,10 +1664,10 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 수단 | Claude Code GitHub Action에서 기본 제공 명령 `/security-review`를 실행합니다. Cloudflare `security-audit` skill, Claude Security 플러그인과 같은 PR로 비교한 뒤에 정했습니다([4.4](#44-다른-도구와의-비교)). open-source 보안 Action과 Claude Security의 공식 Action은 API 키가 필요해서 쓰지 않습니다. | D4-1 |
 | 모델 | Opus(별칭 `opus`). 계층 3과 같습니다. | D4-2 |
 | 실행 시점 | PR을 열 때, push할 때마다, Ready for review로 바꿀 때, 다시 열 때. 자동입니다. 계층 3과 같습니다. | D4-3 |
-| 지적을 남기는 방법 | workflow가 지적마다 인라인 댓글을 답니다. 작성자는 `github-actions[bot]`입니다. 새 리뷰가 성공하면 이전 보안 리뷰의 스레드를 닫습니다. | D4-4 |
+| 지적을 남기는 방법 | workflow가 지적마다 인라인 댓글을 답니다. 작성자는 `github-actions[bot]`입니다. 새 리뷰가 성공하면 이전 보안 리뷰의 스레드를 닫고, 요약 댓글 하나를 달거나 고칩니다. | D4-4 |
 | 리뷰 횟수 상한 | 두지 않습니다. 나중 push가 취약점을 넣을 수 있기 때문입니다. 초안 PR은 건너뛰고, 리뷰 중에 push가 오면 앞의 실행을 취소합니다. | D4-5 |
 | 리뷰가 실행되지 않았거나 지적을 달지 못한 경우 | job을 실패시킵니다. | D4-6 |
-| 러너와 job | `ubuntu-slim`. 리뷰하는 job(읽기 권한)과 댓글을 다는 job(쓰기 권한)을 나눕니다. `comments` job은 `contents: write`와 `pull-requests: write`를 가집니다. `review` job의 check 이름은 `security-review`입니다. 계층 3의 `review` check와 이름이 겹치지 않게 하기 위해서입니다([5.6](#56-merge를-실제로-막을-수-있는-조건)). | D4-7 |
+| 러너와 job | `ubuntu-slim`. 리뷰하는 job(`GITHUB_TOKEN`은 읽기 권한)과 댓글을 다는 job(쓰기 권한)을 나눕니다. `comments` job은 `contents: write`와 `pull-requests: write`를 가집니다. `review` job의 check 이름은 `security-review`입니다. 계층 3의 `review` check와 이름이 겹치지 않게 하기 위해서입니다([5.6](#56-merge를-실제로-막을-수-있는-조건)). | D4-7 |
 | 인증 | 계층 3과 같습니다. 구독 토큰(secret `CLAUDE_CODE_OAUTH_TOKEN`)과 Claude GitHub App | D4-8 |
 
 **블로그와의 대응**
@@ -1729,7 +1733,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 **예외**
 
 - **빈 지적 목록**: `comments` job은 넘겨받은 지적 목록이 배열이 아니면 실패합니다. 러너가 job output을 버리면 목록이 빈 값으로 옵니다. 이것을 지적 0개로 읽으면 이전 스레드를 닫고 통과하기 때문입니다. (output을 버리는 경우는 추정입니다. 검사 식만 로컬에서 확인했습니다)
-- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `security-review` job은 49–139초였습니다. 제한에 닿으면 `runs-on`을 `ubuntu-latest`로 바꾸세요.
+- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `security-review` job은 49–139초였습니다. 제한에 닿으면 `runs-on`을 `ubuntu-latest`로 바꾸고 `timeout-minutes: 30`을 더하세요.
 - **기록이 큰 저장소**: `fetch-depth: 0`은 기록 전체를 받습니다. checkout이 느리면 `actions/checkout`의 `filter: blob:none`을 쓰세요. 실행하지 않았습니다. ([actions/checkout](https://github.com/actions/checkout))
 - **이 workflow 파일을 바꾸는 PR**: 5번 단계가 `review` job을 실패시키고, 그 PR은 보안 리뷰를 받지 않습니다. workflow를 처음 넣는 PR도 같습니다. merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다. (테스트)
 - **PR의 diff에 없는 파일을 가리키는 지적**: 댓글을 달 곳이 없습니다. 지적을 실행의 Summary에 쓰고 `comments` job을 실패시킵니다. (테스트)
@@ -1744,7 +1748,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | # | 하는 쪽 | 동작 |
 |---|---|---|
 | 1 | 나 | 계층 3의 설정([3.2](#32-설정-절차))을 끝내세요. Claude GitHub App과 secret `CLAUDE_CODE_OAUTH_TOKEN`을 함께 씁니다. |
-| 2 | Claude | [templates/.github/workflows/claude-security-review.yml](templates/.github/workflows/claude-security-review.yml)을 프로젝트에 복사하고 default branch에 넣습니다. PR로 넣으면 그 PR의 `security-review` check는 실패합니다. 정상입니다(4.1의 예외). |
+| 2 | Claude | [templates/.github/workflows/claude-security-review.yml](templates/.github/workflows/claude-security-review.yml)을 프로젝트에 복사하고 PR로 default branch에 넣습니다(D6-1). 그 PR의 `security-review` check는 실패합니다. 정상입니다(4.1의 예외). |
 | 3 | 나 | 작은 PR을 열어서 `security-review`와 `comments` check가 통과하는지 확인하세요. |
 
 계층 3 없이 계층 4만 쓸 수 있습니다. 그때는 3.2의 1–3(App 설치, 토큰 만들기, secret 넣기)만 하세요.
@@ -1753,7 +1757,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 | # | 하는 쪽 | 동작 |
 |---|---|---|
-| 1 | GitHub | PR을 열면 보안 리뷰가 자동으로 시작합니다. 약 2분 뒤에 지적이 인라인 댓글로 달립니다. 지적이 없으면 댓글이 없습니다. |
+| 1 | GitHub | PR을 열면 보안 리뷰가 자동으로 시작합니다. 약 2분 뒤에 지적이 인라인 댓글로 달립니다. 지적이 없으면 요약 댓글만 달립니다. |
 | 2 | 나 또는 Claude | 지적은 고치거나, 고치지 않는 이유를 스레드에 쓰고 닫으세요. 이유를 쓰고 닫는 것이 오탐을 처리하는 방법입니다(블로그). |
 | 3 | Claude | 고친 뒤에 push 전 절차(1.4)를 거쳐 push합니다. |
 | 4 | GitHub | push가 오면 다시 리뷰합니다. 남은 문제만 새 댓글로 달고, 이전 보안 리뷰의 스레드를 닫습니다. |
@@ -1761,8 +1765,8 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 **알아 둘 것** (테스트)
 
 - **보안 리뷰는 확신이 높은 지적만 답니다.** 명령은 확신이 8/10보다 낮은 지적을 버립니다. 비교 테스트에서 prototype pollution과 약한 재설정 토큰을 2번 모두 보고하지 않았습니다(로컬 1번, Action 1번). 계층 3의 리뷰는 이 둘을 `Important`로 달았습니다. 계층 4는 계층 3을 대신하지 않습니다.
-- **같은 코드에서도 결과가 달라집니다.** 하드코딩한 키는 그 파일이 같은 상태였던 실행 5번 중 4번 보고됐습니다. 확신을 쓴 보고 2개에서 그 지적의 확신은 8/10이었습니다.
-- **지적이 없다는 것은 댓글이 없다는 것입니다.** 지적이 0개면 workflow는 아무것도 달지 않습니다. 리뷰가 실행됐는지는 `Security Review`의 check로 확인하세요.
+- **같은 코드에서도 결과가 달라집니다.** 하드코딩한 키는 그 파일이 같은 상태였던 실행 5번 중 4번 보고됐습니다. 새 리뷰가 놓쳐도 이전 스레드는 닫힙니다. 지적을 고치지 않고 push했으면 닫힌 스레드도 보세요. 확신을 쓴 보고 2개에서 그 지적의 확신은 8/10이었습니다.
+- **지적이 없으면 인라인 댓글이 없습니다.** 요약 댓글이 "🟢 보안 지적 없음"을 표시합니다. 리뷰가 실패하면 앞 실행의 요약 댓글이 남습니다. 요약 댓글의 commit이 마지막 commit과 같은지 보세요.
 - **check의 통과는 "지적이 없다"는 뜻이 아닙니다.** 지적이 있어도 두 check는 통과합니다. 지적은 댓글에서 읽으세요. 계층 3과 같습니다.
 - **이유를 쓰고 닫은 지적도 다음 리뷰에서 다시 달릴 수 있습니다.** 스레드의 답글은 다음 리뷰에 전달되지 않습니다. 계층 3과 같습니다.
 - **코드를 지운 commit은 지적을 지웁니다.** 하드코딩한 키가 든 파일을 지운 뒤의 리뷰는 지적 0개였습니다. 키는 git 기록에 남아 있습니다. 실제 키였다면 폐기는 따로 해야 합니다.
@@ -1911,6 +1915,8 @@ high src/billing/*
 
 - 한 줄에 등급과 패턴을 씁니다. 등급은 `medium`이나 `high`입니다.
 - 패턴은 sh의 `case` 패턴입니다. `*`는 `/`를 포함한 모든 글자에 맞습니다. 경로는 저장소 루트 기준입니다.
+- 맞지 않는 패턴에는 알림이 없습니다. `/`나 `./`로 시작하지 마세요. 폴더는 끝에 `/*`를 붙이세요. 줄 끝에 주석을 쓰지 마세요. `*/migrations/*`는 루트의 `migrations/`에 맞지 않으므로 `migrations/*`도 함께 쓰세요. 등급의 글자가 틀린 줄은 실행 로그에 경고가 남습니다.
+- 블로그의 후속 글은 제품의 종류와 위험한 곳을 설명하고 모델에 묻는 단순한 분류기가 가장 좋았다고 씁니다. 공통 기준은 제품이 다르면 맞지 않았습니다. 그래서 이 목록과 `risk` job의 prompt를 프로젝트마다 고칩니다. ([블로그](https://claude.dev/blog/our-prs-doubled-every-45-days/))
 - 기본 목록은 리뷰와 merge의 규칙을 정하는 파일입니다: `.github/`, `.claude/`, `.githooks/`, `scripts/`, `CLAUDE.md`, `REVIEW.md`, `AGENTS.md`, `.mcp.json`. Claude Approvals 문서가 따로 규칙을 쓰라고 권하는 파일과 같은 종류입니다. ([문서: 보호 파일](https://code.claude.com/docs/ko/approvals-policy))
 - 프로젝트의 민감한 경로(인증, 결제, migration)는 프로젝트마다 `high`로 적으세요.
 
@@ -1940,13 +1946,13 @@ high src/billing/*
 
 | 조건 | 내용 |
 |---|---|
-| PR 상태 | 열려 있고 초안이 아닙니다. |
+| PR 상태 | 열려 있고 초안이 아닙니다. base 브랜치와 충돌하지 않습니다. GitHub는 충돌이 있는 PR에서 `pull_request` workflow를 실행하지 않습니다. ([GitHub 문서](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)) |
 | 계층 2의 check | `ci/ci-lint`, `ci/ci-typecheck`, `ci/ci-test`, `ci/ci-build`가 `pass` |
 | 계층 3–5의 check | `Code Review/risk`, `Code Review/review`, `Code Review/threads`, `Security Review/security-review`, `Security Review/comments`가 `pass` |
 | 리뷰 스레드 | 닫지 않은 스레드가 0개 |
 | 위험 등급 | `risk:*` 라벨이 있습니다. |
 
-- check는 "실패가 아님"이 아니라 `pass`를 요구합니다. 리뷰가 건너뛰어진 PR이 통과로 보이면 안 되기 때문입니다.
+- check는 "실패가 아님"이 아니라 `pass`를 요구합니다. 리뷰가 건너뛰어진 PR이 통과로 보이면 안 되기 때문입니다. 리뷰 횟수 상한에 닿은 PR은 다릅니다. `review` check가 통과합니다(아래 예외).
 - 스레드는 작성자와 심각도를 구분하지 않습니다. `Nit` 스레드와 내가 단 리뷰 댓글도 닫아야 합니다. 블로그의 규칙은 고치거나 이유를 쓰고 닫는 것입니다.
 - 조건은 `scripts/merge-gate.sh`의 `REQUIRED_CI`와 `REQUIRED_REVIEW`에 있습니다. 설정하지 않은 계층의 줄은 지우세요.
 - `merge:*` 라벨은 판정의 결과입니다. 판정의 조건이 아닙니다. `scripts/merge-gate.sh`는 `merge:blocked` 라벨을 읽지 않고 위의 조건을 매번 다시 확인합니다. 라벨을 조건으로 읽으면 낡은 라벨이 merge를 막습니다. 예: 스레드를 손으로 닫은 뒤에 남은 `merge:blocked`(아래 예외). 그래서 `merge:blocked`를 손으로 붙여도 merge를 막지 못합니다. 다음 판정이 라벨을 다시 맞춥니다.
@@ -1969,14 +1975,16 @@ high src/billing/*
 | `ci`, `Code Review`, `Security Review` workflow가 끝날 때 (`workflow_run`) | 판정이 바뀔 수 있습니다. |
 | Actions 화면에서 직접 실행 (`workflow_dispatch`, PR 번호 입력) | 라벨을 손으로 맞출 때 씁니다. |
 
-- workflow는 default branch의 `scripts/merge-gate.sh`를 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다.
+- workflow와 `scripts/merge-pr.sh`는 default branch의 `scripts/merge-gate.sh`를 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다.
 - `workflow_run`은 workflow 파일이 default branch에 있어야 동작합니다. ([GitHub 문서: workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run))
 - 라벨 이름은 `키:값` 형식입니다. 라벨이 없으면 workflow가 색과 설명을 넣어서 만듭니다.
 
 **예외**
 
 - **리뷰 스레드를 손으로 닫은 뒤**: 라벨이 `merge:blocked`로 남습니다. 스레드를 닫는 것은 workflow를 시작하는 이벤트가 아닙니다(문서의 이벤트 목록에 없음). `scripts/merge-pr.sh`를 실행하면 다시 판정하고 라벨도 맞춥니다. 라벨만 맞추려면 `scripts/merge-gate.sh <번호> --label`을 실행하세요.
-- **workflow의 이름이나 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 목록과 `merge-gate.yml`의 `workflows`를 함께 고치세요.
+- **workflow의 이름이나 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 목록과 `merge-gate.yml`의 `workflows`를 함께 고치세요. 판정은 default branch의 목록으로 하므로 PR 두 개로 나눕니다. 첫 PR은 새 이름의 job을 더하고 목록을 고칩니다. 옛 job은 둡니다. 둘째 PR이 옛 job을 지웁니다. 한 PR에서 바꾸면 옛 이름의 check가 없어서 `scripts/merge-pr.sh`가 merge를 거부합니다. `--reviewed-by-me`도 CI의 이름은 봅니다.
+- **`scripts/merge-pr.sh`를 고친 PR**: 이 스크립트는 지금 checkout된 브랜치의 파일입니다. default branch로 바꾼 뒤에 실행하세요.
+- **PR의 base를 바꾼 뒤**: check와 등급은 앞 base의 것입니다. base를 바꾸는 것은 workflow를 시작하지 않습니다. PR을 닫았다가 다시 여세요. (문서와 코드. 실행하지 않았습니다.)
 - **계층 3의 리뷰 횟수 상한에 닿은 PR**: `review` job은 리뷰를 건너뛰고 통과합니다. 마지막 리뷰의 스레드는 열려 있습니다. 스레드를 닫아야 merge됩니다.
 
 ### 5.3 merge 명령: scripts/merge-pr.sh
@@ -1985,7 +1993,7 @@ high src/billing/*
 
 1. 터미널이 없으면 거부합니다. 에이전트가 실행하는 명령에는 터미널이 없습니다.
 2. check가 끝나기를 기다립니다. 기본은 20분까지입니다. 환경 변수 `MERGE_PR_WAIT_SECONDS`로 초 단위로 바꿉니다. 실패한 check가 있으면 바로 멈춥니다.
-3. `scripts/merge-gate.sh <번호> --label`로 판정합니다. 조건을 채우지 못하면 이유를 출력하고 끝납니다.
+3. default branch의 `scripts/merge-gate.sh <번호> --label`로 판정합니다. default branch에 이 파일이 없으면(설정 PR) `--reviewed-by-me`를 준 경우에만 지금 브랜치의 파일을 씁니다. 조건을 채우지 못하면 이유를 출력하고 끝납니다.
 4. 등급에 맞는 확인을 받습니다.
 5. 판정한 commit만 merge합니다. 기본 방식은 `--squash --delete-branch`입니다.
 
@@ -2004,7 +2012,7 @@ high src/billing/*
 | 리뷰 workflow 파일을 고친 PR. workflow를 처음 넣는 PR도 같습니다. | Code Review 파일을 고치면 Action이 Claude를 실행하지 않습니다. 로그에 `Workflow validation failed` 경고가 남고, Action 단계는 성공으로 표시됩니다. 그래서 `risk` job의 등급 확정 단계가 실패하고, `review`와 `threads` job은 건너뜁니다. Security Review 파일을 고치면 Action이 리뷰를 건너뛰고, `review` job(check `security-review`)이 실패합니다. 처음 넣는 설정 PR에서는 Merge Gate의 `label`도 실패합니다. default branch에 `scripts/merge-gate.sh`가 아직 없기 때문입니다(6.4). | Code Review 파일을 고치면 `risk:*` 라벨이 없고 `merge:blocked`입니다. | diff 전체를 읽고 `--reviewed-by-me`로 merge하세요. | 테스트. [3.1](#31-리뷰-workflow-githubworkflowsclaude-code-reviewyml)과 [4.1](#41-보안-리뷰-workflow-githubworkflowsclaude-security-reviewyml)의 예외, 5.7의 #29 |
 | Dependabot이 연 PR. `allowed_bots`나 Dependabot secret이 없는 저장소 | `risk`와 `security-review`가 `Workflow initiated by non-human actor: dependabot (type: Bot). Add bot to allowed_bots list or use '*' to allow all bots.`로 실패합니다. `review`, `threads`, `comments`는 건너뜁니다. CI check 4개와 `label`은 통과합니다. | 등급 댓글은 "위험도: ⚪ 정하지 못함"입니다. 라벨은 `merge:blocked`입니다. | `--reviewed-by-me`로 merge하세요. 또는 아래 "Dependabot에서 리뷰를 켜는 방법"을 따르세요. | 테스트(2026-12-06, [5.7](#57-확인한-것과-확인하지-못한-것)). Action이 봇의 실행을 거부하는 규칙은 [3.1](#31-리뷰-workflow-githubworkflowsclaude-code-reviewyml)의 예외(문서) |
 | 구독 사용량이 다 찬 동안의 PR | `risk`와 `security-review`의 Claude 실행이 2–8초 만에 끝나고 job이 실패합니다. 로그에는 `"is_error": true`와 `--json-schema was provided but Claude did not return structured_output. Result subtype: success`가 남습니다. Action이 Claude의 출력을 숨겨서 한도 문구는 보이지 않습니다. `review`, `threads`, `comments`는 건너뜁니다. CI check 4개는 통과합니다. | 등급 댓글은 "위험도: ⚪ 정하지 못함"입니다. 라벨은 `merge:blocked`입니다. | 급하지 않으면 사용량이 돌아온 뒤에 실패한 job을 다시 실행하세요. 그러면 AI 리뷰를 받고 일반 경로로 merge하세요. 급하면 diff 전체를 읽고 `--reviewed-by-me`로 merge하세요. | 실제 프로젝트의 PR(2026-12-10). 한도 동안의 실행 다섯 번(`risk` 3번, `security-review` 2번)이 모두 같았습니다. 한도가 풀린 뒤에 다시 실행하자 통과했습니다. 한도 문구는 [문서](https://code.claude.com/docs/en/errors#youve-hit-your-session-limit)에 있습니다. Action 문서에는 한도에 닿았을 때의 동작이 없습니다. |
-| fork에서 온 PR | fork의 PR에서 시작한 workflow에는 secret이 전달되지 않습니다. `GITHUB_TOKEN`은 읽기 권한만 가집니다. 그래서 버그 리뷰와 보안 리뷰가 인증에 실패한다고 추정합니다. | 확인하지 않았습니다. | 정하지 않았습니다. 이 플레이북의 주 조건(비공개 저장소)에는 해당하지 않습니다. | 추정. 실행하지 않았습니다. [GitHub 문서: fork의 workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories) |
+| fork에서 온 PR | fork의 PR에서 시작한 workflow에는 secret이 전달되지 않습니다. `GITHUB_TOKEN`은 읽기 권한만 가집니다. Action은 fork의 PR에서 Claude를 시작하지 않습니다(`allow_fork_prs`의 기본값 `false`). Action 단계는 성공으로 표시되지만, 결과를 확인하는 다음 단계가 job을 실패시킵니다. | 확인하지 않았습니다. | 정하지 않았습니다. 이 플레이북의 주 조건(비공개 저장소)에는 해당하지 않습니다. | 문서와 코드. 실행하지 않았습니다. [Action의 보안 문서](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md), [GitHub 문서: fork의 workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories) |
 | default branch의 리뷰 workflow를 고친 직후의 열린 PR | 고친 직후에 그 PR에서 시작한 실행이 `No token was issued`로 실패할 수 있습니다. 그 실행을 다시 실행해도 같은 commit을 써서 다시 실패합니다. | 기록이 없습니다. | 새 commit을 push하거나 PR을 닫았다가 다시 여세요. 그러면 새 merge commit으로 실행합니다. | 테스트. 원인은 [3.1](#31-리뷰-workflow-githubworkflowsclaude-code-reviewyml)의 예외 |
 
 - 블로그에는 AI 리뷰어를 쓸 수 없을 때의 경로가 없습니다. 표의 `--reviewed-by-me`는 이 플레이북의 결정(D5-7)입니다.
@@ -2034,6 +2042,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 2. `gh secret set CLAUDE_CODE_OAUTH_TOKEN --app dependabot`으로 토큰을 Dependabot secret에도 넣으세요.
 3. Dependabot이 연 PR에서 check 11개가 통과하는지 확인하세요.
 
+- `allowed_bots`를 넣으면 사람이 연 PR에서도 Action이 auto mode를 쓰지 않습니다. 허용 규칙이 없는 도구 호출은 거부됩니다. 지금과 같은 모드를 유지하려면 `review`와 `security-review`의 `claude_args`에 `--permission-mode auto`를 더하세요. ([Action 문서](https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md#when-auto-mode-doesnt-apply)) 이 설정은 실행하지 않았습니다.
 - 1번만 하면 Action이 봇 검사를 통과시켰습니다(`Actor dependabot[bot] is in allowed_bots list`). 그 뒤에 `Environment variable validation failed`로 실패했습니다. 로그의 `claude_code_oauth_token`은 `""`였습니다(테스트).
 - Dependabot이 시작한 실행은 Actions secret을 받지 않습니다. Dependabot이 연 PR의 실행 로그에는 `Secret source: Dependabot`이 있었습니다.
 - 1번과 2번을 모두 한 뒤에는 Dependabot이 시작한 실행에서 check 11개가 통과했습니다. 등급은 medium이었습니다. 리뷰와 보안 리뷰는 지적을 달지 않았습니다. 라벨은 `merge:ready`가 됐습니다(테스트, 1회).
@@ -2103,7 +2112,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 - **최소 ruleset** ([templates/reference/ruleset-protect-default.json](templates/reference/ruleset-protect-default.json)): `deletion`, `non_fast_forward`, `pull_request`(필수 승인 0, 대화 해결 요구 없음). required status check는 없습니다. 그래서 설정 PR(D6-1)과 리뷰 workflow를 고치는 PR의 merge를 막지 않습니다. 아래 전체 ruleset과 함께 만들어도 됩니다.
 - **pre-push hook**: git이 보낼 원격 ref가 `refs/heads/<default branch>`이면 push 전체를 거부합니다. default branch의 이름은 `origin/HEAD`에서 읽습니다(6.4의 1번). `origin/HEAD`가 없으면 알리고 통과시킵니다. 검사는 실행하지 않습니다. 검사를 실행하던 hook을 지운 D1-22와 다른 점입니다.
-- **hook이 막지 못하는 것**: `git push --no-verify`, `git -c core.hooksPath=/dev/null push`, `core.hooksPath`를 설정하지 않은 clone, `.githooks/`가 없는 옛 브랜치, `origin`이 아닌 이름의 원격(`git push heroku main` 같은 배포를 막지 않기 위해서입니다), `/ship`과 `/steward`의 watch 중의 push. Claude의 `git push --no-verify`는 deny 규칙 `Bash(git push --no-verify*)`, `Bash(git push *--no-verify*)`로 막습니다. 이 두 규칙은 Claude Code에서 실행하지 않았습니다. 규칙은 명령의 글자를 보므로 `git -C <경로> push --no-verify`는 놓칩니다. ([문서: 권한](https://code.claude.com/docs/en/permissions)) 블로그는 watch 중에 Claude Code가 직접 merge와 force push를 막는다고 씁니다. 모두 막으려면 ruleset을 쓰세요.
+- **hook이 막지 못하는 것**: `git push --no-verify`, `git -c core.hooksPath=/dev/null push`, `core.hooksPath`를 설정하지 않은 clone, `.githooks/`가 없는 옛 브랜치, `origin`이 아닌 이름의 원격(`git push heroku main` 같은 배포를 막지 않기 위해서입니다), `/ship`과 `/steward`의 watch 중의 push, GitHub API로 하는 쓰기(`gh api`의 `git/refs`, `contents`, `merges`). Claude의 `git push --no-verify`는 deny 규칙 `Bash(git push --no-verify*)`, `Bash(git push *--no-verify*)`로 막습니다. 이 두 규칙은 Claude Code에서 실행하지 않았습니다. 규칙은 명령의 글자를 보므로 `git -C <경로> push --no-verify`는 놓칩니다. ([문서: 권한](https://code.claude.com/docs/en/permissions)) 블로그는 watch 중에 Claude Code가 직접 merge와 force push를 막는다고 씁니다. 모두 막으려면 ruleset을 쓰세요.
 
 **설정 절차: pre-push hook**
 
@@ -2176,10 +2185,10 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | ruleset, protected branch, auto-merge, CODEOWNERS | GitHub Pro, Team, Enterprise Cloud | 2, 5 |
 | 필수 승인, code owner의 리뷰 필수 | 위와 같습니다. 두 번째 사람이 있어야 합니다. | 5, 부록 B |
 | [push ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) | GitHub Team | 2 |
-| [조직 단위 ruleset](https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization) | 조직. GitHub Team 또는 Enterprise입니다. 두 GitHub 문서의 설명이 다릅니다. | 2, 5 |
+| [조직 단위 ruleset](https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization) | 조직. GitHub Team 또는 Enterprise입니다. | 2, 5 |
 | [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) | 조직이 소유한 저장소 + Enterprise Cloud | 계층 6. 이 플레이북의 범위 밖입니다. |
 | [code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning), [dependency review](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review) | 조직이 소유한 저장소 + GitHub Team이나 Enterprise + GitHub Code Security | 4 |
-| [secret scanning](https://docs.github.com/en/code-security/concepts/secret-security/about-secret-scanning) | 조직이 소유한 저장소 + GitHub Team이나 Enterprise Cloud + GitHub Secret Protection | 4 |
+| [secret scanning](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) | 조직이 소유한 저장소 + GitHub Team이나 Enterprise Cloud + GitHub Secret Protection | 4 |
 | [environment의 required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) | GitHub Enterprise | 5 |
 
 - 개인 계정의 비공개 저장소 + GitHub Pro에서 쓸 수 있는 것은 위 표의 첫 두 행입니다.
@@ -2238,7 +2247,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 ## 6. 전체 흐름
 
-1–5절은 계층을 하나씩 설명합니다. 이 절은 변경 하나가 그 계층을 지나는 순서를 한 곳에 모읍니다. 이 절에는 새 결정이 없습니다. 각 줄의 근거는 "절" 칸이 가리키는 절에 있습니다. 블로그는 같은 순서를 그림 하나로 보여 줍니다. ([블로그: The life of a change](https://claude.dev/blog/solving-code-review-at-anthropic/#the-life-of-a-change))
+1–5절은 계층을 하나씩 설명합니다. 이 절은 변경 하나가 그 계층을 지나는 순서를 한 곳에 모읍니다. 이 절의 결정은 D6-1([6.4](#64-프로젝트에-설정하는-순서)) 하나입니다. 각 줄의 근거는 "절" 칸이 가리키는 절에 있습니다. 블로그는 같은 순서를 그림 하나로 보여 줍니다. ([블로그: The life of a change](https://claude.dev/blog/solving-code-review-at-anthropic/#the-life-of-a-change))
 
 ### 6.1 변경 하나가 지나는 순서
 
@@ -2265,7 +2274,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - **스레드를 손으로 닫아도 라벨은 `merge:blocked`로 남습니다.** 다시 맞추는 방법은 [5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)의 예외에 있습니다.
 - **초안 PR에서는 8–10번이 실행되지 않습니다.** 7번은 실행됩니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths), [3절](#3-계층-3-pr마다-ai-리뷰)과 [4절](#4-계층-4-보안-리뷰)의 "정한 것").
 - **리뷰 workflow 파일을 고친 PR, Dependabot이 연 PR, 구독 사용량이 다 찬 동안의 PR에서는 AI 리뷰가 실행되지 않습니다.** 경우별 동작과 merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다.
-- **문서와 주석만 바꾼 변경에는 3번과 5번을 실행하지 않습니다.** 7–13번은 그대로 실행됩니다.
+- **문서나 테스트만 바꾼 commit에는 3번을, 문서와 주석만 바꾼 변경에는 5번을 실행하지 않습니다.** 7–13번은 그대로 실행됩니다.
 - **내 컴퓨터는 1–6번과 12–13번에만 씁니다.** 7–11번은 GitHub의 러너에서 실행됩니다.
 
 ### 6.2 강제와 지침
@@ -2285,7 +2294,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | CI, 위험 등급, 버그 리뷰, 보안 리뷰 (7–10) | GitHub에서 항상 실행 | 초안 PR. `Important`를 단 리뷰 3번 뒤의 버그 리뷰. AI 리뷰가 실행되지 않는 PR([5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우") | `scripts/merge-gate.sh`가 check의 통과를 요구합니다. 초안 PR과 실패한 job은 `merge:blocked`입니다. 상한 뒤에는 알림 댓글이 달리고 마지막 리뷰의 스레드가 열려 있습니다. |
 | `merge:*` 라벨 (11) | 표시 | 비공개 + GitHub Free에서는 GitHub의 merge 버튼이 라벨을 보지 않습니다. | 없습니다. |
 | `scripts/merge-pr.sh`로만 merge (13) | 내 규칙. 스크립트가 조건을 다시 판정합니다. | 내가 GitHub의 merge 버튼이나 `gh pr merge`를 쓸 때 | 없습니다. 막을 수 있는 조건은 [5.6](#56-merge를-실제로-막을-수-있는-조건)에 있습니다. |
-| Claude는 merge하지 않음 | 지침과 deny 규칙(`Bash(gh pr merge *)`, `Bash(gh api *pulls/*/merge*)`, default branch로의 push 8개). `scripts/merge-pr.sh`는 터미널이 없으면 거부합니다. | Claude가 규칙에 맞지 않는 명령으로 merge할 때. 예: `gh api graphql`의 `mergePullRequest` | 없습니다. 5.7의 deny 규칙 테스트를 보세요. |
+| Claude는 merge하지 않음 | 지침과 deny 규칙(`Bash(gh pr merge *)`, `Bash(gh api *pulls/*/merge*)`, default branch로의 push 8개, `--no-verify` push 2개). `scripts/merge-pr.sh`는 터미널이 없으면 거부합니다. | Claude가 규칙에 맞지 않는 명령으로 merge할 때. 예: `gh api graphql`의 `mergePullRequest` | 없습니다. 5.7의 deny 규칙 테스트를 보세요. |
 | 등급에 맞게 읽기 (13) | 내 규칙 | 내가 읽지 않고 `y`나 확인 문구를 입력할 때 | 없습니다. 스크립트는 입력만 확인합니다. |
 
 - 항상 실행되는 것은 Claude Code hook, git hook, GitHub Actions의 workflow입니다.
@@ -2301,7 +2310,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | GitHub Actions | CI를 실행합니다. 위험 등급을 정합니다. 버그 리뷰와 보안 리뷰를 실행하고 댓글을 답니다. 라벨을 붙입니다. | merge하지 않습니다. 코드를 고치지 않습니다. PR을 승인하지 않습니다. |
 
 - 테스트 PR 세 개(#26–#28)에서 `claude[bot]`이 제출한 리뷰 6개의 상태는 모두 `COMMENTED`였습니다. 승인(`APPROVED`)은 없었습니다. (테스트)
-- Claude가 하지 않는 일은 [templates/CLAUDE.md](templates/CLAUDE.md)의 지침입니다. 강제가 아닙니다(6.2).
+- Claude가 하지 않는 일은 [templates/CLAUDE.md](templates/CLAUDE.md)의 지침입니다. 강제가 아닙니다. merge와 push의 일부 형식은 deny 규칙도 막습니다(6.2).
 
 ### 6.4 프로젝트에 설정하는 순서
 
@@ -2333,6 +2342,8 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 15 | Claude | `templates/scripts/merge-pr.sh`와 `templates/scripts/merge-gate.sh`를 프로젝트의 `scripts/`로 복사하고 `chmod +x`를 실행합니다. | 두 파일에 실행 권한이 있습니다. | [2.2](#22-ci를-필수로-만드는-방법), [5.4](#54-설정-절차) |
 | 16 | 나, Claude | 5.4의 설정 절차로 위험 등급과 merge 판정을 넣으세요. | 문서만 바꾼 PR이 터미널의 `scripts/merge-pr.sh <번호>`로 merge됩니다(5.4의 설정 절차 6번). | [5.4](#54-설정-절차) |
 | 선택 | 나 | ruleset을 쓸 수 있는 저장소에서만 ruleset을 만드세요. 계층 2–5를 강제하려면 5.6의 절차를, 계층 2만 강제하려면 2.2의 절차를 쓰세요. | 조건을 채우지 못한 PR의 `mergeStateStatus`가 `BLOCKED`입니다. | [2.2](#22-ci를-필수로-만드는-방법), [5.6](#56-merge를-실제로-막을-수-있는-조건) |
+
+1–16번의 파일을 모두 넣은 뒤에 설정 PR 하나로 merge하세요(D6-1). 4, 6–9, 12–14, 16번과 "선택"의 확인은 그 merge 뒤에 하세요. 10번의 네 check는 설정 PR에서도 확인합니다. 11번의 파일은 그 merge로 default branch에 들어갑니다.
 
 **순서의 이유**
 
@@ -2379,7 +2390,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 
 - GitHub는 job마다 실행 시간을 분 단위로 올려서 계산합니다(2.1).
 - 위의 값으로 계산하면 push 한 번은 14–21분입니다. `ci` 4분, `Code Review` 4–9분, `Security Review` 2–4분, `Merge Gate` 4분입니다.
-- job은 모두 `ubuntu-slim`에서 실행됩니다. `ubuntu-slim`의 월 무료 한도는 6,000분입니다(2.1의 표). 한 달에 push 약 280–430번입니다.
+- job은 모두 `ubuntu-slim`에서 실행됩니다. GitHub Free의 월 포함 사용액은 `ubuntu-slim`만 쓰면 6,000분입니다(2.1의 표). 한 달에 push 약 280–430번입니다. `ci`를 `ubuntu-latest`로 바꾸면 `ci`의 분은 세 배로 계산하세요.
 - 이 계산은 `ci`의 job이 1분 안에 끝나는 경우입니다. 실제 프로젝트의 CI는 더 오래 걸립니다.
 
 **내 컴퓨터에서 드는 시간** (테스트)
@@ -2430,7 +2441,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 
 - 대화형 세션과 Desktop 앱에서는 전체 흐름을 실행하지 않았습니다. 위의 테스트는 `claude -p`입니다.
 - 고친 지침은 요청마다 한 번만 실행했습니다. 모델은 sonnet 하나였습니다.
-- `claude -p` 세션이 `/security-review`의 보고에서 끝난 경우가 한 번 있었습니다(1.4). 원인을 확인하지 않았습니다.
+- `claude -p` 세션이 `/security-review`의 보고에서 끝난 경우가 있었습니다. 고친 방법(서브에이전트 실행)이 멈춤을 막는지는 시험으로 확인하지 못했습니다. 원인과 시험은 1.4에 있습니다.
 - 6.4의 순서대로 실제 프로젝트에 처음부터 설정한 기록은 하나입니다. 비공개 Flutter 앱 저장소에 이 스킬(플러그인 1.2.0)로 1–16번을 모두 설정했습니다(2026-12-10). 설정 파일은 default branch에 직접 넣지 않고 PR로 넣었습니다. 사용자가 정했습니다. 테스트 저장소에는 계층 2–5를 먼저 넣고 계층 1을 나중에 넣었습니다.
 - 6.5의 Actions 시간은 계산입니다. 실제 청구로 확인하지 않았습니다.
 - push마다 Claude를 3번 실행하는 것이 구독의 사용량 한도에 주는 영향을 재지 않았습니다.
@@ -2471,7 +2482,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | 2 | `ci.yml`, `scripts/merge-pr.sh` | 같습니다. Claude 요금제와 관계없습니다. | 없습니다. merge를 막는 것은 GitHub 요금제에 달려 있습니다(2.2). |
 | 3 | Action에서 `/code-review --comment` (3절) | 관리형 Code Review. PR마다 리뷰하고 인라인 댓글을 답니다. 리뷰 수준은 Quick, Standard, Deep입니다. Owner가 조직이나 저장소 단위로 고릅니다. | workflow 파일, 구독 토큰, 스레드를 닫는 job이 필요 없어집니다. `REVIEW.md`와 `CLAUDE.md`는 그대로 씁니다. `REVIEW.md`의 등급 낮추기, 경로 제외, Nit 상한은 default branch를 보호해야 적용됩니다(1.5). Code Review 설정에는 PR의 위험 등급에 따라 수준을 올리는 값(D5-5)이 없습니다. Claude Approvals의 조건은 `claude/code_review(level=deep)`처럼 수준을 쓸 수 있습니다([문서: 분류기](https://code.claude.com/docs/ko/approvals-classifiers#ways-to-read-a-classifier-in-a-condition)). |
 | 4 | Action에서 `/security-review` (4절) | Team에는 전용 기능이 없습니다. Code Review가 보안 취약점도 찾는다고 문서에 있습니다. Enterprise에는 관리형 Claude Security가 있습니다. 연결한 저장소를 스캔합니다. | 별도의 보안 리뷰를 유지하려면 4절의 workflow를 그대로 씁니다. |
-| PR 뒤의 수정 | 로컬 세션의 `/ship`, `/steward` | PR Steward. 실패한 check, 충돌, 리뷰 댓글을 cloud 세션에서 고치고 commit을 push합니다. 문서는 승인과 merge를 하지 않게 설계했다고 씁니다. 승인 요청은 Anthropic의 서비스가 거부합니다. merge 명령은 권한 규칙과 auto mode의 검사가 막고, 그 밖의 강제는 GitHub의 브랜치 규칙에 맡깁니다([문서](https://code.claude.com/docs/ko/pr-steward-security)). | cloud 세션에서 실행됩니다. 로컬 세션의 watch에 기대지 않습니다. 선행 조건은 아래에 있습니다. |
+| PR 뒤의 수정 | 로컬 세션의 `/ship`, `/steward` | PR Steward. 실패한 check, 충돌, 리뷰 댓글을 cloud 세션에서 고치고 commit을 push합니다. 문서는 승인과 merge를 하지 않게 설계했다고 씁니다. 승인 요청은 Anthropic의 서비스가 거부합니다. merge 명령은 권한 규칙과 auto mode의 검사가 막습니다. 다르게 쓴 명령은 둘 다 통과할 수 있습니다. 그 밖의 강제는 GitHub의 브랜치 규칙에 맡깁니다([문서](https://code.claude.com/docs/ko/pr-steward-security)). | cloud 세션에서 실행됩니다. 로컬 세션의 watch에 기대지 않습니다. 선행 조건은 아래에 있습니다. |
 | 5 | `risk` job, `merge:*` 라벨, `scripts/merge-pr.sh` (5절) | Claude Approvals. 정책 파일 `.claude/approvals.yml`이 경로별로 필요한 사람 수를 정합니다. 분류기의 답을 조건으로 쓸 수 있습니다. | `risk` job, `.github/risk-paths`, `merge-gate.yml`을 정책 파일과 분류기 폴더(`.claude/classifiers/`)로 옮길 수 있습니다. |
 
 **관리형 Code Review로 옮길 때 알아 둘 것** (문서)
@@ -2505,7 +2516,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 1. GitHub 요금제를 먼저 확인하세요. 비공개 저장소에서 check를 필수로 만들 수 없으면 Claude Approvals도 표시로만 동작합니다.
 2. 관리형 Code Review를 켜고 계층 3 workflow의 `review`와 `threads` job을 지우세요. 같은 PR에 리뷰가 두 번 달리지 않게 하기 위해서입니다. `risk`와 `risk-label` job은 3–4단계에서 비교에 쓰므로 남기세요.
 3. Claude Approvals를 observe 모드로 켜세요. 정책의 규칙에 `claude/code_review`를 넣어서 자동 리뷰가 멈추지 않게 하세요. `risk:*` 라벨과 check의 제목이 같은 판단을 내는지 비교하세요.
-4. 판단이 맞으면 정책 파일에서 `mode: observe`를 지우고 merge하세요. 문서의 순서대로 열린 PR마다 `@claude approvals rerun` 댓글을 다세요. 그 뒤에 ruleset의 required check에 `Claude Approvals`(`integration_id` 1236702)를 더하고, `merge-gate.yml`과 `risk` job을 지우세요. ([문서: observe에서 enforce로](https://code.claude.com/docs/ko/approvals-setup#switch-from-observe-mode-to-enforcement))
+4. 판단이 맞으면 정책 파일에서 `mode: observe`를 지우고 merge하세요. 문서의 순서대로 5분 뒤에 열린 PR마다 `@claude approvals rerun` 댓글을 다세요. 그 뒤에 ruleset의 required check에 `Claude Approvals`(`integration_id` 1236702)를 더하고, `merge-gate.yml`과 `risk` job을 지우세요. ([문서: observe에서 enforce로](https://code.claude.com/docs/ko/approvals-setup#switch-from-observe-mode-to-enforcement))
 
 ---
 
@@ -2587,8 +2598,9 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 - 혼자 개발할 때는 모든 PR의 작성자가 나입니다. 등급별 확인(5.3)은 내가 작성자라고 가정합니다.
 - 팀에서는 가벼운 경로(low의 확인 없는 merge, medium의 한 명)를 쓸 작성자를 정하세요. 블로그 팀은 주로 그 저장소를 맡은 팀입니다.
 - 외부 기여자와 봇(예: Dependabot)의 PR은 등급과 관계없이 사람이 승인합니다.
-- fork의 PR에서는 버그 리뷰와 보안 리뷰가 실패한다고 추정합니다. 근거는 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다.
+- fork의 PR에서는 버그 리뷰와 보안 리뷰가 실패합니다(문서와 코드. 실행하지 않았습니다). 근거는 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다.
 - 작성자 목록으로 경로를 나누는 장치는 만들지 않았습니다.
+- 에이전트가 쓴 commit이 있는 PR에 사람 N명의 승인을 요구하는 공식 Action이 있습니다([agent-approval-check](https://github.com/anthropics/claude-code-action/tree/main/agent-approval-check)). 실행하지 않았습니다.
 
 **리뷰의 인증**
 
@@ -2619,6 +2631,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 
 이 문서가 인용한 외부 문서와 Anthropic, Claude의 공식 사이트의 목록입니다. "쓰는 절"은 그 문서를 인용한 절입니다. 절 번호만 있는 값(예: 3)은 그 절의 첫 부분입니다. "앞부분"은 1절보다 앞입니다.
 
+- 2026-12-10에 더한 링크는 그날 읽었습니다.
 - Anthropic과 Claude의 쪽(claude.dev, claude.com, code.claude.com, support.claude.com, academy.claude.com)은 2026-12-06에 브라우저로 열어서 읽었고, 본문의 문장과 대조했습니다.
 - GitHub, git, GitHub CLI의 링크는 같은 날에 모두 열렸습니다(HTTP 200).
 - 문서의 내용은 바뀔 수 있습니다. 이 플레이북의 "문서" 표기는 그날 읽은 내용입니다.
@@ -2629,17 +2642,18 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 |---|---|---|
 | [Anthropic](https://www.anthropic.com/) | 회사 사이트입니다. 뉴스, 연구, Engineering 글이 있습니다. | 인용한 글이 없습니다. |
 | [Claude](https://claude.com/) | 제품 사이트입니다. [요금제](https://claude.com/pricing)와 [Claude Code 소개](https://claude.com/product/claude-code)가 있습니다. | 부록 A의 요금제 이름(Pro, Max, Ultra, Team, Enterprise) |
-| [Claude Code 문서](https://code.claude.com/docs/ko/overview) | Claude Code의 공식 문서입니다. 문서 전체의 목록은 [llms.txt](https://code.claude.com/docs/llms.txt)에 있습니다(231쪽). | 아래 "Claude Code 문서" |
+| [Claude Code 문서](https://code.claude.com/docs/ko/overview) | Claude Code의 공식 문서입니다. 문서 전체의 목록은 [llms.txt](https://code.claude.com/docs/llms.txt)에 있습니다(2026-12-10에 223쪽). | 아래 "Claude Code 문서" |
 | [Anthropic Learn](https://www.anthropic.com/learn) | [Claude Academy](https://academy.claude.com/)로 넘어갑니다. 무료 강좌와 튜토리얼이 있습니다. Claude Code의 강좌는 [Claude Code](https://academy.claude.com/products/code) 쪽에 있습니다. | 인용한 강좌가 없습니다. |
 | [Claude 블로그](https://claude.com/blog) | [기사 목록](https://claude.com/resources/articles)으로 넘어갑니다. 제품 발표와 사례 글이 있습니다. | 아래 "Claude 기사와 도움말" |
 | [claude.dev](https://claude.dev/) | 개발자 블로그입니다. 이 플레이북이 따르는 코드 리뷰 글과 검증 글이 여기에 있습니다. | 아래 "claude.dev 블로그" |
 
-**claude.dev 블로그** (4개)
+**claude.dev 블로그** (5개)
 
 | 문서 | 쓰는 절 |
 |---|---|
-| [A practical guide to shipping with Claude Code](https://claude.dev/blog/the-work-after-you-open-a-pr/) | 1.2, 1.5 |
-| [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/) | 1, 1.3, 1.4, 1.5, 2, 2.3, 2.4, 3, 3.1, 4, 5, 5.1, 6, 6.2, 6.6, 부록 B |
+| [A practical guide to shipping with Claude Code](https://claude.dev/blog/the-work-after-you-open-a-pr/) | 1.2, 1.5, 5.6 |
+| [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/) | 1, 1.3, 1.4, 1.5, 2, 2.3, 2.4, 3, 3.1, 3.3, 4, 5, 5.1, 6, 6.2, 6.6, 부록 B |
+| [Our PRs doubled every 45 days. Here's how code review kept up.](https://claude.dev/blog/our-prs-doubled-every-45-days/) | 5.1 |
 | [How the Claude Code team thinks about verification](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) | 1.2, 1.3, 1.5, 1.6, 2, 2.1, 6.6, 부록 B |
 | [Using Claude Code: Spending your effort](https://claude.dev/blog/spending-your-effort/) | 1.4 |
 
@@ -2653,14 +2667,14 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [Claude Security, 지속적인 보안 스캔과 취약점 수정 추적 기능 도입](https://claude.com/resources/articles/claude-security-now-scans-continuously-and-tracks-fixes) | 부록 A |
 | [Introducing Claude Ship](https://claude.com/resources/articles/introducing-claude-ship) | 부록 A |
 
-**Claude Code 문서** (35개)
+**Claude Code 문서** (36개)
 
 | 문서 | 쓰는 절 |
 |---|---|
 | [/code-review로 로컬에서 리뷰하기](https://code.claude.com/docs/ko/code-review-local) | 1.4, 1.5, 3.1 |
 | [/ship 및 /steward 문제 해결](https://code.claude.com/docs/ko/ship-command-troubleshooting) | 1.2, 1.6 |
 | [/ship 및 /steward로 풀 리퀘스트 준비하기](https://code.claude.com/docs/ko/ship-command) | 1.4, 1.6, 2.4, 6.7 |
-| [권한 구성](https://code.claude.com/docs/ko/permissions) | 5.3, 5.7 |
+| [권한 구성](https://code.claude.com/docs/ko/permissions) | 5.3, 5.6, 5.7 |
 | [권한 모드 선택](https://code.claude.com/docs/ko/permission-modes) | 1.3, 1.6 |
 | [기능 가용성](https://code.claude.com/docs/ko/feature-availability) | 부록 A |
 | [명령](https://code.claude.com/docs/ko/commands) | 1.3, 1.4, 4.1 |
@@ -2668,7 +2682,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [비용을 효과적으로 관리하기](https://code.claude.com/docs/ko/costs) | 1.4 |
 | [사용자 정의 subagent 만들기](https://code.claude.com/docs/ko/sub-agents) | 1.4 |
 | [예약 작업으로 작업 자동화하기](https://code.claude.com/docs/ko/routines) | 3.4 |
-| [오류 참조](https://code.claude.com/docs/ko/errors) | 1.4, 4.1 |
+| [오류 참조](https://code.claude.com/docs/ko/errors) | 1.4, 4.1, 5.3 |
 | [인증](https://code.claude.com/docs/ko/authentication) | 3.2 |
 | [코드베이스에서 취약점 스캔하기](https://code.claude.com/docs/ko/claude-security) | 4.4, 부록 A |
 | [풀 리퀘스트에서 리뷰 읽기 및 요청하기](https://code.claude.com/docs/ko/code-review-pull-requests) | 1.5, 3, 3.3, 부록 A |
@@ -2683,7 +2697,8 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [Claude Code를 프로그래밍 방식으로 실행하기](https://code.claude.com/docs/ko/headless) | 4.1 |
 | [Claude Ship](https://code.claude.com/docs/ko/claude-ship) | 부록 A |
 | [Claude가 프로젝트를 기억하는 방법](https://code.claude.com/docs/ko/memory) | 1.1, 1.5 |
-| [Claude를 skills로 확장하기](https://code.claude.com/docs/ko/skills) | 1.3 |
+| [Claude를 skills로 확장하기](https://code.claude.com/docs/ko/skills) | 1.3, 1.4 |
+| [Worktrees](https://code.claude.com/docs/en/worktrees) | 1.2, 6.4 |
 | [Code Review](https://code.claude.com/docs/ko/code-review) | 1.4, 3, 부록 A |
 | [Code Review 사용자 지정](https://code.claude.com/docs/ko/code-review-customize) | 1.4, 1.5 |
 | [Code Review 설정](https://code.claude.com/docs/ko/code-review-setup) | 3 |
@@ -2693,7 +2708,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [PR Steward 설정](https://code.claude.com/docs/ko/pr-steward-setup) | 부록 A |
 | [PR Steward가 액세스할 수 있는 항목](https://code.claude.com/docs/ko/pr-steward-security) | 부록 A |
 
-**GitHub 문서** (29개)
+**GitHub 문서** (28개)
 
 | 문서 | 쓰는 절 |
 |---|---|
@@ -2705,14 +2720,13 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [Automatically merging a pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request) | 2.2 |
 | [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | 2.2, 5.6, 부록 B |
 | [Code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning) | 5.6 |
-| [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs) | 3.1 |
+| [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) | 3.1 |
 | [Creating a pull request template for your repository](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository) | 2.3 |
 | [Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) | 2.2, 5.6 |
 | [Creating rulesets for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization) | 5.6 |
 | [Dependency review](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review) | 5.6 |
 | [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) | 5.6 |
-| [Events that trigger workflows](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows) | 3.1 |
-| [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | 5.2, 5.3 |
+| [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | 3.1, 5.2, 5.3 |
 | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | 2.1 |
 | [GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) | 2, 2.1 |
 | [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) | 3.1, 5.6 |
@@ -2721,10 +2735,10 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [Permission levels for a personal account repository](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) | 5.3 |
 | [REST API endpoints for pull request review comments](https://docs.github.com/en/rest/pulls/comments) | 4.1 |
 | [REST API endpoints for rules](https://docs.github.com/en/rest/repos/rules) | 2.2 |
-| [Secret scanning](https://docs.github.com/en/code-security/concepts/secret-security/about-secret-scanning) | 5.6 |
+| [Secret scanning](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) | 5.6 |
 | [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | 2.1 |
 | [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) | 2.1, 5.6 |
-| [Use GITHUB_TOKEN for authentication in workflows](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication) | 3.1 |
+| [Use GITHUB_TOKEN for authentication in workflows](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token) | 3.1 |
 | [Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | 2.1 |
 
 **GitHub CLI 설명서** (3개)
@@ -2735,22 +2749,24 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | [gh pr create](https://cli.github.com/manual/gh_pr_create) | 2.4 |
 | [gh pr merge](https://cli.github.com/manual/gh_pr_merge) | 2.2 |
 
-**git 문서** (3개)
+**git 문서** (4개)
 
 | 문서 | 쓰는 절 |
 |---|---|
+| [git-branch](https://git-scm.com/docs/git-branch) | 6.4 |
 | [git-config](https://git-scm.com/docs/git-config) | 1.6 |
 | [git-interpret-trailers](https://git-scm.com/docs/git-interpret-trailers) | 1.6 |
 | [githooks](https://git-scm.com/docs/githooks) | 1.6 |
 
-**GitHub 저장소** (10개)
+**GitHub 저장소** (11개)
 
 | 문서 | 쓰는 절 |
 |---|---|
 | [actions/checkout](https://github.com/actions/checkout) | 4.1 |
 | [anthropics/claude-code-action](https://github.com/anthropics/claude-code-action) | 3.1, 3.2 |
-| [anthropics/claude-code-action: docs/security.md](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md) | 3.1 |
-| [anthropics/claude-code-action: docs/usage.md](https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md) | 4.1 |
+| [anthropics/claude-code-action: docs/security.md](https://github.com/anthropics/claude-code-action/blob/main/docs/security.md) | 3.1, 5.3 |
+| [anthropics/claude-code-action: docs/usage.md](https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md) | 4.1, 5.3 |
+| [anthropics/claude-code-action: agent-approval-check](https://github.com/anthropics/claude-code-action/tree/main/agent-approval-check) | 부록 B |
 | [anthropics/claude-code-security-review](https://github.com/anthropics/claude-code-security-review) | 4 |
 | [anthropics/claude-code-security-review: .claude/commands/security-review.md](https://github.com/anthropics/claude-code-security-review/blob/main/.claude/commands/security-review.md) | 4.1 |
 | [anthropics/claude-code: CHANGELOG.md](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) | 1.5 |

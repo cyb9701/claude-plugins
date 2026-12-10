@@ -23,7 +23,7 @@ claude --plugin-dir ./choiyubin-skills
 # git-tidy scenario tests (temporary fixture repos under $TMPDIR, last line "PASSED: 실패 0개")
 python3 choiyubin-skills/skills/git-tidy/tests/run_tests.py
 
-# commit gate template test (temporary repo, last line "결과: PASS 25, FAIL 0")
+# commit gate template test (temporary repo, last line "결과: PASS 26, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/commit-gate-test.sh
 
 # push guard (pre-push hook) template test (temporary repo, last line "결과: PASS 20, FAIL 0")

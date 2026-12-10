@@ -48,12 +48,16 @@ DEF=$(git symbolic-ref -q --short refs/remotes/origin/HEAD | sed 's#^origin/##')
 # default branch 로 돌아가지 않는 이유: default branch 가 다른 worktree 에 checkout 되어 있으면 git switch 가 실패한다(실제 실행).
 ORIG=$(git symbolic-ref -q --short HEAD)
 [ -z "$(git status --porcelain)" ] || { echo "작업 트리가 깨끗하지 않습니다. 변경을 commit 하거나 stash 한 뒤에 다시 실행하세요." >&2; exit 1; }
-git fetch -q origin "$DEF"
+git fetch -q origin "$DEF" || { echo "git fetch 가 실패했습니다. 낡은 origin/$DEF 와 비교하지 않도록 멈춥니다." >&2; exit 1; }
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$DEF")" ] || { echo "HEAD 가 origin/$DEF 와 다릅니다. 설정 PR 이 merge 된 뒤에 'git switch $DEF && git pull --ff-only'(다른 worktree 가 $DEF 를 쓰면 'git switch --detach origin/$DEF')를 실행하고 다시 실행하세요. REVIEW.md 는 원격의 default branch 에서 읽습니다(1.5)." >&2; exit 1; }
 
 OUT="$(git rev-parse --git-common-dir)/claude-layer1-check"
 mkdir -p "$OUT"
 BR=chore/layer1-check
+if git show-ref -q --verify "refs/heads/$BR"; then
+  echo "확인용 브랜치 $BR 가 남아 있습니다(--keep-branch 나 정리 실패). 필요한 commit 이 없으면 'git branch -D $BR' 로 지우고 다시 실행하세요." >&2
+  exit 1
+fi
 git switch -q -c "$BR" || exit 1
 START=$(git rev-parse HEAD)
 FAIL=0

@@ -11,6 +11,7 @@
 # 사용법:
 #   put-token.sh <소유자>/<저장소>                  claude setup-token 부터 실행한다.
 #   put-token.sh <소유자>/<저장소> --have-token     이미 만든 토큰을 넣는다. setup-token 을 건너뛴다.
+# 종료 코드: 0 성공, 1 실패, 2 터미널이 아님, 64 사용법 오류, 130 사용자가 중단함
 set -u
 
 REPO=""
@@ -45,7 +46,8 @@ T=""
 cleanup() { T=""; unset T; }
 # INT 와 TERM 에서 exit 하지 않으면 Ctrl-C 를 눌러도 read 가 계속 기다리고 다음 단계로 넘어간다.
 trap cleanup EXIT
-trap 'cleanup; echo; echo "중단했습니다." >&2; exit 130' INT TERM
+# 토큰을 입력하는 중(read -s)에 중단하면 터미널의 echo 가 꺼진 채로 남는다. 그래서 되돌린다.
+trap 'cleanup; stty echo 2>/dev/null; echo; echo "중단했습니다." >&2; exit 130' INT TERM
 
 # App 설치 여부는 사용자의 gh 토큰으로 조회할 수 없다(GET /user/installations 는 App 토큰만 받는다). 그래서 사람에게 묻는다.
 echo "[1/5] Claude GitHub App 을 $REPO 에 설치하세요: https://github.com/apps/claude"
@@ -73,7 +75,9 @@ case "$T" in
 esac
 
 echo "[4/5] 토큰이 동작하는지 확인합니다(claude -p, 구독 사용량을 조금 씁니다)."
-if ! CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok" >/dev/null 2>&1; then
+# ANTHROPIC_API_KEY 와 ANTHROPIC_AUTH_TOKEN 은 CLAUDE_CODE_OAUTH_TOKEN 보다 먼저 쓰인다. 남아 있으면 틀린 토큰도 통과한다. 서브셸에서 지운다.
+# env -u 로 지우지 않는다. 토큰이 env 의 명령줄 인자에 남는다.
+if ! (unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok") >/dev/null 2>&1; then
   echo "이 토큰으로 claude -p 가 실패했습니다. 아무것도 넣지 않았습니다. claude setup-token 으로 새 토큰을 만드세요." >&2
   exit 1
 fi

@@ -1,7 +1,7 @@
 #!/bin/bash
 # stop-check.sh: Claude 가 턴을 끝내려 할 때 이번 턴에 바뀐 파일에 format 과 lint 를 실행하고,
 # 이어서 타입 검사와 테스트를 실행한다.
-# 실패하면 exit 2 로 실패 내용을 Claude 에게 돌려준다. Claude 는 고친 뒤에 다시 턴을 끝내려 한다.
+# 실패하면 JSON(decision: "block")으로 실패 내용을 Claude 에게 돌려준다. Claude 는 고친 뒤에 다시 턴을 끝내려 한다.
 #
 # 사용법 (.claude/settings.json 이 부른다):
 #   stop-check.sh snapshot   UserPromptSubmit hook. 턴이 시작할 때의 작업 트리 상태를 기록한다.
@@ -48,6 +48,19 @@ HEAD_FILE="$STATE_FILE.head"
 FILES_FILE="$STATE_FILE.files"
 
 cd "$CLAUDE_PROJECT_DIR" || exit 0
+
+# CLAUDE_PROJECT_DIR 은 세션이 시작한 폴더에 머문다. 세션 도중에 worktree 로 옮기거나 데스크톱 앱이 worktree 를 쓰면
+# Claude 가 고치는 파일은 다른 작업 트리에 있다. 공식 문서는 그때 hook 입력의 cwd 를 읽으라고 쓴다.
+# cwd 가 같은 저장소의 다른 작업 트리일 때만 그쪽으로 옮긴다. 다른 저장소나 submodule 로 cd 한 것은 따라가지 않는다.
+common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
+if [ -n "$CWD" ] && [ -d "$CWD" ]; then
+  TOP=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null)
+  if [ -n "$TOP" ] && [ "$TOP" != "$(git rev-parse --show-toplevel 2>/dev/null)" ] &&
+    [ "$(common_dir "$CWD")" = "$(common_dir .)" ] && [ -x "$TOP/scripts/check.sh" ]; then
+    cd "$TOP" || exit 0
+  fi
+fi
 
 # 작업 트리의 상태를 한 줄의 hash 로 만든다.
 # HEAD 를 넣는다: Claude 가 턴 안에서 commit 하면 작업 트리는 깨끗해도 상태가 바뀐 것으로 본다.
@@ -156,16 +169,22 @@ case "$MODE" in
 
     printf '%s\n' "$NOW" > "$LAST_BLOCK_FILE"
 
-    # exit 2 일 때만 stderr 가 Claude 에게 간다. exit 1 은 가지 않는다.
+    # exit 2 와 stderr 로 막지 않고 JSON 으로 막는 이유:
+    #   Stop hook 의 stdout 이 비어 있고 stderr 에 "No such file" 이나 "can't open" 이 있으면, Claude Code 는 hook 파일이 없는 것으로 보고 막지 않는다.
+    #   없는 파일을 여는 테스트(ENOENT)의 출력이 바로 그 문구다. 실제 실행에서 테스트가 실패했는데 턴이 끝났다. 공식 문서는 이때 이 JSON 을 쓰라고 쓴다.
     # 출력이 길면 Claude 의 context 를 많이 쓴다. 실패 내용은 보통 끝에 있어서 마지막 200줄만 보낸다.
-    {
+    REASON=$({
       printf '%s\n' "$OUTPUT" | tail -n 200
       echo
       printf '%s\n' "$REASONS"
       echo "(차단 $COUNT/$MAX_BLOCKS)"
       echo "이번 턴의 변경이 원인이면 고치세요."
       echo "이번 턴의 변경과 관계없는 기존 실패이면 고치지 마세요. 최종 답변에 그 사실과 근거를 쓰세요."
-    } >&2
+    })
+    # 값을 stdin 으로 넘긴다. 명령줄 인자로 넘기면 아주 긴 출력에서 jq 가 실패한다.
+    # JSON 을 만들지 못하면 exit 2 로 막는다. 검사가 실패했는데 조용히 통과하지 않게 한다.
+    printf '%s\n' "$REASON" | jq -Rs '{decision: "block", reason: .}' && exit 0
+    printf '%s\n' "$REASON" >&2
     exit 2
     ;;
   *)

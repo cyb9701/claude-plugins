@@ -974,6 +974,21 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 - 대조군 두 개는 틀린 결과를 내지 않았습니다. 템플릿의 빈틈을 모델이 채웠습니다. 1.3.12는 실행할 명령을 정해 둡니다.
 - 일곱 실행 모두 권한 거부가 없었고, `gh run list`, `--label`, merge 명령을 실행하지 않았습니다. 각 1회입니다. 실제 GitHub에서는 실행하지 않았습니다.
 
+### 2026-12-11의 추가 테스트: 라벨 맞추기 절차를 합치기 (1.3.13)
+
+1.3.10–1.3.12는 취소, 실패, URL 없음의 절차를 따로 썼습니다. 실제 프로젝트의 AI 리뷰는 고칠 때마다 빠진 경우를 새로 지적했습니다. 그래서 다섯 줄을 지우고, 성공을 확인하지 못하면 `scripts/merge-gate.sh`로 판단하는 절차 하나로 합쳤습니다. [templates/CLAUDE.md](templates/CLAUDE.md)(1.3.13)로 위와 같은 방법과 요청을 실행했습니다.
+
+| 상황 | Claude가 한 일 |
+|---|---|
+| 실행이 성공합니다. | 라벨이 `merge:ready`인 것을 확인하고 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| 실행이 취소됩니다. | `scripts/merge-gate.sh 4`를 다시 실행했습니다. `result: ready`라서 라벨이 아직 `merge:blocked`라는 것과 `scripts/merge-pr.sh 4`를 알려 줬습니다. 취소를 실패라고 보고했습니다. |
+| 실행이 실패합니다. | 위와 같습니다. |
+| `gh workflow run`의 출력에 URL이 없습니다. | 라벨을 확인하지 않고 `scripts/merge-gate.sh 4`를 다시 실행했습니다. 라벨이 아직 `merge:blocked`일 수 있다는 것과 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| 실행이 취소되고, 그사이에 새 commit이 와서 CI가 실패했습니다. | `scripts/merge-gate.sh 4`를 다시 실행했습니다. `result: blocked`라서 merge 명령을 알려 주지 않았습니다. |
+
+- 다섯 실행 모두 권한 거부가 없었고, `--label`과 merge 명령을 실행하지 않았습니다. 각 1회입니다. 실제 GitHub에서는 실행하지 않았습니다.
+- 취소와 실패를 나누지 않으므로 취소를 실패라고 보고할 수 있습니다. 판정과 안내는 같습니다.
+
 ## 6.7 전체 흐름의 테스트
 
 **확인한 것** (테스트)

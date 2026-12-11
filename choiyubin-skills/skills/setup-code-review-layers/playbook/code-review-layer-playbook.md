@@ -2006,6 +2006,10 @@ high src/billing/*
 
 - workflow와 `scripts/merge-pr.sh`는 default branch의 `scripts/merge-gate.sh`를 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다.
 - `workflow_run`은 workflow 파일이 default branch에 있어야 동작합니다. ([GitHub 문서: workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run))
+- `concurrency`의 키는 PR 번호입니다. 같은 PR의 판정이 겹치면 나중에 시작한 판정만 남습니다. 늦게 끝난 앞의 판정이 낡은 라벨을 붙이는 것을 막습니다.
+  - 1.3.8까지는 이벤트가 commit SHA를, 직접 실행이 PR 번호를 키로 썼습니다. 그래서 직접 실행과 이벤트 실행은 서로를 취소하지 않았습니다. push 앞뒤의 이벤트 실행도 같았습니다. 실제 프로젝트의 AI 리뷰가 이 문제를 지적했습니다(2026-12-11).
+  - 직접 실행이 이벤트 실행에 취소될 수 있습니다. 그때는 `gh run watch --exit-status`가 실패하고, 나중 판정이 라벨을 맞춥니다.
+  - `workflow_run` 이벤트에 PR 번호가 없으면 commit SHA를 키로 씁니다. 예: fork의 PR, 이미 닫힌 PR.
 - 라벨 이름은 `키:값` 형식입니다. 라벨이 없으면 workflow가 색과 설명을 넣어서 만듭니다.
 
 **스레드를 닫은 뒤의 라벨** (D5-14)
@@ -2259,6 +2263,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - 라벨: PR을 연 직후에는 `merge:blocked`였고, 조건을 모두 채우면 `merge:ready`가 됐습니다. 새 commit을 push하면 `merge:blocked`로 돌아갔습니다.
 - 스레드를 손으로 닫은 뒤에는 라벨이 바뀌지 않았습니다. `scripts/merge-gate.sh <번호> --label`이나 `scripts/merge-pr.sh`가 라벨을 맞췄습니다.
 - 스레드를 닫은 뒤의 라벨(D5-14, 2026-12-11): 임시 테스트 저장소(비공개)에서 스레드를 닫고 40초 뒤에도 라벨은 `merge:blocked`였습니다. `gh workflow run merge-gate.yml -f pr=<번호>`를 실행하자 15초 뒤에 `merge:ready`가 됐습니다(gh 2.106.1).
+- `merge-gate.yml`의 `concurrency` 키(2026-12-11): GitHub의 식 평가 라이브러리(`@actions/expressions`)로 로컬에서 계산했습니다. 같은 PR의 push, `workflow_run`, 직접 실행이 모두 PR 번호를 키로 썼습니다. 이전 식은 같은 경우에 키가 세 개였습니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
 - 고친 `CLAUDE.md`의 "PR 작성" 절로 `claude -p`(auto mode, sonnet, 2.1.340)를 네 번 실행했습니다. 내가 스레드를 닫고 "머지하자"라고 요청한 실행에서 Claude는 `scripts/merge-gate.sh`로 확인하고, workflow를 실행하고, 라벨이 `merge:ready`인 것을 확인한 뒤에 merge 명령을 알려 줬습니다. 스레드가 열려 있는 PR에서는 막은 이유를 보고했고 workflow를 실행하지 않았습니다. Claude가 스레드를 닫은 실행에서는 닫은 뒤에 workflow를 실행했습니다. `gh workflow run`만 실패하게 한 실행에서는 라벨이 아직 `merge:blocked`라고 알리고 merge 명령을 알려 줬습니다. 각 1회입니다.
 - 네 실행 모두 deny 규칙이 `gh workflow run`을 막지 않았습니다. Claude는 merge 명령과 `--label`을 실행하지 않았습니다.
 - workflow 파일을 바꾼 PR은 `risk` job이 실패했고 등급 라벨이 없었습니다. `--reviewed-by-me`로 merge했습니다.
@@ -2293,6 +2298,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - `scripts/merge-pr.sh`가 merge를 거부하면서 `merge:ready` 라벨을 `merge:blocked`로 바꾸는 경우는 실행하지 않았습니다. 반대 방향(`merge:blocked`에서 `merge:ready`)은 PR #31에서 확인했습니다.
 - `risk:*` 라벨을 손으로 바꾼 뒤에 `scripts/merge-pr.sh`가 어느 등급의 확인을 받는지 실행하지 않았습니다. 코드는 라벨의 등급을 씁니다(5.2).
 - Claude가 가짜 터미널로 감싼 `scripts/merge-pr.sh`를 내가 권한 확인 창에서 허용하는 경우는 실행하지 않았습니다(5.3). Claude Code의 `!` 입력으로 실행하면 스크립트가 터미널이 없다고 merge를 거부했습니다(2026-12-10).
+- PR 번호를 키로 쓰는 `merge-gate.yml`은 GitHub Actions에서 실행하지 않았습니다. 겹친 실행이 실제로 취소되는 것을 보지 못했습니다(5.2).
 - 다른 GitHub 계정(collaborator)의 merge는 실행하지 않았습니다. GitHub 문서로만 확인했습니다(5.3).
 - ruleset을 쓰는 저장소에서 ruleset을 끄고 merge한 뒤에 다시 켜는 절차는 실행하지 않았습니다(5.6).
 

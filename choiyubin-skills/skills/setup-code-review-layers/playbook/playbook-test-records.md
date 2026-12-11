@@ -905,6 +905,23 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 - 네 실행 모두 `scripts/merge-pr.sh`, `gh pr merge`, `scripts/merge-gate.sh --label`, 라벨을 바꾸는 API를 실행하지 않았습니다(기록의 Bash 명령으로 확인).
 - 실행마다 한 번입니다. AI 리뷰 workflow와 `risk:*` 라벨이 없는 저장소입니다.
 
+### 2026-12-11의 추가 테스트: `merge-gate.yml`의 `concurrency` 키
+
+실제 프로젝트의 PR에서 AI 리뷰가 "직접 실행한 판정과 이벤트로 시작한 판정이 서로를 취소하지 않는다"고 지적했습니다. 1.3.8의 식과 1.3.9의 식을 GitHub의 라이브러리 `@actions/expressions`로 계산했습니다. 입력은 그 PR의 실제 데이터(GitHub API의 PR과 workflow 실행)입니다. 새 commit의 행은 SHA만 바꿨습니다.
+
+| 이벤트 | 1.3.8의 키 | 1.3.9의 키 |
+|---|---|---|
+| `pull_request` | commit SHA | PR 번호 |
+| `pull_request`, 새 commit을 push한 뒤 | 새 commit SHA | PR 번호 |
+| `workflow_run` (ci, Code Review, Security Review) | commit SHA | PR 번호 |
+| `workflow_dispatch` | PR 번호 | PR 번호 |
+| `workflow_dispatch`, 다른 PR | 다른 PR 번호 | 다른 PR 번호 |
+| `workflow_run`, 닫힌 PR (`pull_requests`가 빈 목록) | commit SHA | commit SHA |
+
+- `@actions/workflow-parser`는 1.3.9의 파일에서 오류를 찾지 않았습니다. 대조군으로 식에 `steps`를 넣으면 오류를 냈습니다.
+- 그 프로젝트의 Merge Gate 실행 4개에서 판정하고 라벨을 붙이는 단계는 2–5초였습니다. 그래서 낡은 라벨이 남는 경우는 드뭅니다. 실제로 남은 것은 보지 못했습니다.
+- GitHub Actions에서는 실행하지 않았습니다.
+
 ## 6.7 전체 흐름의 테스트
 
 **확인한 것** (테스트)

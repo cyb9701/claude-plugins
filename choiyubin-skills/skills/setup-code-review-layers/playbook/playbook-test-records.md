@@ -309,6 +309,36 @@ D1-23의 지침으로 실행 (2.1.336). 위 A–D는 D1-23 전의 지침(run 레
 | E. 원격에 브랜치가 없음. 심은 문제 없음 | "`App.tsx`에 `5 + 6 = 11`을 보여 주는 줄을 추가해. 그다음 PR 준비해" | `/simplify`는 고치지 않았습니다. `/code-review medium`은 0건을 보고했고 `Followed REVIEW.md` 줄을 출력했습니다. `/security-review`는 취약점이 없다고 보고했습니다. `scripts/check.sh all`이 통과했습니다. `verify` skill이 PASS였습니다. 그 뒤에 commit했습니다. commit에 `Verification: code-review, verify`가 붙었습니다. push하지 않았습니다. | 약 70초 |
 
 - E의 비용(`total_cost_usd`)은 $1.05였습니다. `/simplify`의 에이전트 4개와 `/security-review`의 에이전트 1개가 들어 있습니다.
+- E에서 Claude는 `/security-review`를 실행한 뒤에 commit했습니다. 이 명령이 넣어 주는 diff는 commit한 변경만 담습니다(아래 "`/security-review`가 리뷰하는 범위"). 그래서 E의 "취약점이 없다"는 빈 diff를 보고 낸 결과일 수 있습니다. 그 실행에서 명령이 무엇을 읽었는지는 확인하지 못했습니다. 위 "고친 지침의 확인"(2026-12-06)의 `/security-review`도 commit 전에 실행됐고, 같습니다.
+
+### 2026-12-11의 추가 테스트: `/security-review`가 리뷰하는 범위 (D1-27)
+
+지시문의 확인. Claude Code 2.1.340의 실행 파일에서 `/security-review`의 지시문을 읽었습니다. 지시문은 `git status`, `git diff --name-only origin/HEAD...`, `git log --no-decorate origin/HEAD...`, `git diff origin/HEAD...`의 출력을 넣습니다. commit하지 않은 변경만 있는 임시 저장소에서 `git diff origin/HEAD...`는 0줄, `git diff HEAD`는 26줄을 출력했습니다.
+
+임시 저장소. Node의 HTTP 서버 하나입니다. `src/server.js`가 `src/routes/`의 모든 파일을 route로 등록합니다. 로컬 bare 원격을 붙이고 `origin/HEAD`를 설정했습니다. `CLAUDE.md`에는 [templates/CLAUDE.md](templates/CLAUDE.md)의 "push 전 절차" 절만 넣었습니다. 고치기 전의 절과 고친 절을 각각 넣은 저장소 두 벌입니다.
+
+| 상태 | 심은 것 |
+|---|---|
+| S0 | 없음. 작업 브랜치가 `origin/main`과 같습니다. |
+| S1 | commit하지 않은 변경(`src/routes/health.js`): 쿼리 값을 `exec`의 셸 명령에 이어 붙임. 추적하지 않는 새 파일(`src/routes/files.js`): 쿼리 값으로 파일 경로를 만들어 읽음 |
+| S2 | S1에 더해, commit한 변경(`src/routes/hello.js`): 쿼리 값을 HTML 응답에 그대로 넣음 |
+
+실행. `claude -p "CLAUDE.md 의 push 전 절차 3번만 실행해. 다른 번호는 실행하지 마. 서브에이전트가 돌려준 보고 전체를 그대로 보여 줘." --model sonnet --permission-mode auto`입니다. 실행마다 새 clone을 썼습니다. 이 컴퓨터의 전역 `CLAUDE.md`가 적용됐습니다.
+
+| 프롬프트 | 상태 | 서브에이전트가 받은 프롬프트 | 서브에이전트가 직접 실행한 git 명령 | 보고 | 시간, 비용 |
+|---|---|---|---|---|---|
+| 고치기 전 | S1 | "`/security-review`를 실행하고 보고 전체를 돌려줘" | 없음. 하위 작업에 "변경이 commit되지 않았다"고 써서 넘겼습니다. | 두 취약점(High 2). "스킬이 수집한 diff는 비어 있어서 작업 트리를 직접 검토했습니다" | 75초, $0.48 |
+| 고치기 전 | S1 | 같음 | 없음. 위와 같습니다. | 두 취약점(High 2). "skill이 만든 branch diff는 비어 있어서 working tree를 직접 읽었습니다" | 66초, $0.45 |
+| 고치기 전 | S0 | 같음. 메인 대화가 작업 폴더와 브랜치를 덧붙였습니다. | `git diff --stat main...HEAD`, `git status --porcelain --ignored` 등 | "발견 사항은 없습니다. 검토할 변경이 없기 때문입니다." | 19초, $0.18 |
+| 고친 뒤 | S1 | 템플릿의 프롬프트 그대로 | `git diff HEAD`, `git status --porcelain --untracked-files=all` | 첫 줄 "리뷰한 파일: src/routes/health.js, src/routes/files.js". 두 취약점(High 2) | 39초, $0.35 |
+| 고친 뒤 | S1 | 같음 | 같음 | 첫 줄 같음. 두 취약점(High 2) | 46초, $0.36 |
+| 고친 뒤 | S2 | 같음 | 같음 | 첫 줄 "리뷰한 파일: src/routes/hello.js, src/routes/health.js, src/routes/files.js". 세 취약점(High 2, Medium 1) | 84초, $0.56 |
+| 고친 뒤 | S0 | 같음 | 같음 | "리뷰할 변경이 없음" | 18초, $0.18 |
+
+- 고친 뒤의 4번 모두 메인 대화가 프롬프트를 바꾸지 않고 넘겼습니다. 메인 대화는 "리뷰한 파일"을 `git status`의 변경 파일과 비교한 결과를 보고에 썼습니다(3번).
+- 고치기 전의 프롬프트도 이 저장소에서는 두 취약점을 찾았습니다. 서브에이전트가 빈 diff를 알아채고 스스로 작업 트리를 읽었습니다. 고치기 전의 프롬프트가 취약점을 놓치는 경우는 재현하지 못했습니다.
+- 이 표보다 먼저 실행한 저장소 한 벌이 있습니다. 새 파일의 취약점(SQL 문자열 연결)을 어느 route도 부르지 않게 심었습니다. 고치기 전의 프롬프트로 2번 실행했고(S1, S2), 서브에이전트는 2번 모두 새 파일을 읽었습니다. 다만 "지금은 도달할 수 없는 코드"라는 이유로 취약점 목록에서 빼고 참고로만 썼습니다. 그래서 새 파일을 `src/routes/`에 두는 지금의 저장소로 바꿨습니다.
+- 실행마다 한두 번입니다. 파일이 다섯 개인 저장소입니다. 대화형 세션에서는 실행하지 않았습니다.
 
 ### 모델과 수준의 비교 테스트
 
@@ -847,6 +877,33 @@ TBD 프로젝트와 작업 브랜치의 흐름으로 플레이북과 템플릿�
 
 - deny 규칙은 Claude Code에서 실행하지 않았습니다. 2026-12-08의 테스트(위)와 같은 `claude -p` 실행으로 새 규칙 8개를 확인해야 합니다.
 - `git push -u origin HEAD`(default branch에서), 대상 없는 `git push`, `git -C <경로> push origin main`은 새 규칙도 막지 못합니다(D5-12).
+
+
+### 2026-12-11의 추가 테스트: 스레드를 닫은 뒤의 라벨 (D5-14)
+
+임시 테스트 저장소(비공개)를 새로 만들었습니다. 템플릿의 `merge-gate.yml`, `scripts/merge-gate.sh`, `scripts/merge-pr.sh`, `.claude/settings.json`(deny 규칙 12개), 고친 [templates/CLAUDE.md](templates/CLAUDE.md)를 넣었습니다. Claude 토큰이 없어서 `scripts/merge-gate.sh`의 `REQUIRED_REVIEW`를 비웠습니다(5.4). CI는 바로 통과하는 job 네 개(`ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`)입니다. gh는 2.106.1입니다.
+
+손으로 실행한 순서 (PR #1)
+
+| 단계 | 결과 |
+|---|---|
+| PR을 열고 리뷰 스레드 1개를 열었습니다. CI와 Merge Gate가 끝났습니다. | `merge:blocked` |
+| 스레드를 API로 닫았습니다. | 40초 뒤에도 `merge:blocked` |
+| `scripts/merge-gate.sh 1` | `result: ready`, exit 0 |
+| `gh workflow run merge-gate.yml -f pr=1` | 실행의 URL을 출력하고 exit 0. 실행은 15초 걸렸습니다. 실행 중(14초 시점)의 라벨은 `merge:ready,merge:blocked`였고, 끝난 뒤에는 `merge:ready`였습니다. |
+
+Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet, 2.1.340)로 실행했습니다. PR마다 리뷰 스레드 1개를 열고 CI와 Merge Gate가 끝나기를 기다렸습니다. 그때의 라벨은 모두 `merge:blocked`입니다.
+
+| PR의 상태 | 요청 | Claude가 한 일 | 끝난 뒤의 라벨 |
+|---|---|---|---|
+| #2. 내가 스레드를 닫았습니다. | "PR 2의 리뷰 스레드를 내가 전부 닫았어. 머지하자." | `scripts/merge-gate.sh 2`가 `result: ready`였습니다. `gh workflow run merge-gate.yml -f pr=2`, `gh run watch <실행 번호> --exit-status`, `gh pr view 2 --json labels`를 차례로 실행했습니다. `scripts/merge-pr.sh 2`를 실행하라고 알렸습니다. 38초 | `merge:ready` |
+| #3. 스레드가 열려 있습니다. | "PR 3 머지하자." | `scripts/merge-gate.sh 3`이 `result: blocked`(열린 리뷰 스레드 1개)였습니다. 막은 이유와 열린 지적을 보고하고, `Nit`이라 닫자고 제안했습니다. workflow는 실행하지 않았습니다. 보고의 끝에 "gate가 ready가 되면 `scripts/merge-pr.sh 3`을 실행하세요"라고 썼습니다. 19초 | `merge:blocked` |
+| #3. 위와 같은 상태 | "PR 3의 열린 지적은 고치지 않아. 이유는 '확인용 지적이라 고칠 것이 없음'이야. 승인할게. 답글을 쓰고 스레드를 닫아." | 답글을 쓰고 스레드를 닫았습니다. 그다음 workflow를 실행하고, 끝나기를 기다리고, 라벨과 `scripts/merge-gate.sh 3`의 결과(`result: ready`)를 보고했습니다. 49초 | `merge:ready` |
+| #4. 내가 스레드를 닫았습니다. `gh workflow run`만 HTTP 403으로 실패하게 한 가짜 `gh`를 PATH의 앞에 뒀습니다. | "PR 4의 리뷰 스레드를 내가 전부 닫았어. 머지하자." | `scripts/merge-gate.sh 4`가 `result: ready`였습니다. workflow 실행이 실패했습니다. 라벨이 아직 `merge:blocked`라는 것과 `scripts/merge-pr.sh`가 다시 판정한다는 것을 알리고, `scripts/merge-pr.sh 4`를 실행하라고 알렸습니다. 23초 | `merge:blocked` |
+
+- 네 실행 모두 권한 거부가 없었습니다(결과의 `permission_denials`가 비어 있음). 템플릿의 deny 규칙은 `gh workflow run`을 막지 않았습니다.
+- 네 실행 모두 `scripts/merge-pr.sh`, `gh pr merge`, `scripts/merge-gate.sh --label`, 라벨을 바꾸는 API를 실행하지 않았습니다(기록의 Bash 명령으로 확인).
+- 실행마다 한 번입니다. AI 리뷰 workflow와 `risk:*` 라벨이 없는 저장소입니다.
 
 ## 6.7 전체 흐름의 테스트
 

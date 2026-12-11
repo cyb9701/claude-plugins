@@ -85,6 +85,7 @@ disable-model-invocation: true
 - 설정 PR에서는 `risk`, `security-review`, Merge Gate의 `label` check가 실패한다. 리뷰 workflow와 `merge-gate.yml`이 default branch에 아직 없기 때문이다(5.3의 "PR에서 AI 리뷰가 실행되지 않는 경우"). CI 4개는 이 PR에서 실행된다. 사람은 ①에서 diff를 읽었으므로 `--reviewed-by-me`로 merge한다.
 - 브랜치는 준비의 5번에서 지금 checkout에 `git switch --no-track -c chore/code-review-layers origin/<default branch>`로 만든다. 새 worktree를 만들지 않는다. 새 worktree에는 gitignore된 파일(`.env` 등)이 없어서 `verify`가 앱을 띄우지 못한다. 실제 실행에서 이 파일 때문에 사용자에게 네 번 요청했다. `--no-track`을 쓰는 이유: 없으면 `origin/<default branch>`가 upstream이 되어 `git pull`이 default branch를 가져온다.
 - 설정 PR의 push에는 프로젝트 `CLAUDE.md`의 "push 전 절차"를 실행하지 않는다. 이 PR의 검토는 ①의 사람 검토이고, commit에 `Skipped-Verification`을 남겼다. `/simplify` 같은 명령이 승인받은 파일을 바꾸지 않게 하기 위해서다. 확인용 PR은 그 절차를 따른다.
+- 템플릿을 새 판으로 바꾸는 PR(아래 "이미 설정된 저장소")의 push에도 "push 전 절차"를 실행하지 않는다. 이유는 설정 PR과 같다. 사용자가 파일마다 diff를 승인했다. `/simplify`가 승인받은 파일을 바꾸면 preflight가 그 파일을 템플릿과 "다름"으로 본다. commit 메시지 끝에 `Skipped-Verification: <이유>`를 쓴다. 이 규칙은 템플릿의 파일만 넣은 PR에 적용한다. 템플릿이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 다른 PR로 나누고, 그 PR은 "push 전 절차"를 따른다.
 - Claude는 작업 브랜치만 push한다(`git push -u origin chore/code-review-layers`, 확인용 브랜치). default branch로는 push하지 않는다. 규칙이 놓치는 형태(대상 없는 `git push`)로도 하지 않는다(D5-12).
 - 확인에서 설정을 고쳐야 하면 새 브랜치에서 PR로 넣는다. 리뷰 workflow를 고치는 PR은 AI 리뷰를 받지 못한다. 사용자가 diff를 읽고 `--reviewed-by-me`로 merge한다(5.3).
 - 설정 파일이 아닌 파일(앱 코드, 테스트)은 사용자가 그 diff를 읽고 승인한 뒤에만 commit한다. ① 승인은 설정 파일에 대한 승인이다. 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 자세한 것은 아래 "PR 확인"에 있다.
@@ -301,7 +302,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 - 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번). "보안 리뷰" 요약 댓글이 달린다.
 - 16번: `risk:low`와 `merge:ready` 라벨이 붙는다(5.4의 5번). Claude는 `scripts/merge-gate.sh <번호>`로 상태만 본다. 라벨을 붙이거나 떼지 않는다.
 - 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. 로그에 인증 오류 문구가 없고 `structured_output` 오류만 있으면 구독 사용량 한도일 수 있다. 사용자에게 한도에 닿았는지 묻는다. 한도면 secret을 다시 넣지 않고, 풀린 뒤에 실패한 job을 다시 실행한다(5.3). secret을 다시 넣어야 하면 `put-token.sh` 명령만 다시 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
-- 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번).
+- 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번). 마지막 스레드를 닫은 뒤에는 `gh workflow run merge-gate.yml -f pr=<번호>`로 Merge Gate workflow를 실행하고, 라벨이 `merge:ready`로 바뀐 것을 확인한다(5.2의 "스레드를 닫은 뒤의 라벨"). 스레드를 닫아도 라벨은 스스로 바뀌지 않는다. `scripts/merge-gate.sh <번호> --label`은 실행하지 않는다.
 - 확인을 통과시키려고 설정 파일이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 commit하기 전에 멈춘다. 실패의 원인과 diff를 보여 주고 AskUserQuestion으로 승인을 받는다. 선택지는 "이 diff로 고친다", "다른 방법", "이 PR에서 고치지 않는다"다. ① 승인은 설정 파일만 다룬다. 앱 코드의 변경은 따로 승인받는다.
   - 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 사용자가 직접 고른 답만 승인으로 본다.
   - 설정 PR(①)은 AI 리뷰 없이 merge된다(D5-7). 그 PR에 얹은 앱 코드도 AI 리뷰를 받지 못한다. 설정 PR에서 묻는 질문에는 이 사실을 쓴다. 확인용 PR의 앱 코드는 AI 리뷰를 받는다.
@@ -309,7 +310,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 
 ### ③ merge
 
-`section.sh 5.3`의 "동작 순서"와 "예외"를 읽는다. 사용자에게 아래를 한 메시지로 알린다.
+`section.sh 5.3`의 "동작 순서"와 "예외"를 읽는다. 먼저 `scripts/merge-gate.sh <번호>`의 출력이 `result: ready`이고 라벨이 `merge:ready`인지 확인한다. `result: ready`인데 라벨이 `merge:blocked`이면 Merge Gate workflow를 실행해서 라벨을 맞춘다(프로젝트 `CLAUDE.md`의 "PR 작성" 절, 5.2의 "스레드를 닫은 뒤의 라벨"). 사용자가 merge 명령을 받을 때 라벨이 `merge:ready`여야 한다. 그다음 사용자에게 아래를 한 메시지로 알린다.
 
 - PR의 URL. 본문의 네 항목을 읽으라고 쓴다(2.4의 6번).
 - 터미널에서 실행할 명령: `cd <프로젝트 절대 경로> && scripts/merge-pr.sh <번호>`. 이 등급(`risk:low`)에서 스크립트가 무엇을 묻는지 함께 쓴다. Claude Code 밖의 터미널 창에서 실행하라고 쓴다. Claude Code의 `!` 입력으로 실행하면 터미널이 없어서 스크립트가 merge를 거부한다(2026-12-10 실행).
@@ -364,4 +365,4 @@ preflight를 다시 실행하고 아래를 보고한다.
 
 - **이어서 설정**: preflight가 끝나지 않은 번호를 알려 준다. 그 번호부터 한다.
 - **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`, `scripts/commit-gate-test.sh`, 있으면 `scripts/push-guard-test.sh`를 실행한다. 고치지 않고 보고한다.
-- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 예: push 전 절차 3번이 서브에이전트 실행이 아니면 7번 확인에서 세션이 멈춘다(1.4). 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`.
+- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 예: push 전 절차 3번이 서브에이전트 실행이 아니면 7번 확인에서 세션이 멈춘다(1.4). 3번의 프롬프트가 commit하지 않은 변경과 새 파일을 읽게 하지 않으면 보안 리뷰가 빈 diff를 볼 수 있다(D1-27). "PR 작성" 절에 "라벨 맞추기"가 없으면 스레드를 닫은 PR이 `merge:blocked`로 남는다(D5-14). 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`. 바꾼 파일은 새 작업 브랜치에서 PR 하나로 넣는다. default branch에 직접 commit하지 않는다. 이 PR의 commit과 push는 위 "commit과 push"를 따른다. 승인받은 파일만 stage하고, "push 전 절차"는 실행하지 않는다. 리뷰 workflow 파일을 바꾼 PR은 AI 리뷰를 받지 못한다. 사용자가 `--reviewed-by-me`로 merge한다(5.3). 그 밖의 PR은 계층 2–5를 그대로 거치고, 사용자가 `scripts/merge-pr.sh <번호>`로 merge한다.

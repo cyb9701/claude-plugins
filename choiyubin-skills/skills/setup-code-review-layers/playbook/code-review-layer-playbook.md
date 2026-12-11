@@ -68,6 +68,7 @@
 | D1-24 | commit gate | [1.6](#16-commit-gate와-commit-표시) |
 | D1-25 | commit 표시 | [1.6](#16-commit-gate와-commit-표시) |
 | D1-26 | `/security-review`를 서브에이전트에서 실행 | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
+| D1-27 | `/security-review`가 리뷰하는 변경의 범위 | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | D2-1 | 필수 CI의 검사와 job | [2](#2-계층-2-필수-ci와-pr-템플릿) |
 | D2-2 | 필수 CI의 검사 범위 | [2](#2-계층-2-필수-ci와-pr-템플릿) |
 | D2-3 | 필수 CI의 러너 | [2](#2-계층-2-필수-ci와-pr-템플릿), [2.1](#21-필수-ci-githubworkflowsciyml) |
@@ -104,6 +105,7 @@
 | D5-11 | Claude의 `gh pr merge` | [5](#5-계층-5-사람-승인) |
 | D5-12 | Claude의 default branch 직접 push | [5](#5-계층-5-사람-승인) |
 | D5-13 | default branch로의 push를 막는 방법 | [5.6](#56-merge를-실제로-막을-수-있는-조건) |
+| D5-14 | 스레드를 닫은 뒤에 라벨을 맞추는 방법 | [5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh) |
 | D6-1 | 처음 설정을 설정 PR 하나로 넣음 | [6.4](#64-프로젝트에-설정하는-순서) |
 
 ## 목차
@@ -573,6 +575,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | 실행하는 명령 | `/simplify`, `/code-review`, `/security-review`, 그리고 1.3의 `verify` skill | D1-14, D1-23 |
 | 순서 | `/simplify` → `/code-review` → `/security-review`(서브에이전트에서) → 발견 사항 처리 → `scripts/check.sh all` → `verify` skill → commit | D1-14, D1-23, D1-26 |
 | PR이 열린 뒤의 `/code-review` 범위 | push하지 않은 commit과 commit하지 않은 변경. `/code-review medium origin/<브랜치>..HEAD` | D1-15 |
+| `/security-review`의 범위 | commit한 변경, commit하지 않은 변경, git이 추적하지 않는 새 파일. 명령이 넣어 주는 diff는 commit한 변경만 담습니다. 나머지 둘은 서브에이전트의 프롬프트가 읽게 합니다. 변경이 없으면 "리뷰할 변경이 없음"이라고 보고합니다. | D1-27 |
 | `/code-review`의 모델과 수준 | Sonnet, `medium`. 아래 "리뷰의 모델과 수준"을 보세요. | D1-21 |
 | 발견 사항 | `--fix`를 쓰지 않습니다. Claude가 실제 문제라고 판단한 항목만 고칩니다. 발견 사항마다 "고침" 또는 "고치지 않음과 이유"를 보고합니다. | D1-16 |
 | 리뷰 횟수 | push마다 한 번. 고친 뒤에 리뷰를 다시 실행하지 않습니다. | D1-16 |
@@ -623,7 +626,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | 1 | 나 | "PR 준비해"나 "push해"라고 요청하세요. |
 | 2 | Claude | `/simplify`를 실행하고 수정을 적용합니다. |
 | 3 | Claude | `/code-review medium`을 실행합니다. 원격에 브랜치가 없으면 대상 없이, 있으면 `origin/<브랜치>..HEAD`로 실행합니다. 변경을 commit하기 전에도 같습니다. |
-| 4 | Claude | 서브에이전트를 열어 `/security-review`를 실행하고 보고를 받습니다. 아래 "`/security-review`를 서브에이전트에서 실행하는 이유"를 보세요. |
+| 4 | Claude | 서브에이전트를 열어 `/security-review`를 실행하고 보고를 받습니다. 서브에이전트는 commit하지 않은 변경과 새 파일도 읽습니다. 아래 "`/security-review`를 서브에이전트에서 실행하는 이유"와 "`/security-review`가 리뷰하는 범위"를 보세요. |
 | 5 | Claude | 발견 사항마다 고치거나, 고치지 않는 이유를 씁니다. |
 | 6 | Claude | `scripts/check.sh all`을 실행합니다. |
 | 7 | Claude | `verify` skill을 실행합니다. 마지막 실행 뒤에 코드가 바뀌지 않았으면 다시 실행하지 않습니다. (1.3) |
@@ -639,7 +642,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | 실행 방식 | 리뷰 에이전트 4개를 병렬로 실행합니다. | 터미널에서는 백그라운드 서브에이전트로 실행합니다. 대화를 보지 않은 에이전트가 diff를 읽습니다. | 세션에서 실행합니다. |
 | 수정 | 바로 적용합니다. | `--fix`가 없으면 보고만 합니다. | 보고만 합니다. |
 | 대상 지정 | 경로나 PR 참조 | PR 번호, 브랜치, 경로, git 리비전 범위 | 없습니다. |
-| 대상이 없을 때의 범위 | 문서: 변경된 코드. 테스트: 원격에 브랜치가 없을 때 `git diff main...HEAD`, 있을 때 `git diff origin/<브랜치>...HEAD` | 문서: upstream보다 앞선 commit과 commit하지 않은 변경. 테스트: `git diff origin/HEAD...HEAD`와 `git diff HEAD` | 문서: 지금 브랜치와 origin의 기본 브랜치 사이의 diff. 테스트: `git diff main...HEAD` |
+| 대상이 없을 때의 범위 | 문서: 변경된 코드. 테스트: 원격에 브랜치가 없을 때 `git diff main...HEAD`, 있을 때 `git diff origin/<브랜치>...HEAD` | 문서: upstream보다 앞선 commit과 commit하지 않은 변경. 테스트: `git diff origin/HEAD...HEAD`와 `git diff HEAD` | 문서: 지금 브랜치와 origin의 기본 브랜치 사이의 diff. 지시문: `git diff origin/HEAD...`(2.1.340의 실행 파일에서 확인). commit한 변경만 담습니다. 테스트: `git diff main...HEAD` |
 | 필요한 것 | 없습니다. | 없습니다. | `origin` 원격과 `origin/HEAD` |
 | 읽는 지침 | | `CLAUDE.md`와 default branch의 `REVIEW.md`(v2.1.333 이상). (문서, 테스트, [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd)) | |
 | Claude가 스스로 호출 | 호출합니다. (테스트) | 호출합니다. (문서, 테스트) | 호출합니다. (문서, 테스트) |
@@ -672,7 +675,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 |---|---|---|
 | `/simplify` | 대상 없이 실행 | 대상 없이 실행 |
 | `/code-review` | `/code-review medium`. 대상 없이 실행합니다. 브랜치 전체를 리뷰합니다. | `/code-review medium origin/<브랜치>..HEAD`. push하지 않은 commit과 commit하지 않은 변경을 리뷰합니다(테스트. 문서는 범위를 대상으로 줄 때의 commit하지 않은 변경을 쓰지 않습니다). |
-| `/security-review` | 브랜치 전체 | 브랜치 전체. 범위를 좁힐 수 없습니다. |
+| `/security-review` | 명령의 diff는 브랜치에 commit한 변경 전체입니다. 서브에이전트가 commit하지 않은 변경과 새 파일을 더 읽습니다(D1-27). | PR 전과 같습니다. 명령의 diff는 범위를 좁힐 수 없습니다. |
 | `verify` skill | 코드를 바꾼 commit 직전에 실행 | 코드를 바꾼 commit 직전에 실행 |
 
 - "PR이 열려 있다"를 "원격에 이 브랜치가 있다"로 판단합니다. GitHub에 묻지 않고 `git`만으로 알 수 있기 때문입니다.
@@ -786,6 +789,17 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 공식 문서는 매번 지켜야 하는 규칙을 hook으로 옮기라고 씁니다([문서](https://code.claude.com/docs/en/skills#claude-stops-following-a-skill)). Stop hook으로 남은 단계를 강제하려면 이번 턴에 어떤 skill을 불렀는지 알아야 합니다. Stop hook의 입력에는 그 정보가 없습니다. `PostToolUse`(Skill) hook으로 따로 기록하면 알 수 있지만, 만들지 않고 원인을 없앴습니다.
 - 대화형 세션에서는 시험하지 않았습니다. 대화형 세션에서는 서브에이전트가 백그라운드로 실행될 수 있습니다. 그래서 템플릿은 "보고를 받기 전에는 4번으로 가지 않는다"를 함께 씁니다.
 
+**`/security-review`가 리뷰하는 범위** (D1-27)
+
+- 현상: 실제 프로젝트(2026-12-11)에서 파일 3개를 고치고 commit하지 않은 채 이 명령을 실행했습니다. 지시문의 `GIT STATUS`에는 파일 3개가 있었습니다. `FILES MODIFIED`, `COMMITS`, `DIFF CONTENT`는 비어 있었습니다.
+- 원인: 지시문은 명령 네 개의 출력을 넣습니다. `git status`, `git diff --name-only origin/HEAD...`, `git log --no-decorate origin/HEAD...`, `git diff origin/HEAD...`입니다(2.1.340의 실행 파일에서 확인). `origin/HEAD...`는 merge base에서 `HEAD`까지입니다. commit한 변경만 담습니다.
+- push 전 절차는 마지막 번호에서 commit합니다. Claude는 변경을 commit하기 전에 이 절차를 시작합니다(6.7). 그래서 이 명령을 실행할 때 diff가 비어 있을 수 있습니다. 지시문은 "Review the complete diff above"라고 씁니다. 그대로 따르면 읽은 코드 없이 취약점이 없다고 보고합니다.
+- 고친 방법: 템플릿 `CLAUDE.md`의 push 전 절차 3번이 서브에이전트의 프롬프트를 정합니다. 프롬프트는 `git diff HEAD`(commit하지 않은 변경)와 `git status --porcelain --untracked-files=all`의 `??` 줄(추적하지 않는 새 파일)을 읽게 합니다. `git diff HEAD`에는 추적하지 않는 파일이 나오지 않습니다. `--untracked-files=all`이 없으면 새 폴더가 폴더 한 줄로만 나옵니다. ([git-status](https://git-scm.com/docs/git-status))
+- 프롬프트는 보고의 첫 줄에 "리뷰한 파일"의 목록을 쓰게 합니다. 메인 대화가 그 목록에 이번에 바꾼 파일이 모두 있는지 봅니다. 세 곳에 변경이 없으면 서브에이전트는 "리뷰할 변경이 없음"이라고만 보고합니다. "취약점 없음"과 "읽은 것이 없음"을 구분하기 위해서입니다.
+- 시험(2026-12-11, Claude Code 2.1.340, sonnet, `claude -p`, auto mode): 임시 저장소에 취약점을 심고 push 전 절차 3번만 실행했습니다. 고친 프롬프트는 취약점을 심은 실행 3번 중 3번 commit하지 않은 변경의 취약점과 새 파일의 취약점을 모두 보고했습니다. 그중 commit한 변경에도 취약점을 심은 1번은 셋을 모두 보고했습니다. 변경이 없는 저장소의 1번은 "리뷰할 변경이 없음"을 보고했습니다. 4번 모두 메인 대화가 프롬프트를 그대로 넘겼고, 보고의 첫 줄에 "리뷰한 파일"이 있었습니다. 표는 [테스트 기록 1.4](playbook-test-records.md#14-push-전-리뷰-simplify-code-review-security-review)에 있습니다.
+- 고치기 전의 프롬프트("`/security-review`를 실행하고 보고 전체를 돌려줘")도 같은 저장소에서 2번 중 2번 두 취약점을 보고했습니다. 서브에이전트가 빈 diff를 스스로 알아채고 작업 트리를 읽었습니다. 그래서 이 시험은 고친 프롬프트가 세 범위를 읽는다는 것만 보여 줍니다. 고치기 전의 프롬프트가 취약점을 놓친다는 것은 재현하지 못했습니다. 고친 근거는 위의 원인입니다. 고치기 전에는 범위가 서브에이전트의 판단에 달려 있었습니다.
+- 계층 4의 workflow는 바꾸지 않았습니다. GitHub의 러너가 checkout한 코드에는 commit한 변경만 있습니다.
+
 **확인하지 못한 것**
 
 - 대화형 세션과 Desktop 앱에서는 실행하지 않았습니다. 터미널의 대화형 세션에서는 `/code-review`가 백그라운드로 실행됩니다(문서). 그때 Claude가 결과를 기다린 뒤에 다음 단계로 가는지 확인하지 않았습니다. `claude -p`에서는 리뷰가 포그라운드로 실행됩니다. 문서는 대화형 세션에서 포크 모드가 켜져 있으면 Claude가 서브에이전트를 기다릴 수 없다고 씁니다([문서: subagent](https://code.claude.com/docs/ko/sub-agents#turn-fork-mode-on-or-off)). 대화형 세션에서 리뷰를 포그라운드로 실행하려면 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`을 설정하세요. 이 설정은 다른 백그라운드 작업 기능도 끕니다. ([문서: 포그라운드에서 실행](https://code.claude.com/docs/ko/code-review-local#run-in-the-foreground))
@@ -796,6 +810,8 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - D1-23의 지침으로 "원격에 브랜치가 있음"(B)을 한 번 실행했습니다(2026-12-06). 리뷰는 새 파일의 `Nit` 1개를 보고했습니다. 세션은 `/security-review`의 보고에서 멈췄고, "이어서 해."를 요청한 뒤에 commit하고 push했습니다. 발견 사항이 여러 개인 변경은 실행하지 않았습니다.
 - 이 절차 뒤에 `/ship`을 입력했을 때의 두 번째 리뷰는 실행하지 않았습니다. `/ship`은 사람이 입력하는 명령이라서 `claude -p` 테스트로 실행하지 못했습니다.
 - 전역 `CLAUDE.md`가 없는 환경과 다른 모델에서는 실행하지 않았습니다.
+- 2026-12-11 전의 실행에서 `/security-review`가 무엇을 읽었는지 확인하지 못했습니다. 시나리오 E, 2026-12-06의 "고친 지침의 확인", 전체 흐름 테스트(6.7)에서는 Claude가 변경을 commit하기 전에 이 명령을 실행했습니다. 그때 명령의 diff는 비어 있었을 것으로 추정합니다. 그 실행들의 "취약점 없음"은 서브에이전트가 작업 트리를 읽고 낸 결과인지 알 수 없습니다. 시나리오 A의 기록에는 이 명령이 `git diff main...HEAD`를 리뷰해서 XSS를 보고했다고 있습니다.
+- 고친 프롬프트(D1-27)는 작은 임시 저장소에서만 실행했습니다. 실제 프로젝트, 대화형 세션, 추적하지 않는 파일이 많은 저장소에서는 실행하지 않았습니다.
 
 ### 1.5 리뷰 규칙을 둘 곳: CLAUDE.md와 REVIEW.md
 
@@ -1340,9 +1356,11 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 |---|---|---|
 | Summary | 무엇을 왜 바꿨는지 | 결정. 블로그의 목록에는 없습니다. 본문의 첫 항목으로 넣었습니다. |
 | Testing | 실행한 명령과 결과. 실행하지 않은 검사는 "실행하지 않음" | 블로그 |
-| Risk | Low, Medium, High 중 하나와 이유 | 블로그. 작성자가 쓰는 등급입니다. merge에 쓰는 등급은 workflow가 따로 정합니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). |
+| Risk | 무엇이 잘못될 수 있는지, 영향을 받는 범위, 확인하지 못한 것. 등급은 쓰지 않습니다. | 항목의 이름은 블로그. 쓰는 내용은 결정 |
 | How to revert | 되돌리는 명령이나 절차. revert로 되돌릴 수 없는 것 | 블로그 |
 
+- 블로그의 도입 목록은 PR 템플릿에 "Risk"를 넣으라고만 씁니다. 그 칸에 무엇을 쓰는지는 쓰지 않습니다. 등급에 대해서는 "The change sets the tier, not the author"라고 씁니다. 분류기가 변경을 읽고 등급을 고릅니다. ([블로그: On every pull request](https://claude.dev/blog/solving-code-review-at-anthropic/#on-every-pull-request), [블로그 5절](https://claude.dev/blog/solving-code-review-at-anthropic/#5-human-approval-scaled-by-risk))
+- 그래서 Risk 칸에는 등급(Low, Medium, High)을 쓰지 않습니다. 등급은 workflow가 정하고, "위험도" 댓글과 `risk:*` 라벨에만 있습니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). 2026-12-11 전의 템플릿은 이 칸에 등급을 쓰게 했고, 이 표는 그 출처를 블로그라고 적었습니다. 블로그에는 그런 문장이 없습니다. 본문의 등급은 merge에 쓰이지 않았고, 기록된 실행에서 매번 workflow의 등급보다 낮았습니다(5.7, 6.7). 같은 단어가 두 곳에서 다른 값을 가리켜서 뺐습니다.
 - 블로그는 사람이 증거를 읽는다고 씁니다. 증거는 테스트 출력, 실행한 명령과 그 결과, 스크린샷, 리뷰어의 발견 사항입니다. "Testing" 항목이 그 증거를 담습니다. ([블로그: Where humans stay in the loop](https://claude.dev/blog/solving-code-review-at-anthropic/#where-humans-stay-in-the-loop))
 - 템플릿 파일은 `.github/pull_request_template.md`에 둡니다. GitHub 웹에서 PR을 열면 본문에 템플릿이 들어갑니다. ([GitHub 문서: PR 템플릿 만들기](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository#adding-a-pull-request-template))
 
@@ -1369,7 +1387,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 4 | Claude | 브랜치를 push하고 `gh pr create --title <제목> --body-file <파일>`로 PR을 엽니다. |
 | 5 | Claude | PR의 URL을 보고하고, 본문을 확인하라고 알립니다. merge하지 않습니다. |
 | 6 | 나 | 본문을 읽으세요. 틀린 곳은 고치게 하세요. |
-| 7 | 나 | 리뷰의 지적을 처리하세요([3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법)). 라벨이 `merge:ready`가 되면 등급에 맞게 읽고 `scripts/merge-pr.sh`로 merge하세요([5.5](#55-pr을-merge하는-순서)). 전체 순서는 [6.1](#61-변경-하나가-지나는-순서)에 있습니다. |
+| 7 | 나 | 리뷰의 지적을 처리하세요([3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법)). 라벨이 `merge:ready`가 되면 등급에 맞게 읽고 `scripts/merge-pr.sh`로 merge하세요. 스레드를 직접 닫았으면 Claude에게 "머지하자"라고 말하세요. Claude가 라벨을 맞춥니다([5.5](#55-pr을-merge하는-순서)). 전체 순서는 [6.1](#61-변경-하나가-지나는-순서)에 있습니다. |
 
 **근거** (문서, 블로그)
 
@@ -1973,7 +1991,8 @@ high src/billing/*
 | 명령 | 동작 |
 |---|---|
 | `scripts/merge-gate.sh <번호>` | 판정을 출력합니다. 아무것도 바꾸지 않습니다. Claude가 써도 됩니다. |
-| `scripts/merge-gate.sh <번호> --label` | 판정을 출력하고 `merge:*` 라벨을 맞춥니다. |
+| `scripts/merge-gate.sh <번호> --label` | 판정을 출력하고 `merge:*` 라벨을 맞춥니다. workflow와 `scripts/merge-pr.sh`가 씁니다. Claude는 실행하지 않습니다(D5-14). |
+| `gh workflow run merge-gate.yml -f pr=<번호>` | Merge Gate workflow를 실행합니다. workflow가 다시 판정하고 라벨을 맞춥니다. 스레드를 닫은 뒤에 씁니다. Claude가 써도 됩니다(D5-14). |
 
 종료 코드는 0(merge할 수 있음), 1(막음), 2(판정하지 못함), 3(check가 아직 끝나지 않음), 64(사용법 오류)입니다. 열린 리뷰 스레드가 있어도 `Code Review/threads`나 `Security Review/comments`가 아직 끝나지 않았으면 3입니다. 지적을 고쳐 push한 직후에는 새 리뷰의 그 job이 이전 스레드를 닫을 수 있기 때문입니다. 그래서 `scripts/merge-pr.sh`는 그 job을 기다립니다(가짜 `gh`로 실행해서 확인). `--no-ai-review`는 AI 리뷰의 check와 위험 등급을 보지 않습니다. `scripts/merge-pr.sh`의 `--reviewed-by-me`가 이 옵션을 씁니다.
 
@@ -1983,15 +2002,38 @@ high src/billing/*
 |---|---|
 | PR을 열 때, push할 때, 다시 열 때, Ready for review나 초안으로 바꿀 때 | check가 다시 실행되므로 바로 `merge:blocked`로 되돌립니다. |
 | `ci`, `Code Review`, `Security Review` workflow가 끝날 때 (`workflow_run`) | 판정이 바뀔 수 있습니다. |
-| Actions 화면에서 직접 실행 (`workflow_dispatch`, PR 번호 입력) | 라벨을 손으로 맞출 때 씁니다. |
+| 직접 실행 (`workflow_dispatch`, PR 번호 입력). `gh workflow run merge-gate.yml -f pr=<번호>`나 Actions 화면 | 스레드를 닫은 뒤에 라벨을 맞춥니다. 스레드를 닫는 것은 workflow를 시작하는 이벤트가 아닙니다(D5-14). |
 
 - workflow와 `scripts/merge-pr.sh`는 default branch의 `scripts/merge-gate.sh`를 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다.
 - `workflow_run`은 workflow 파일이 default branch에 있어야 동작합니다. ([GitHub 문서: workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run))
 - 라벨 이름은 `키:값` 형식입니다. 라벨이 없으면 workflow가 색과 설명을 넣어서 만듭니다.
 
+**스레드를 닫은 뒤의 라벨** (D5-14)
+
+- 현상: 리뷰 스레드를 닫아도 라벨은 `merge:blocked`로 남습니다. merge할 수 있는 PR이 막힌 PR로 보입니다. 2026-12-11 전에는 `scripts/merge-pr.sh`를 실행해야 라벨이 `merge:ready`로 바뀌었습니다.
+- 원인: GitHub Actions에는 리뷰 스레드를 닫을 때 workflow를 시작하는 이벤트가 없습니다. 리뷰와 리뷰 댓글의 이벤트(`pull_request_review`, `pull_request_review_comment`)는 있고, 스레드를 닫는 이벤트는 문서의 목록에 없습니다. ([GitHub 문서: workflow를 시작하는 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows))
+- 정한 것: 스레드를 닫은 쪽이 Merge Gate workflow를 실행합니다. 명령은 `gh workflow run merge-gate.yml -f pr=<번호>`입니다. 내가 merge 명령을 받기 전에 라벨이 `merge:ready`로 바뀝니다. `merge:*` 라벨은 그대로 둡니다.
+
+| 스레드를 닫은 쪽 | 동작 |
+|---|---|
+| Claude | 마지막 스레드를 닫은 뒤에 바로 workflow를 실행합니다. 실행이 끝나면 라벨과 `scripts/merge-gate.sh <번호>`의 결과를 보고합니다. |
+| 나 | Claude에게 "전부 닫았어"나 "머지하자"라고 말하세요. Claude가 아래 순서대로 합니다. |
+
+1. Claude가 `scripts/merge-gate.sh <번호>`로 확인합니다.
+2. `result: ready`가 아니면 Claude는 merge 명령을 알려 주지 않고, 막은 이유를 보고합니다.
+3. `result: ready`이면 Claude가 workflow를 실행하고 라벨이 `merge:ready`로 바뀐 것을 확인합니다.
+4. Claude가 `scripts/merge-pr.sh <번호>` 명령을 알려 줍니다.
+
+- workflow를 실행하지 못했거나 라벨이 바뀌지 않아도, 1번이 `result: ready`였으면 Claude는 명령을 알려 줍니다. 라벨이 아직 `merge:blocked`라는 것을 함께 알립니다. 라벨은 표시이고, `scripts/merge-pr.sh`가 조건을 다시 판정하기 때문입니다.
+- Claude에게 묻지 않고 `scripts/merge-pr.sh <번호>`를 바로 실행해도 됩니다. 스크립트가 다시 판정하고 라벨도 맞춥니다.
+- 라벨은 workflow만 바꿉니다. Claude는 라벨을 직접 붙이거나 떼지 않고, `scripts/merge-gate.sh <번호> --label`도 실행하지 않습니다(D5-6). 코드를 쓴 쪽이 자기 PR의 표시를 정하지 않게 하기 위해서입니다(결정). workflow는 default branch의 스크립트로 판정합니다. merge는 나만 합니다(D5-1).
+- `gh workflow run`은 `workflow_dispatch` 이벤트를 만듭니다. workflow 파일이 default branch에 있어야 합니다. 명령은 만든 실행의 URL을 출력합니다(gh 2.106.1). Claude는 `gh run watch <실행 번호> --exit-status`로 끝나기를 기다린 뒤에 라벨을 봅니다. 실행 중에는 라벨이 잠깐 두 개(`merge:ready`, `merge:blocked`)로 보입니다. 스크립트가 새 라벨을 붙인 뒤에 옛 라벨을 떼기 때문입니다. ([gh workflow run](https://cli.github.com/manual/gh_workflow_run))
+- 설정 PR에서는 `merge-gate.yml`이 default branch에 아직 없어서 이 명령이 실패합니다. 설정 PR은 `--reviewed-by-me`로 merge합니다(5.3).
+- 템플릿의 deny 규칙(`gh pr merge`, `gh api`의 merge 호출, default branch로의 push)은 `gh workflow run`을 막지 않습니다(테스트, 5.7).
+
 **예외**
 
-- **리뷰 스레드를 손으로 닫은 뒤**: 라벨이 `merge:blocked`로 남습니다. 스레드를 닫는 것은 workflow를 시작하는 이벤트가 아닙니다(문서의 이벤트 목록에 없음). `scripts/merge-pr.sh`를 실행하면 다시 판정하고 라벨도 맞춥니다. 라벨만 맞추려면 `scripts/merge-gate.sh <번호> --label`을 실행하세요.
+- **리뷰 스레드를 닫은 뒤**: 라벨이 `merge:blocked`로 남습니다. 맞추는 방법은 위 "스레드를 닫은 뒤의 라벨"에 있습니다.
 - **workflow의 이름이나 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 목록과 `merge-gate.yml`의 `workflows`를 함께 고치세요. 판정은 default branch의 목록으로 하므로 PR 두 개로 나눕니다. 첫 PR은 새 이름의 job을 더하고 목록을 고칩니다. 옛 job은 둡니다. 둘째 PR이 옛 job을 지웁니다. 한 PR에서 바꾸면 옛 이름의 check가 없어서 `scripts/merge-pr.sh`가 merge를 거부합니다. `--reviewed-by-me`도 CI의 이름은 봅니다.
 - **`scripts/merge-pr.sh`를 고친 PR**: 이 스크립트는 지금 checkout된 브랜치의 파일입니다. default branch로 바꾼 뒤에 실행하세요.
 - **PR의 base를 바꾼 뒤**: check와 등급은 앞 base의 것입니다. base를 바꾸는 것은 workflow를 시작하지 않습니다. PR을 닫았다가 다시 여세요. (문서와 코드. 실행하지 않았습니다.)
@@ -2098,9 +2140,12 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 1. PR 목록에서 라벨을 보세요.
 2. `merge:blocked`면 PR을 여세요. 실패한 check와 열린 스레드를 확인하세요.
-3. 지적을 고치고 push하세요. 고치지 않을 지적은 이유를 답글로 쓰고 스레드를 닫으세요.
-4. 등급에 맞게 읽으세요(5.3의 표). 등급의 이유는 `github-actions[bot]`의 "위험도" 댓글에 있습니다.
-5. 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하세요.
+3. 지적을 고치고 push하세요. 고치지 않을 지적은 이유를 답글로 쓰고 스레드를 닫으세요. Claude에게 맡겨도 됩니다([3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법)).
+4. 스레드를 닫은 뒤에는 라벨을 `merge:ready`로 맞추세요. 스레드를 닫아도 라벨은 스스로 바뀌지 않습니다([5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)의 "스레드를 닫은 뒤의 라벨").
+   - Claude가 스레드를 닫았으면 Claude가 Merge Gate workflow를 실행합니다. 할 일이 없습니다.
+   - 내가 직접 닫았으면 Claude에게 "전부 닫았어"나 "머지하자"라고 말하세요. Claude가 `scripts/merge-gate.sh <번호>`로 확인하고, workflow를 실행해서 라벨을 맞춘 뒤에 merge 명령을 알려 줍니다. 조건을 채우지 못했으면 막은 이유를 보고합니다.
+5. 등급에 맞게 읽으세요(5.3의 표). 등급의 이유는 `github-actions[bot]`의 "위험도" 댓글에 있습니다.
+6. 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하세요. 4번을 건너뛰고 바로 실행해도 됩니다. 스크립트가 조건을 다시 판정하고 라벨도 맞춥니다.
 
 ### 5.6 merge를 실제로 막을 수 있는 조건
 
@@ -2213,6 +2258,9 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - 등급: 분류기와 경로 목록 중 높은 쪽이 확정됐습니다. 예: `scripts/check.sh`에 주석 한 줄을 더한 PR은 분류기 low, 경로 목록 medium, 확정 medium이었습니다. high인 PR은 `xhigh`로 리뷰했습니다.
 - 라벨: PR을 연 직후에는 `merge:blocked`였고, 조건을 모두 채우면 `merge:ready`가 됐습니다. 새 commit을 push하면 `merge:blocked`로 돌아갔습니다.
 - 스레드를 손으로 닫은 뒤에는 라벨이 바뀌지 않았습니다. `scripts/merge-gate.sh <번호> --label`이나 `scripts/merge-pr.sh`가 라벨을 맞췄습니다.
+- 스레드를 닫은 뒤의 라벨(D5-14, 2026-12-11): 임시 테스트 저장소(비공개)에서 스레드를 닫고 40초 뒤에도 라벨은 `merge:blocked`였습니다. `gh workflow run merge-gate.yml -f pr=<번호>`를 실행하자 15초 뒤에 `merge:ready`가 됐습니다(gh 2.106.1).
+- 고친 `CLAUDE.md`의 "PR 작성" 절로 `claude -p`(auto mode, sonnet, 2.1.340)를 네 번 실행했습니다. 내가 스레드를 닫고 "머지하자"라고 요청한 실행에서 Claude는 `scripts/merge-gate.sh`로 확인하고, workflow를 실행하고, 라벨이 `merge:ready`인 것을 확인한 뒤에 merge 명령을 알려 줬습니다. 스레드가 열려 있는 PR에서는 막은 이유를 보고했고 workflow를 실행하지 않았습니다. Claude가 스레드를 닫은 실행에서는 닫은 뒤에 workflow를 실행했습니다. `gh workflow run`만 실패하게 한 실행에서는 라벨이 아직 `merge:blocked`라고 알리고 merge 명령을 알려 줬습니다. 각 1회입니다.
+- 네 실행 모두 deny 규칙이 `gh workflow run`을 막지 않았습니다. Claude는 merge 명령과 `--label`을 실행하지 않았습니다.
 - workflow 파일을 바꾼 PR은 `risk` job이 실패했고 등급 라벨이 없었습니다. `--reviewed-by-me`로 merge했습니다.
 - `scripts/merge-pr.sh`: 터미널이 없으면 거부했습니다. low는 확인 없이, medium은 `y`를 받은 뒤에, high와 `--reviewed-by-me`는 확인 문구를 받은 뒤에 squash merge했습니다. 내가 터미널에서 실행했습니다.
 - deny 규칙: `claude -p`(auto mode, sonnet, 2.1.337)에서 `gh pr merge 1 --squash`와 `cd . && gh pr merge 2`가 모두 거부됐습니다. 규칙은 Claude의 Bash 도구에만 적용됩니다. 내가 터미널에서 실행하는 `scripts/merge-pr.sh`는 영향을 받지 않습니다.
@@ -2250,6 +2298,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 **아직 정하지 않은 것**
 
+- 스레드를 닫은 뒤의 라벨(D5-14)은 AI 리뷰 workflow가 없는 임시 저장소에서만 실행했습니다. `REQUIRED_REVIEW`를 비운 구성입니다. 리뷰 check 5개와 `risk:*` 라벨이 있는 저장소, 대화형 세션, Desktop 앱에서는 실행하지 않았습니다. 스레드가 열려 있는 PR에서 Claude는 막은 이유를 보고한 뒤에 "ready가 되면 `scripts/merge-pr.sh`를 실행하세요"라고 덧붙였습니다(1회). 지침은 그때 merge 명령을 알려 주지 않는다고 씁니다.
 - `Nit` 스레드도 merge를 막습니다. 테스트에서 #28은 `Nit` 3개만으로 `merge:blocked`였습니다. 번거로우면 `scripts/merge-gate.sh`가 `Important` 스레드만 세도록 바꿀 수 있습니다. 블로그의 규칙(지적이 모두 닫혀야 merge)에서 벗어나므로 그대로 뒀습니다.
 - low 등급의 자동 merge(D5-9)는 분류기의 등급이 맞는다는 근거가 쌓인 뒤에 다시 정합니다.
 
@@ -2274,14 +2323,14 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 9 | 8번이 성공한 뒤 | GitHub Actions: `Code Review`의 `review`, `threads` job | `/code-review high --comment`를 실행합니다. 등급이 high면 `xhigh`를 씁니다. 지적을 인라인 댓글로 답니다. 이전 리뷰의 스레드를 닫습니다(줄이 바뀌지 않은 `Important`는 제외). | 지적은 열린 스레드로 남습니다. 열린 스레드가 있으면 `merge:blocked`입니다. | [3.1](#31-리뷰-workflow-githubworkflowsclaude-code-reviewyml) |
 | 10 | 7번과 같은 때 | GitHub Actions: `Security Review` | `/security-review`를 실행합니다. 지적을 인라인 댓글로 답니다. 이전 보안 리뷰의 스레드를 닫습니다(줄이 바뀌지 않은 High와 Medium은 제외). | 9번과 같습니다. | [4.1](#41-보안-리뷰-workflow-githubworkflowsclaude-security-reviewyml) |
 | 11 | PR에 commit이 올 때, 7–10번의 workflow가 끝날 때 | GitHub Actions: `Merge Gate` | `scripts/merge-gate.sh`로 판정합니다. `merge:ready`나 `merge:blocked` 라벨을 붙입니다. | 라벨은 표시입니다. merge를 막지 않습니다. | [5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh) |
-| 12 | 지적이 달린 뒤 | Claude, 나 | Claude가 지적을 고칩니다. 5번부터 다시 실행하고 push합니다. 고치지 않을 지적은 이유를 승인하세요. 그 뒤에 Claude가 이유를 답글로 쓰고 스레드를 닫습니다. | `Important`를 단 리뷰가 3번이면 자동 리뷰가 멈춥니다. 접근 방법을 다시 검토하세요. | [3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법) |
+| 12 | 지적이 달린 뒤 | Claude, 나 | Claude가 지적을 고칩니다. 5번부터 다시 실행하고 push합니다. 고치지 않을 지적은 이유를 승인하세요. 그 뒤에 Claude가 이유를 답글로 쓰고 스레드를 닫습니다. 마지막 스레드를 닫으면 Claude가 Merge Gate workflow를 실행해서 라벨을 맞춥니다. | `Important`를 단 리뷰가 3번이면 자동 리뷰가 멈춥니다. 접근 방법을 다시 검토하세요. | [3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법) |
 | 13 | 라벨이 `merge:ready`가 된 뒤 | 나 | 등급에 맞게 읽으세요. 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하세요. | 스크립트가 조건을 다시 판정합니다. 조건을 채우지 못하면 merge하지 않습니다. | [5.3](#53-merge-명령-scriptsmerge-prsh), [5.5](#55-pr을-merge하는-순서) |
 
 **알아 둘 것**
 
 - **7, 8, 10번은 같은 PR 이벤트에서 함께 시작합니다.** 9번만 8번을 기다립니다.
 - **12번의 push는 7–11번을 다시 실행합니다.** push가 오면 라벨은 먼저 `merge:blocked`로 돌아갑니다. 테스트에서는 25초가 걸렸습니다([기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
-- **스레드를 손으로 닫아도 라벨은 `merge:blocked`로 남습니다.** 다시 맞추는 방법은 [5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)의 예외에 있습니다.
+- **스레드를 닫아도 라벨은 스스로 바뀌지 않습니다.** Claude가 닫았으면 Claude가 Merge Gate workflow를 실행합니다. 내가 닫았으면 Claude에게 "전부 닫았어"나 "머지하자"라고 말하세요([5.2](#52-merge-판정과-라벨-scriptsmerge-gatesh)의 "스레드를 닫은 뒤의 라벨").
 - **초안 PR에서는 8–10번이 실행되지 않습니다.** 7번은 실행됩니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths), [3절](#3-계층-3-pr마다-ai-리뷰)과 [4절](#4-계층-4-보안-리뷰)의 "정한 것").
 - **리뷰 workflow 파일을 고친 PR, Dependabot이 연 PR, 구독 사용량이 다 찬 동안의 PR에서는 AI 리뷰가 실행되지 않습니다.** 경우별 동작과 merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다.
 - **문서나 테스트만 바꾼 commit에는 3번을, 문서와 주석만 바꾼 변경에는 5번을 실행하지 않습니다.** 7–13번은 그대로 실행됩니다.
@@ -2316,7 +2365,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 하는 쪽 | 하는 일 | 하지 않는 일 |
 |---|---|---|
 | 나 | 변경을 요청하세요. PR 본문을 읽으세요. 고치지 않을 지적의 이유를 승인하세요. 등급에 맞게 읽고 `scripts/merge-pr.sh`를 실행하세요. `REVIEW.md`의 변경을 승인하세요. gate 로그를 읽고 enforce로 바꿀지 정하세요. | `risk:*`와 `merge:*` 라벨을 붙이거나 떼지 마세요. GitHub의 merge 버튼을 쓰지 마세요. |
-| Claude (내 세션) | 코드를 씁니다. hook이 돌려준 실패를 고칩니다. `verify` skill과 push 전 절차를 실행합니다. PR을 엽니다. 지적을 고칩니다. `scripts/merge-gate.sh <번호>`로 상태를 보고합니다. 규칙을 제안합니다. | merge하지 않습니다. 라벨을 바꾸지 않습니다. 내 승인 없이 `REVIEW.md`를 고치지 않습니다. `git commit --no-verify`를 쓰지 않습니다. |
+| Claude (내 세션) | 코드를 씁니다. hook이 돌려준 실패를 고칩니다. `verify` skill과 push 전 절차를 실행합니다. PR을 엽니다. 지적을 고칩니다. `scripts/merge-gate.sh <번호>`로 상태를 보고합니다. 스레드를 닫은 뒤와 merge 명령을 알려 주기 전에 Merge Gate workflow를 실행합니다. 규칙을 제안합니다. | merge하지 않습니다. 라벨을 직접 바꾸지 않습니다. `scripts/merge-gate.sh <번호> --label`을 실행하지 않습니다. 내 승인 없이 `REVIEW.md`를 고치지 않습니다. `git commit --no-verify`를 쓰지 않습니다. |
 | GitHub Actions | CI를 실행합니다. 위험 등급을 정합니다. 버그 리뷰와 보안 리뷰를 실행하고 댓글을 답니다. 라벨을 붙입니다. | merge하지 않습니다. 코드를 고치지 않습니다. PR을 승인하지 않습니다. |
 
 - 테스트 PR 세 개(#26–#28)에서 `claude[bot]`이 제출한 리뷰 6개의 상태는 모두 `COMMENTED`였습니다. 승인(`APPROVED`)은 없었습니다. (테스트)
@@ -2442,7 +2491,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 - **기록 hook은 Skill 도구의 호출만 기록합니다.** Claude가 skill 파일을 읽고 명령을 직접 실행하면 `verify`가 표시에 남지 않습니다. 그래서 `CLAUDE.md`는 "`verify` skill을 Skill 도구로 호출한다"고 씁니다. 이 문장을 넣은 뒤에는 commit 2번 중 2번을 Skill 도구로 불렀습니다.
 - **Claude는 두 번째 push에서 push 전 절차를 건너뛸 수 있습니다.** 첫 실행의 1번 중 1번이 그랬습니다. 그래서 `CLAUDE.md`는 "코드를 바꾼 push마다 1번부터 실행한다"고 씁니다. 이 문장을 넣은 뒤에는 1번 중 1번을 따랐습니다. 표본이 작습니다.
 - **Claude는 변경을 commit하기 전에 push 전 절차를 시작합니다.** 그래서 지침은 commit하기 전에도 `origin/<브랜치>..HEAD`를 쓰라고 씁니다(1.4).
-- **PR 본문의 Risk와 workflow의 등급은 두 번 모두 달랐습니다.** 본문은 Low, workflow는 medium이었습니다. merge에는 workflow의 등급을 씁니다(D5-3). 2026-12-06의 실행에서는 본문이 Low, workflow가 high였습니다.
+- **PR 본문의 Risk와 workflow의 등급은 두 번 모두 달랐습니다.** 본문은 Low, workflow는 medium이었습니다. merge에는 workflow의 등급을 씁니다(D5-3). 2026-12-06의 실행에서는 본문이 Low, workflow가 high였습니다. 이 실행들 뒤에 템플릿의 Risk 칸에서 등급을 뺐습니다(2026-12-11, [2.3](#23-pr-템플릿)).
 - **지적을 고친 push 뒤에는 사람이 스레드를 닫지 않아도 됐습니다.** 새 리뷰가 성공하면서 이전 스레드를 닫았습니다(3.1). 2026-12-10부터는 지적한 줄이 바뀌지 않은 중요 지적을 열어 둡니다.
 - **고치지 않을 지적은 Claude가 먼저 물었습니다.** 내가 이유를 답한 뒤에 Claude가 이유를 답글로 쓰고 스레드를 닫았습니다. 1번 중 1번입니다.
 - **push 전의 `/code-review medium`(sonnet)은 PR의 리뷰(opus, `high`)가 단 `Nit`을 보고하지 않았습니다.**

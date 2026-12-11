@@ -29,8 +29,9 @@ cd "$ROOT" || exit 1
 
 have() { command -v "$1" >/dev/null 2>&1; }
 # cmp_tpl <경로>: 템플릿과 비교한다.
+# 둘째 인자는 템플릿의 경로다. 프로젝트의 경로와 다를 때만 쓴다(install.sh 의 src_of).
 cmp_tpl() {
-  if [ ! -e "$1" ]; then echo "없음"; elif cmp -s "$TPL/$1" "$1"; then echo "같음"; else echo "다름"; fi
+  if [ ! -e "$1" ]; then echo "없음"; elif cmp -s "$TPL/${2:-$1}" "$1"; then echo "같음"; else echo "다름"; fi
 }
 exec_bit() { if [ -e "$1" ] && [ ! -x "$1" ]; then echo ", 실행 권한 없음"; fi; }
 DEF=""
@@ -249,7 +250,11 @@ S5=""
 for h in "commit" "push 전 절차" "PR 작성" "리뷰 규칙"; do
   if grep -qs "^## $h" CLAUDE.md; then S5="$S5 '$h' 있음,"; else S5="$S5 '$h' 없음,"; fi
 done
-echo "[5] CLAUDE.md 의 절:${S5%,}$([ -f CLAUDE.md ] && echo " ($(wc -l <CLAUDE.md | tr -d ' ')줄)" || echo " (CLAUDE.md 없음)")"
+echo "[5] CLAUDE.md 의 절:${S5%,}$([ -f CLAUDE.md ] && echo " ($(wc -l <CLAUDE.md | tr -d ' ')줄)" || echo " (CLAUDE.md 없음)") | skill before-push: $(cmp_tpl .claude/skills/before-push/SKILL.md skills/before-push.md) | skill pr-work: $(cmp_tpl .claude/skills/pr-work/SKILL.md skills/pr-work.md)"
+# 1.3 까지의 템플릿은 두 절차를 CLAUDE.md 에 뒀다. 그 절이 남아 있으면 skill 과 절차가 두 벌이 된다.
+if grep -qsE '^1\. `/simplify`|^  - 라벨 맞추기:' CLAUDE.md; then
+  echo "    → CLAUDE.md 에 옛 절차가 있습니다. SKILL.md 의 '이미 설정된 저장소' 에 있는 '템플릿을 새 판으로 바꾸기' 를 따르세요."
+fi
 
 V=.claude/skills/verify/SKILL.md
 if [ -f "$V" ]; then

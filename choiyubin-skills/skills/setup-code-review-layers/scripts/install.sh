@@ -1,5 +1,5 @@
 #!/bin/bash
-# install.sh: 플레이북의 templates/ 파일을 프로젝트의 같은 경로로 복사한다.
+# install.sh: 플레이북의 templates/ 파일을 프로젝트의 같은 경로로 복사한다. skill 은 src_of 가 경로를 바꾼다.
 #
 # 플레이북 6.4 는 "templates/ 의 파일은 프로젝트의 같은 경로로 복사하세요"라고 쓴다.
 # 손으로 복사하면 경로, 실행 권한, 이미 있는 파일의 덮어쓰기에서 실수가 난다. 그래서 묶음 이름으로 복사한다.
@@ -11,21 +11,32 @@
 #   install.sh --force <묶음>...    내용이 다른 기존 파일도 템플릿으로 덮어쓴다. 덮어쓰기 전에 diff 를 읽는다.
 #
 # 묶음 (괄호는 6.4 의 번호):
-#   contract-test (2)   hooks (4)   review-md (8)   commit-gate (9)   push-guard (9, D5-13)   ci (10)   pr-template (11)
+#   contract-test (2)   hooks (4)   procedures (5)   review-md (8)   commit-gate (9)   push-guard (9, D5-13)   ci (10)   pr-template (11)
 #   code-review (13)    security-review (14)        merge-scripts (15)          risk (16)
 #
 # 이 스크립트가 복사하지 않는 것:
 #   .claude/settings.json   merge-settings.sh 가 합친다 (3).
 #   CLAUDE.md               프로젝트의 파일에 절을 합친다 (2, 5).
+#   .claude/skills/verify/  프로젝트마다 쓴다 (6).
 #   templates/reference/    예시다. 복사하지 않는다.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 TPL="$HERE/../playbook/templates"
 
+# src_of <프로젝트의 경로>: 템플릿 원본의 경로.
+# skill 만 경로가 다르다. 원본을 .claude/skills/<이름>/SKILL.md 로 두면, 플레이북의 파일을 읽는 세션이 그 skill 을 자기 것으로 불러온다.
+src_of() {
+  case "$1" in
+    .claude/skills/*/SKILL.md) n=${1#.claude/skills/}; echo "$TPL/skills/${n%/SKILL.md}.md" ;;
+    *) echo "$TPL/$1" ;;
+  esac
+}
+
 files_of() {
   case "$1" in
     contract-test) echo "scripts/check-contract-test.sh" ;;
     hooks) echo ".claude/hooks/post-edit.sh .claude/hooks/stop-check.sh" ;;
+    procedures) echo ".claude/skills/before-push/SKILL.md .claude/skills/pr-work/SKILL.md" ;;
     review-md) echo "REVIEW.md" ;;
     commit-gate) echo ".claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh" ;;
     push-guard) echo ".githooks/pre-push scripts/push-guard-test.sh" ;;
@@ -38,10 +49,10 @@ files_of() {
     *) return 1 ;;
   esac
 }
-GROUPS_ALL="contract-test hooks review-md commit-gate push-guard ci pr-template code-review security-review merge-scripts risk"
+GROUPS_ALL="contract-test hooks procedures review-md commit-gate push-guard ci pr-template code-review security-review merge-scripts risk"
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 
@@ -67,7 +78,7 @@ cd "$ROOT" || exit 1
 differs=0
 for g in "$@"; do
   for f in $(files_of "$g"); do
-    src="$TPL/$f"
+    src=$(src_of "$f")
     [ -f "$src" ] || { echo "install.sh: 템플릿이 없습니다: $src" >&2; exit 1; }
     keep=0
     if [ ! -e "$f" ]; then

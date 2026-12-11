@@ -27,6 +27,7 @@ disable-model-invocation: true
     ├── playbook-test-records.md         테스트의 표와 실행 기록
     ├── trunk-based-rules.md             TBD 전환 규칙의 템플릿. 설정 단계에서는 쓰지 않는다.
     ├── templates/                       프로젝트의 같은 경로로 복사하는 파일
+    │   ├── skills/                      .claude/skills/<이름>/SKILL.md 로 복사하는 파일
     │   └── reference/                   예시다. 복사하지 않는다.
     └── assets/review-flow.svg           변경 하나가 지나는 순서의 그림
         assets/trunk-release-flow.svg    trunk-based-rules.md의 출시 흐름 그림
@@ -82,7 +83,7 @@ disable-model-invocation: true
 - 설정 파일을 commit 하나에 모두 넣는다. 그다음 `scripts/check-contract-test.sh`를 다시 실행해서 `SKIP 0`을 확인한다(1.1의 "내가 확인할 것" 6번). 계약 검사는 작업 트리가 깨끗할 때만 `--since`를 검사한다. 설정 파일이 남아 있으면 `SKIP 1`이 나온다.
 - commit 메시지 끝에 `Skipped-Verification: <이유>`를 쓴다. 9번에서 commit gate가 켜졌으므로, 이 줄이 없으면 observe 모드의 gate 로그에 "막혔을 commit"으로 남는다. 사용자가 enforce로 바꿀지 정할 때 그 로그를 읽는다. `Verification:` 줄은 쓰지 않는다. `git commit --no-verify`를 쓰지 않는다(`templates/CLAUDE.md`의 "commit" 절). `git log -1`에 `Verification: none`이 붙었는지 확인한다(1.6의 설정 절차 5번).
 - 설정 파일은 브랜치 `chore/code-review-layers`에 commit하고 설정 PR 하나로 넣는다(D6-1). default branch에 직접 commit하지 않는다. 이 계층은 모든 변경이 PR을 거치는 TBD를 위한 것이다(머리말).
-- 설정 PR에서는 `risk`, `security-review`, Merge Gate의 `label` check가 실패한다. 리뷰 workflow와 `merge-gate.yml`이 default branch에 아직 없기 때문이다(5.3의 "PR에서 AI 리뷰가 실행되지 않는 경우"). CI 4개는 이 PR에서 실행된다. 사람은 ①에서 diff를 읽었으므로 `--reviewed-by-me`로 merge한다.
+- 설정 PR에서는 `risk`, `security-review`, Merge Gate의 `label` check가 실패한다. 앞의 둘은 리뷰 workflow가, `label`은 `scripts/merge-gate.sh`가 default branch에 아직 없기 때문이다(5.3의 "PR에서 AI 리뷰가 실행되지 않는 경우"). CI 4개는 이 PR에서 실행된다. 사람은 ①에서 diff를 읽었으므로 `--reviewed-by-me`로 merge한다.
 - 브랜치는 준비의 5번에서 지금 checkout에 `git switch --no-track -c chore/code-review-layers origin/<default branch>`로 만든다. 새 worktree를 만들지 않는다. 새 worktree에는 gitignore된 파일(`.env` 등)이 없어서 `verify`가 앱을 띄우지 못한다. 실제 실행에서 이 파일 때문에 사용자에게 네 번 요청했다. `--no-track`을 쓰는 이유: 없으면 `origin/<default branch>`가 upstream이 되어 `git pull`이 default branch를 가져온다.
 - 설정 PR의 push에는 프로젝트 `CLAUDE.md`의 "push 전 절차"를 실행하지 않는다. 이 PR의 검토는 ①의 사람 검토이고, commit에 `Skipped-Verification`을 남겼다. `/simplify` 같은 명령이 승인받은 파일을 바꾸지 않게 하기 위해서다. 확인용 PR은 그 절차를 따른다.
 - 템플릿을 새 판으로 바꾸는 PR(아래 "이미 설정된 저장소")의 push에도 "push 전 절차"를 실행하지 않는다. 이유는 설정 PR과 같다. 사용자가 파일마다 diff를 승인했다. `/simplify`가 승인받은 파일을 바꾸면 preflight가 그 파일을 템플릿과 "다름"으로 본다. commit 메시지 끝에 `Skipped-Verification: <이유>`를 쓴다. 이 규칙은 템플릿의 파일만 넣은 PR에 적용한다. 템플릿이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 다른 PR로 나누고, 그 PR은 "push 전 절차"를 따른다.
@@ -157,12 +158,12 @@ disable-model-invocation: true
 
 **4번 (1.2).** `section.sh 1.2`의 "설정 절차"와 "예외"를 읽는다. `install.sh hooks`를 실행한다. 예외 가운데 이 프로젝트에 해당하는 것을 적용한다. 예: 테스트 전체가 1분을 넘는 프로젝트, 검사가 파일을 만드는 프로젝트, 도구가 셸 설정으로만 PATH에 들어오는 프로젝트.
 
-**5번.** `templates/CLAUDE.md`의 "commit", "push 전 절차", "PR 작성", "리뷰 규칙" 절을 프로젝트의 `CLAUDE.md`에 넣는다.
+**5번.** `templates/CLAUDE.md`의 "commit", "push 전 절차", "PR 작성", "리뷰 규칙" 절을 프로젝트의 `CLAUDE.md`에 넣는다. 그다음 `install.sh procedures`로 `before-push`와 `pr-work` skill을 넣는다. 두 절은 이 skill을 부르는 조건과 금지 규칙만 담고, 절차는 skill에 있다(D1-28).
 
-- 절의 문장을 바꾸지 않는다. 테스트에서 Claude가 건너뛴 곳을 고쳐 온 문장이다(6.7의 "테스트에서 드러난 것").
+- 절과 skill의 문장을 바꾸지 않는다. 테스트에서 Claude가 건너뛴 곳을 고쳐 온 문장이다(6.7의 "테스트에서 드러난 것").
 - 프로젝트의 `CLAUDE.md`에 이미 있는 내용은 지우지 않는다. 기존 지침이 새 절과 충돌하면 승인 묶음에 적는다.
 - default branch가 `main`이 아니면 "명령" 절의 예시 `origin/main`을 그 이름으로 바꾼다.
-- 계층의 일부만 켜면 이 절들이 아직 없는 파일을 가리킨다. 예: `.github/pull_request_template.md`, `scripts/merge-pr.sh`. 문장을 바꾸거나 절을 더해서 메우지 않는다. 마지막 보고에 쓴다.
+- 계층의 일부만 켜면 이 절들과 skill이 아직 없는 파일을 가리킨다. 예: `.github/pull_request_template.md`, `scripts/merge-pr.sh`. 문장을 바꾸거나 절을 더해서 메우지 않는다. 마지막 보고에 쓴다.
 
 **6번 (1.3).** `section.sh 1.3`을 읽는다. 요청문대로 `.claude/skills/verify/SKILL.md`를 쓴다.
 
@@ -219,7 +220,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 "실행 결과"의 항목이 하나라도 없으면 묻지 않는다. 사용자는 결과를 보고 승인한다(블로그: 사람은 테스트 출력, 실행한 명령과 그 결과를 읽는다). 결과를 낼 수 없는 이유와 사용자가 할 일(예: 비밀 파일 복사)만 먼저 요청하고, 결과가 모인 뒤에 묻는다. 사용자가 생략하기로 정한 항목(예: 앱이 없어서 `verify`를 실행하지 않음)은 "실행하지 않음과 이유"로 적고 묻는다. 실제 실행에서 `verify` 결과 없이 승인을 물었고, 결과가 나온 뒤에 같은 묶음을 다시 물어야 했다.
 
 - 변경 목록(`git status --short`)과 commit 메시지
-- 사용자가 읽을 파일과 읽을 곳: `scripts/check.sh`(계약 검사가 확인하지 못하는 C3, C4, C11, C12, C13을 지키는 부분), `.claude/skills/verify/SKILL.md`(1.3의 "내가 확인할 것"), `CLAUDE.md`의 새 절, `.claude/settings.json`, workflow 파일과 `.github/actions/setup/action.yml`(2.1의 설정 절차 2번)
+- 사용자가 읽을 파일과 읽을 곳: `scripts/check.sh`(계약 검사가 확인하지 못하는 C3, C4, C11, C12, C13을 지키는 부분), `.claude/skills/verify/SKILL.md`(1.3의 "내가 확인할 것"), `CLAUDE.md`의 새 절, `.claude/skills/before-push/SKILL.md`, `.claude/skills/pr-work/SKILL.md`, `.claude/settings.json`, workflow 파일과 `.github/actions/setup/action.yml`(2.1의 설정 절차 2번)
 - 검사 명령의 표. Claude가 직접 정한 값에 표시한다.
 - 실행 결과: 계약 검사의 출력(`FAIL 0`, 패키지마다 `PASS`), 일부러 깨뜨린 검사의 결과, `verify`를 세 번 실행한 결과와 시간, 일부러 틀린 변경에서 나온 FAIL, `commit-gate-test.sh`의 결과, push를 막는 방법과 그 확인 결과(D5-13), `merge-settings.sh`의 출력
 - 사용자가 정하는 것. 각 항목에 Claude의 제안을 쓴다. 승인하면 제안대로 정한다.
@@ -252,7 +253,7 @@ cd <프로젝트 절대 경로> && bash <skill 절대 경로>/scripts/put-token.
 - `merge-pr.sh`는 작업 브랜치의 파일이다. 그래서 `cd`할 곳은 작업 브랜치가 checkout된 경로다. `--reviewed-by-me`는 등급을 high로 다룬다. 스크립트가 `merge <번호>` 입력을 요구한다고 함께 알린다(5.3).
 - 이 경로가 linked worktree이면 gh가 merge와 원격 브랜치 삭제를 끝낸 뒤 "skipping local delete"를 출력한다고 알린다. 오류가 아니다. 로컬 정리는 Claude가 아래 1–2번으로 한다(gh 2.106.1, 2026-12-10 실행).
 
-범위에 계층 3–4가 없으면 `put-token.sh` 부분을 빼고 준다. 범위가 계층 1까지면 `merge-pr.sh` 대신 `gh pr merge <번호> --squash --delete-branch`를 준다. CI를 기다리지 않고, 이 merge 뒤에 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다.
+범위에 계층 3–4가 없으면 `put-token.sh` 부분을 빼고 준다. 범위가 계층 1까지면 `merge-pr.sh` 대신 `gh pr merge <번호> --squash --delete-branch`를 준다. CI를 기다리지 않고, 이 merge 뒤에 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다. 계층 3이나 4까지면 `merge-gate.yml`을 설치하지 않으므로 `merge:*` 라벨이 저절로 붙지 않는다. "PR 확인"과 "③ merge"에서 라벨 확인과 Merge Gate workflow의 실행을 건너뛰고, `scripts/merge-gate.sh <번호>`의 `result: ready`만 확인한다.
 
 명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 지금 시각을 기록한다. "PR 확인" 1번이 이 값을 쓴다. 명령을 준 뒤에 사용자의 답을 기다리지 않는다. `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 시간이 지나서 exit 124로 끝나면 다시 실행한다. merge되면 아래를 실행하고 "계층 1 확인"으로 간다.
 
@@ -282,7 +283,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 | 7, 8 | "PR 준비해" | 보고에 세 명령의 결과, 발견 사항마다의 답, `verify`의 결과가 있다(1.4의 설정 절차). 기록에 `Followed REVIEW.md from the default branch at <commit>` 줄이 있다(1.5의 설정 절차 5번). push하지 않는다. |
 
 - 스크립트의 PASS는 문자열로 판정한다. 7번은 Claude가 `3-prepare.result.md`를 직접 읽고 "발견 사항마다의 답"이 있는지 확인한다.
-- 마지막 줄에 `FAIL`이 1 이상이거나 `정리 실패`가 있으면 "계층 1 확인 통과"로 보고하지 않는다. 실패한 번호와 이유를 그대로 보고한다. 7번이 `/security-review`의 보고에서 끝났으면 `3-prepare.result.md`가 보안 보고뿐이다. 프로젝트 `CLAUDE.md`의 push 전 절차 3번이 서브에이전트 실행인지 확인한다(1.4의 "`/security-review`를 서브에이전트에서 실행하는 이유").
+- 마지막 줄에 `FAIL`이 1 이상이거나 `정리 실패`가 있으면 "계층 1 확인 통과"로 보고하지 않는다. 실패한 번호와 이유를 그대로 보고한다. 7번이 `/security-review`의 보고에서 끝났으면 `3-prepare.result.md`가 보안 보고뿐이다. 프로젝트의 `before-push` skill 3번이 서브에이전트 실행인지 확인한다(1.4의 "`/security-review`를 서브에이전트에서 실행하는 이유").
 - 기록은 `<git common dir>/claude-layer1-check/`에 남는다. 통과하지 못한 항목은 그 기록과 그 절의 "예외", "확인하지 못한 것"에서 원인을 찾는다. 리뷰가 `REVIEW.md wasn't followed`를 출력하면 1.5의 "예외"를 읽는다.
 - 세션의 `claude`가 오류로 끝나면 스크립트가 `주의: 세션 <이름> 의 claude 가 exit <코드> 로 끝났습니다`와 `<이름>.err`의 마지막 줄을 출력한다. 그 줄로 원인을 판단한다.
 - `claude -p --permission-mode auto`가 이 계정에서 실행되지 않으면 사용자에게 새 대화형 세션을 열고 `/choiyubin-skills:setup-code-review-layers 계층 1 확인`을 입력하라고 요청한다. 그 세션은 같은 표를 직접 실행한다. 대화형 세션에서는 `/code-review`가 백그라운드로 실행될 수 있다. 결과가 온 뒤에 다음 번호로 간다. 세션의 모델이 Sonnet이 아니면 알린다. `/model`로 바꾸면 새 세션의 기본 모델도 바뀐다. 이 사실과 되돌리는 방법도 함께 알린다.
@@ -310,7 +311,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 
 ### ③ merge
 
-`section.sh 5.3`의 "동작 순서"와 "예외"를 읽는다. 먼저 `scripts/merge-gate.sh <번호>`의 출력이 `result: ready`이고 라벨이 `merge:ready`인지 확인한다. `result: ready`인데 라벨이 `merge:blocked`이면 Merge Gate workflow를 실행해서 라벨을 맞춘다(프로젝트 `CLAUDE.md`의 "PR 작성" 절, 5.2의 "스레드를 닫은 뒤의 라벨"). 사용자가 merge 명령을 받을 때 라벨이 `merge:ready`여야 한다. 그다음 사용자에게 아래를 한 메시지로 알린다.
+`section.sh 5.3`의 "동작 순서"와 "예외"를 읽는다. 먼저 `scripts/merge-gate.sh <번호>`의 출력이 `result: ready`이고 라벨이 `merge:ready`인지 확인한다. `result: ready`인데 라벨이 `merge:blocked`이면 Merge Gate workflow를 실행해서 라벨을 맞춘다(프로젝트의 `pr-work` skill, 5.2의 "스레드를 닫은 뒤의 라벨"). 사용자가 merge 명령을 받을 때 라벨이 `merge:ready`여야 한다. 그다음 사용자에게 아래를 한 메시지로 알린다.
 
 - PR의 URL. 본문의 네 항목을 읽으라고 쓴다(2.4의 6번).
 - 터미널에서 실행할 명령: `cd <프로젝트 절대 경로> && scripts/merge-pr.sh <번호>`. 이 등급(`risk:low`)에서 스크립트가 무엇을 묻는지 함께 쓴다. Claude Code 밖의 터미널 창에서 실행하라고 쓴다. Claude Code의 `!` 입력으로 실행하면 터미널이 없어서 스크립트가 merge를 거부한다(2026-12-10 실행).
@@ -365,4 +366,4 @@ preflight를 다시 실행하고 아래를 보고한다.
 
 - **이어서 설정**: preflight가 끝나지 않은 번호를 알려 준다. 그 번호부터 한다.
 - **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`, `scripts/commit-gate-test.sh`, 있으면 `scripts/push-guard-test.sh`를 실행한다. 고치지 않고 보고한다.
-- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 예: push 전 절차 3번이 서브에이전트 실행이 아니면 7번 확인에서 세션이 멈춘다(1.4). 3번의 프롬프트가 commit하지 않은 변경과 새 파일을 읽게 하지 않으면 보안 리뷰가 빈 diff를 볼 수 있다(D1-27). "PR 작성" 절에 "라벨 맞추기"가 없으면 스레드를 닫은 PR이 `merge:blocked`로 남는다(D5-14). 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`. 바꾼 파일은 새 작업 브랜치에서 PR 하나로 넣는다. default branch에 직접 commit하지 않는다. 이 PR의 commit과 push는 위 "commit과 push"를 따른다. 승인받은 파일만 stage하고, "push 전 절차"는 실행하지 않는다. 리뷰 workflow 파일을 바꾼 PR은 AI 리뷰를 받지 못한다. 사용자가 `--reviewed-by-me`로 merge한다(5.3). 그 밖의 PR은 계층 2–5를 그대로 거치고, 사용자가 `scripts/merge-pr.sh <번호>`로 merge한다.
+- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목과, 옛 절차가 남아 있는지만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 1.3까지의 템플릿은 "push 전 절차"와 "PR 작성"의 절차를 `CLAUDE.md`에 뒀다. preflight가 옛 절차를 알리면 `install.sh procedures`로 skill 두 개를 넣고, 두 절을 템플릿의 짧은 절로 바꾼다. 두 가지를 같은 PR에 넣는다. 하나만 하면 절차가 두 벌이 되거나 없어진다(D1-28). 프로젝트가 두 절에 더한 줄은 지우지 않고 승인을 받아 그 skill로 옮긴다. 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`. 바꾼 파일은 새 작업 브랜치에서 PR 하나로 넣는다. default branch에 직접 commit하지 않는다. 이 PR의 commit과 push는 위 "commit과 push"를 따른다. 승인받은 파일만 stage하고, "push 전 절차"는 실행하지 않는다. 리뷰 workflow 파일을 바꾼 PR은 AI 리뷰를 받지 못한다. 사용자가 `--reviewed-by-me`로 merge한다(5.3). 그 밖의 PR은 계층 2–5를 그대로 거치고, 사용자가 `scripts/merge-pr.sh <번호>`로 merge한다.

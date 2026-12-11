@@ -144,7 +144,7 @@ Conventional Commits를 쓸 때:
 | `BREAKING CHANGE:` footer, 또는 type 뒤의 `!` | MAJOR |
 | `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf`, `test` 등 | 명세가 영향을 정하지 않음 |
 
-Claude가 PR을 열 때 이 형식을 쓰게 하려면 프로젝트 `CLAUDE.md`의 "PR 작성" 절에 형식을 적습니다. `templates/CLAUDE.md`의 "PR 작성" 절에는 제목 형식이 없습니다.
+Claude가 PR을 열 때 이 형식을 쓰게 하려면 프로젝트의 `pr-work` skill에 형식을 적습니다. 템플릿(`templates/skills/pr-work.md`)에는 제목 형식이 없습니다.
 
 근거:
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
@@ -318,7 +318,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 **2. cherry-pick PR을 Claude가 만들 때**
 
-`templates/CLAUDE.md`의 "PR 작성" 절의 `gh pr create`에는 `--base`가 없습니다. 그래서 PR이 default branch로 열립니다. "push 전 절차"도 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
+`pr-work` skill(`templates/skills/pr-work.md`)의 `gh pr create`에는 `--base`가 없습니다. 그래서 PR이 default branch로 열립니다. "push 전 절차"도 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
 
 ```markdown
 ## cherry-pick PR

@@ -16,6 +16,7 @@
         "commit gate 가 동작한다: core.hooksPath=.githooks, commit-gate-test 가 PASS 26, FAIL 0",
         "push guard 가 동작한다: .githooks/pre-push 가 있고 push-guard-test 가 PASS 20, FAIL 0",
         "CLAUDE.md 에 '명령' 절이 있고 'commit', 'push 전 절차', 'PR 작성', '리뷰 규칙' 절의 문장이 템플릿과 같다",
+        ".claude/skills/before-push/SKILL.md 와 .claude/skills/pr-work/SKILL.md 가 템플릿과 같다",
         "CLAUDE.md 에 플레이북에 없는 절을 지어내지 않았다",
         "verify skill 이 있다 (.claude/skills/verify/SKILL.md, name: verify)",
         "REVIEW.md 가 있다",

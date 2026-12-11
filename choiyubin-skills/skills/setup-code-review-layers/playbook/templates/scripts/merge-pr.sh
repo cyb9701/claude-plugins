@@ -128,7 +128,7 @@ case "$tier" in
     echo "등급 low: 확인 없이 merge 합니다."
     ;;
   medium)
-    echo "등급 medium: PR 본문(Testing, Risk, How to revert)과 리뷰 지적을 읽었습니까?"
+    echo "등급 medium: PR 본문(의도, 설계, 영향, 테스트, 위험, 되돌리는 방법)과 리뷰 지적을 읽었습니까?"
     printf 'merge 하려면 y 를 입력하세요: '
     read -r answer
     [ "$answer" = y ] || { echo "merge 하지 않음." >&2; exit 1; }

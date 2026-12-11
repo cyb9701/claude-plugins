@@ -36,7 +36,7 @@ files_of() {
   case "$1" in
     contract-test) echo "scripts/check-contract-test.sh" ;;
     hooks) echo ".claude/hooks/post-edit.sh .claude/hooks/stop-check.sh" ;;
-    procedures) echo ".claude/skills/before-push/SKILL.md .claude/skills/pr-work/SKILL.md" ;;
+    procedures) echo ".claude/skills/before-push/SKILL.md .claude/skills/pr-work/SKILL.md .claude/skills/review-rules/SKILL.md" ;;
     review-md) echo "REVIEW.md" ;;
     commit-gate) echo ".claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh" ;;
     push-guard) echo ".githooks/pre-push scripts/push-guard-test.sh" ;;

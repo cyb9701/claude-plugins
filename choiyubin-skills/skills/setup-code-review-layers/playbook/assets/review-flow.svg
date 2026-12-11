@@ -92,8 +92,8 @@
 <text x="116.0" y="472.3" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >6</text>
 <text x="134.0" y="473.0" font-size="14" font-weight="bold" fill="#1F2328" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >PR 열기</text>
 <text x="450.0" y="472.0" font-size="11" font-weight="bold" fill="#57606A" text-anchor="end" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >Claude</text>
-<text x="110.0" y="496.0" font-size="12" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >PR 템플릿을 채워서 gh pr create로 엽니다.</text>
-<text x="110.0" y="513.0" font-size="12" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >Summary · Testing · Risk · How to revert</text>
+<text x="110.0" y="496.0" font-size="12" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >새 에이전트가 쓴 본문으로 gh pr create를 실행합니다.</text>
+<text x="110.0" y="513.0" font-size="12" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >의도 · 설계 · 영향 · 테스트 · 위험 · 되돌리는 방법</text>
 <text x="110.0" y="530.0" font-size="12" font-weight="normal" fill="#57606A" text-anchor="start" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif" >내가 본문을 확인합니다.</text>
 <rect x="522.0" y="446.0" width="366.0" height="100.0" rx="8" fill="#FFFFFF" stroke="#0B7285" stroke-width="1.5"/>
 <circle cx="542.0" cy="468.0" r="10.5" fill="#0B7285"/>

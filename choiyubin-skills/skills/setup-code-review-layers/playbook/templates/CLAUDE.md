@@ -81,8 +81,9 @@ PR은 `gh pr create`로 연다. 저장소의 PR 템플릿을 채우기 위해서
 - 열린 지적이 `Nit`뿐이면 고치지 않고 닫자고 먼저 제안한다. 지적마다 내용과 닫는 이유를 한 번에 보여 주고 승인받는다. 고쳐서 push하면 새 리뷰가 고친 줄에 새 `Nit`을 단다. 그러면 commit과 리뷰가 하나씩 늘어난다. 사용자가 고르는 `Nit`만 고친다.
 - 리뷰 스레드를 닫아도 `merge:*` 라벨은 바뀌지 않는다. GitHub Actions에는 스레드를 닫을 때 시작하는 이벤트가 없다. 그래서 스레드를 닫은 뒤에는 Merge Gate workflow를 실행해서 라벨을 맞춘다. 사용자가 merge 명령을 받기 전에 라벨이 `merge:ready`여야 한다.
   - 라벨 맞추기: `gh workflow run merge-gate.yml -f pr=<번호>`를 실행한다. 출력은 실행의 URL이다. URL의 마지막 숫자가 실행 번호다. `gh run watch <실행 번호> --exit-status`로 실행이 끝나기를 기다린다. 그다음 `gh pr view <번호> --json labels --jq '[.labels[].name] | join(",")'`의 출력에 `merge:ready`가 있는지 확인한다.
-    - 같은 PR의 다른 이벤트가 새 판정을 시작하면 이 실행은 취소된다. 그때는 새 판정이 라벨을 맞춘다.
-    - 실행이 취소됐거나 출력에 URL이 없으면 `gh run list --workflow merge-gate.yml --limit 1 --json databaseId --jq '.[0].databaseId'`로 가장 최근 실행의 번호를 찾는다. 그 실행을 `gh run watch`로 한 번만 더 기다린다.
+    - 같은 PR의 다른 이벤트가 새 판정을 시작하면 이 실행은 취소된다. 취소됐으면 `gh workflow run`부터 한 번만 다시 한다.
+    - 출력에 URL이 없으면 기다리지 않고 라벨을 확인한다.
+    - 실행 번호를 `gh run list`로 찾지 않는다. 그 목록에는 다른 PR의 실행이 섞여 있고, PR 번호가 나오지 않는다.
     - `gh run watch`가 실패해도 라벨은 확인한다.
   - 열린 스레드 가운데 마지막 것을 직접 닫았으면 바로 "라벨 맞추기"를 한다. 라벨과 `scripts/merge-gate.sh <번호>`의 결과를 보고한다.
   - merge 요청을 받았을 때: 사용자가 스레드를 직접 닫고 "전부 닫았어"나 "머지하자"처럼 말하면 아래 순서대로 한다.

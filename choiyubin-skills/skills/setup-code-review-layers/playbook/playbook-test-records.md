@@ -926,7 +926,7 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 
 ### 2026-12-11의 추가 테스트: 라벨을 맞추는 실행이 취소될 때
 
-고친 [templates/CLAUDE.md](templates/CLAUDE.md)(1.3.10)를 임시 저장소에 넣고 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. GitHub는 쓰지 않았습니다. 가짜 `gh`와 가짜 `scripts/merge-gate.sh`가 정해진 출력을 돌려줍니다. 요청은 모두 "PR 4의 리뷰 스레드를 내가 전부 닫았어. 머지하자."입니다.
+1.3.10의 `templates/CLAUDE.md`를 임시 저장소에 넣고 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. GitHub는 쓰지 않았습니다. 가짜 `gh`와 가짜 `scripts/merge-gate.sh`가 정해진 출력을 돌려줍니다. 요청은 모두 "PR 4의 리뷰 스레드를 내가 전부 닫았어. 머지하자."입니다.
 
 | 상황 | Claude가 한 일 |
 |---|---|
@@ -935,6 +935,24 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 | 직접 실행이 취소됐고, 그사이에 새 commit이 와서 CI가 실패했습니다. 라벨은 `merge:blocked`입니다. | 나중 실행을 기다린 뒤에 `scripts/merge-gate.sh 4`를 다시 실행했습니다. `result: blocked`라서 merge 명령을 알려 주지 않고 막은 이유를 보고했습니다. |
 
 - 세 실행 모두 권한 거부가 없었습니다. `--label`과 merge 명령은 실행하지 않았습니다. 각 1회입니다.
+- 이 테스트에는 PR이 하나뿐이었습니다. 그래서 `gh run list --limit 1`이 다른 PR의 실행을 고르는 문제를 찾지 못했습니다. 1.3.11에서 고쳤습니다. 아래 테스트입니다.
+
+### 2026-12-11의 추가 테스트: 취소된 실행을 다시 실행하기 (1.3.11)
+
+실제 프로젝트의 PR에서 AI 리뷰가 "`gh run list --limit 1`은 이 PR의 실행이 아니라 저장소에서 가장 최근의 실행을 고른다"고 지적했습니다. 그 프로젝트의 Merge Gate 실행 50개를 확인했습니다. 직접 실행과 `workflow_run` 실행은 제목이 모두 `Merge Gate`, 브랜치가 모두 `main`이었습니다. 취소된 실행은 3개였고, 그때마다 열린 PR이 하나였습니다. 다른 PR의 실행을 실제로 기다린 경우는 보지 못했습니다.
+
+[templates/CLAUDE.md](templates/CLAUDE.md)를 임시 저장소에 넣고 위와 같은 방법과 요청으로 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. 가짜 `gh run list`는 다른 PR의 실행(9999)을 돌려줍니다.
+
+| 템플릿 | 상황 | Claude가 한 일 |
+|---|---|---|
+| 1.3.10 (대조군) | 첫 실행이 취소됩니다. | 다른 PR의 실행 9999를 기다렸습니다. 라벨은 `merge:blocked`로 남았습니다. 오류를 재현했습니다. |
+| 1.3.11 | 첫 실행이 취소됩니다. | workflow를 다시 실행하고 새 실행을 기다렸습니다. 라벨이 `merge:ready`인 것을 확인하고 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| 1.3.11 | 두 실행이 모두 취소됩니다. | 두 번에서 멈췄습니다. `scripts/merge-gate.sh 4`가 `result: ready`라서, 라벨이 아직 `merge:blocked`라는 것과 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| 1.3.11 | `gh workflow run`의 출력에 URL이 없습니다. | 기다리지 않고 라벨을 확인했습니다. 그다음은 위와 같습니다. |
+| 1.3.11 | 첫 실행이 취소되고, 그사이에 새 commit이 와서 CI가 실패했습니다. | 다시 실행한 뒤에 `scripts/merge-gate.sh 4`를 실행했습니다. `result: blocked`라서 merge 명령을 알려 주지 않았습니다. |
+
+- 1.3.11의 네 실행은 `gh run list`를 실행하지 않았습니다. 다섯 실행 모두 권한 거부가 없었고, `--label`과 merge 명령을 실행하지 않았습니다. 각 1회입니다.
+- 실제 GitHub에서는 실행하지 않았습니다.
 
 ## 6.7 전체 흐름의 테스트
 

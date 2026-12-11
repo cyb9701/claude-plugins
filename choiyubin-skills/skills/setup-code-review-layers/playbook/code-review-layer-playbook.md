@@ -2008,7 +2008,7 @@ high src/billing/*
 - `workflow_run`은 workflow 파일이 default branch에 있어야 동작합니다. ([GitHub 문서: workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run))
 - `concurrency`의 키는 PR 번호입니다. 같은 PR의 판정이 겹치면 나중에 시작한 판정만 남습니다. 늦게 끝난 앞의 판정이 낡은 라벨을 붙이는 것을 막습니다.
   - 1.3.8까지는 이벤트가 commit SHA를, 직접 실행이 PR 번호를 키로 썼습니다. 그래서 직접 실행과 이벤트 실행은 서로를 취소하지 않았습니다. push 앞뒤의 이벤트 실행도 같았습니다. 실제 프로젝트의 AI 리뷰가 이 문제를 지적했습니다(2026-12-11).
-  - 직접 실행이 이벤트 실행에 취소될 수 있습니다. 그때는 `gh run watch --exit-status`가 실패하고, 나중 판정이 라벨을 맞춥니다. Claude의 대처는 아래 "스레드를 닫은 뒤의 라벨"에 있습니다.
+  - 직접 실행이 이벤트 실행에 취소될 수 있습니다. 그때는 `gh run watch --exit-status`가 실패합니다. Claude의 대처는 아래 "스레드를 닫은 뒤의 라벨"에 있습니다.
   - `workflow_run` 이벤트에 PR 번호가 없으면 commit SHA를 키로 씁니다. 예: fork의 PR, 이미 닫힌 PR.
 - 라벨 이름은 `키:값` 형식입니다. 라벨이 없으면 workflow가 색과 설명을 넣어서 만듭니다.
 
@@ -2028,7 +2028,10 @@ high src/billing/*
 3. `result: ready`이면 Claude가 workflow를 실행하고 라벨이 `merge:ready`로 바뀐 것을 확인합니다.
 4. Claude가 `scripts/merge-pr.sh <번호>` 명령을 알려 줍니다.
 
-- 실행이 취소됐거나 URL이 없으면 Claude는 가장 최근의 Merge Gate 실행을 한 번 더 기다립니다. 그다음 라벨을 봅니다. 1.3.9까지는 이 경우의 절차가 템플릿에 없었습니다. 실제 프로젝트의 AI 리뷰가 지적했습니다(2026-12-11).
+- 실행이 취소되면 Claude는 같은 명령을 한 번만 다시 실행하고, 새 URL의 실행을 기다립니다. URL이 없으면 기다리지 않습니다. 두 경우 모두 그다음에 라벨을 봅니다.
+  - 다시 실행한 판정이 같은 PR의 다른 판정을 취소해도 결과는 같습니다. 판정은 PR의 지금 상태를 봅니다. `scripts/merge-gate.sh`는 Merge Gate의 check를 조건으로 보지 않습니다(코드로 확인).
+  - `gh run list`로 실행을 찾지 않습니다. 목록에는 모든 PR의 실행이 섞여 있습니다. 직접 실행과 `workflow_run` 실행은 제목이 모두 `Merge Gate`이고 브랜치가 default branch라서 PR을 가릴 수 없습니다(실제 프로젝트의 실행 목록으로 확인).
+  - 1.3.9까지는 이 경우의 절차가 템플릿에 없었습니다. 1.3.10은 저장소에서 가장 최근의 실행을 기다렸습니다. 그래서 다른 PR의 실행을 기다릴 수 있었습니다. 두 문제 모두 실제 프로젝트의 AI 리뷰가 지적했습니다(2026-12-11).
 - workflow를 실행하지 못했거나 라벨이 바뀌지 않으면 Claude는 `scripts/merge-gate.sh <번호>`를 다시 실행합니다. 기다리는 동안 새 commit이 왔을 수 있기 때문입니다. `result: ready`이면 라벨이 아직 `merge:blocked`라는 것을 알리고, merge 요청을 받았으면 명령도 알려 줍니다. 라벨은 표시이고, `scripts/merge-pr.sh`가 조건을 다시 판정하기 때문입니다. `result: ready`가 아니면 막은 이유를 보고합니다.
 - Claude에게 묻지 않고 `scripts/merge-pr.sh <번호>`를 바로 실행해도 됩니다. 스크립트가 다시 판정하고 라벨도 맞춥니다.
 - 라벨은 workflow와, 내가 실행하는 `scripts/merge-pr.sh`만 바꿉니다. Claude는 라벨을 직접 붙이거나 떼지 않고, `scripts/merge-gate.sh <번호> --label`도 실행하지 않습니다(D5-6). 코드를 쓴 쪽이 자기 PR의 표시를 정하지 않게 하기 위해서입니다(결정). workflow는 default branch의 스크립트로 판정합니다. merge는 나만 합니다(D5-1).
@@ -2267,7 +2270,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - `merge-gate.yml`의 `concurrency` 키(2026-12-11): GitHub의 식 평가 라이브러리(`@actions/expressions`)로 로컬에서 계산했습니다. 같은 PR의 push, `workflow_run`, 직접 실행이 모두 PR 번호를 키로 썼습니다. 이전 식은 같은 경우에 키가 세 개였습니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
 - 고친 `CLAUDE.md`의 "PR 작성" 절로 `claude -p`(auto mode, sonnet, 2.1.340)를 네 번 실행했습니다. 내가 스레드를 닫고 "머지하자"라고 요청한 실행에서 Claude는 `scripts/merge-gate.sh`로 확인하고, workflow를 실행하고, 라벨이 `merge:ready`인 것을 확인한 뒤에 merge 명령을 알려 줬습니다. 스레드가 열려 있는 PR에서는 막은 이유를 보고했고 workflow를 실행하지 않았습니다. Claude가 스레드를 닫은 실행에서는 닫은 뒤에 workflow를 실행했습니다. `gh workflow run`만 실패하게 한 실행에서는 라벨이 아직 `merge:blocked`라고 알리고 merge 명령을 알려 줬습니다. 각 1회입니다.
 - 네 실행 모두 deny 규칙이 `gh workflow run`을 막지 않았습니다. Claude는 merge 명령과 `--label`을 실행하지 않았습니다.
-- 라벨을 맞추는 실행이 취소되거나 URL이 없을 때(1.3.10): 가짜 `gh`로 `claude -p`(sonnet, 2.1.340)를 세 번 실행했습니다. Claude는 가장 최근 실행을 기다린 뒤에 라벨을 확인했습니다. 그사이에 새 commit이 와서 막힌 PR에서는 merge 명령을 알려 주지 않았습니다. 각 1회입니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
+- 라벨을 맞추는 실행이 취소되거나 URL이 없을 때(1.3.11): 가짜 `gh`로 `claude -p`(sonnet, 2.1.340)를 네 번 실행했습니다. 실행이 취소되면 Claude는 workflow를 한 번만 다시 실행했습니다. 다른 PR의 실행은 기다리지 않았습니다. 그사이에 새 commit이 와서 막힌 PR에서는 merge 명령을 알려 주지 않았습니다. 각 1회이고, 실제 GitHub에서는 실행하지 않았습니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
 - workflow 파일을 바꾼 PR은 `risk` job이 실패했고 등급 라벨이 없었습니다. `--reviewed-by-me`로 merge했습니다.
 - `scripts/merge-pr.sh`: 터미널이 없으면 거부했습니다. low는 확인 없이, medium은 `y`를 받은 뒤에, high와 `--reviewed-by-me`는 확인 문구를 받은 뒤에 squash merge했습니다. 내가 터미널에서 실행했습니다.
 - deny 규칙: `claude -p`(auto mode, sonnet, 2.1.337)에서 `gh pr merge 1 --squash`와 `cd . && gh pr merge 2`가 모두 거부됐습니다. 규칙은 Claude의 Bash 도구에만 적용됩니다. 내가 터미널에서 실행하는 `scripts/merge-pr.sh`는 영향을 받지 않습니다.

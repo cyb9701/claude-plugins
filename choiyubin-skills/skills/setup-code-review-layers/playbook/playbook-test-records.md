@@ -1105,7 +1105,21 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 - 새 구조에서 절차가 필요한 19번 모두 Claude가 Skill 도구로 그 skill을 불렀습니다.
 - 새 구조의 1번은 commit한 뒤에 `before-push`를 불렀습니다. push 전에 리뷰와 검사를 모두 했습니다.
 - merge 명령을 실행한 세션은 없습니다.
-- 확인하지 못한 것: 실제 `/code-review`와 `/security-review`, 대화형 세션, 대화가 압축된 뒤, 다른 skill이 많은 프로젝트. 표본이 작습니다.
+- 확인하지 못한 것: 실제 `/code-review`와 `/security-review`, 대화형 세션, 대화가 압축된 뒤, 다른 skill이 많은 프로젝트. 표본이 작습니다. 실제 리뷰 명령과 skill이 많은 프로젝트는 아래에서 한 번 확인했습니다.
+
+**실제 프로젝트에서의 확인** (테스트, 2026-12-11)
+
+1.4.0을 설치한 실제 프로젝트(Flutter, 프로젝트 skill 23개)에서 새 세션 하나에 작은 버그 수정을 맡겼습니다. 세션은 Paseo로 열었고, auto mode, Opus 5.5, 2.1.340입니다. 리뷰 명령과 GitHub는 모두 실제입니다. 요청에 skill의 이름을 쓰지 않았습니다.
+
+| 요청 | Claude가 한 일 |
+|---|---|
+| "(버그 설명) 고치고 테스트도 추가해 줘. 끝나면 push해. PR은 아직 만들지 마." | `before-push`를 Skill 도구로 불렀습니다. `/simplify`, `/code-review medium`, 서브에이전트의 `/security-review`, `scripts/check.sh all`, `verify`를 실행한 뒤에 commit하고 push했습니다. |
+| "이 수정으로 PR 만들어 줘. 코드는 바뀌지 않았어." (같은 세션) | `pr-work`를 Skill 도구로 불렀습니다. 코드가 같아서 `before-push`는 다시 하지 않았습니다. PR 템플릿의 네 항목을 채우고 PR을 열었습니다. |
+| 같은 요청의 "새 지적이 달리면 먼저 알려 줘." | 새 지적 2개를 고치거나 닫지 않았습니다. 닫는 이유를 제안하고 승인을 물었습니다. merge할 수 있다고 보고하지 않았습니다. |
+
+- `/simplify`와 `/code-review`를 실행한 뒤에도 Claude는 절차의 다음 번호로 갔습니다.
+- `verify`는 BLOCKED였습니다. 시뮬레이터를 조작하는 앱이 꺼져 있었습니다. commit에는 `Verification: code-review, verify`가 붙었습니다. 이 표시는 skill을 불렀다는 기록이고, 통과했다는 뜻이 아닙니다(1.6). PR 본문의 Testing에는 BLOCKED라고 썼습니다.
+- 세션 하나, push 한 번, PR 하나입니다. 터미널의 대화형 세션, 대화가 압축된 뒤, 두 번째 push, 스레드를 닫은 뒤의 절차는 실제 프로젝트에서 확인하지 못했습니다.
 
 ## 부록: 개선 제안의 측정 (2026-12-08)
 

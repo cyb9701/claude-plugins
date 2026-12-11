@@ -907,7 +907,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 같은 문서는 "항상 X를 한다"는 규칙을 `CLAUDE.md`에 두라고 씁니다. 그래서 절차를 시작하는 조건과 금지 규칙은 `CLAUDE.md`에 남깁니다. skill에만 두면 Claude가 그 skill을 부를 때를 모를 수 있습니다.
 - skill은 둘입니다. `before-push`는 push 전 절차이고, `pr-work`는 PR 만들기, 리뷰 지적 처리, merge 요청입니다. 시작하는 때가 다르기 때문입니다.
 - 두 skill에는 `disable-model-invocation`을 넣지 않습니다. Claude가 절차를 시작하기 때문입니다(D1-17).
-- 두 구조를 같은 요청으로 비교했습니다. skill로 옮긴 쪽이 절차를 더 빠뜨리지 않았습니다([테스트 기록 6.7](playbook-test-records.md#67-전체-흐름의-테스트)).
+- 두 구조를 같은 요청으로 비교했습니다. skill로 옮긴 쪽이 절차를 더 빠뜨리지 않았습니다. 실제 프로젝트의 세션 하나에서도 Claude가 두 skill을 스스로 불렀습니다([테스트 기록 6.7](playbook-test-records.md#67-전체-흐름의-테스트)).
 - 1.3까지의 템플릿은 두 절차를 `CLAUDE.md`에 뒀습니다. 이 절의 표는 절차를 skill에 두라고 썼으므로 템플릿과 맞지 않았습니다.
 
 규칙은 지우기도 합니다. 문서는 지침 파일을 주기적으로 검토해서 오래됐거나 충돌하는 지침을 지우라고 씁니다. ([문서: 효과적인 지침 작성하기](https://code.claude.com/docs/ko/memory#write-effective-instructions))

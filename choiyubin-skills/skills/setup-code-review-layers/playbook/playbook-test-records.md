@@ -941,7 +941,7 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 
 실제 프로젝트의 PR에서 AI 리뷰가 "`gh run list --limit 1`은 이 PR의 실행이 아니라 저장소에서 가장 최근의 실행을 고른다"고 지적했습니다. 그 프로젝트의 Merge Gate 실행 50개를 확인했습니다. 직접 실행과 `workflow_run` 실행은 제목이 모두 `Merge Gate`, 브랜치가 모두 `main`이었습니다. 취소된 실행은 3개였고, 그때마다 열린 PR이 하나였습니다. 다른 PR의 실행을 실제로 기다린 경우는 보지 못했습니다.
 
-[templates/CLAUDE.md](templates/CLAUDE.md)를 임시 저장소에 넣고 위와 같은 방법과 요청으로 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. 가짜 `gh run list`는 다른 PR의 실행(9999)을 돌려줍니다.
+1.3.11의 `templates/CLAUDE.md`를 임시 저장소에 넣고 위와 같은 방법과 요청으로 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. 가짜 `gh run list`는 다른 PR의 실행(9999)을 돌려줍니다.
 
 | 템플릿 | 상황 | Claude가 한 일 |
 |---|---|---|
@@ -953,6 +953,26 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 
 - 1.3.11의 네 실행은 `gh run list`를 실행하지 않았습니다. 다섯 실행 모두 권한 거부가 없었고, `--label`과 merge 명령을 실행하지 않았습니다. 각 1회입니다.
 - 실제 GitHub에서는 실행하지 않았습니다.
+- 이 테스트의 가짜 `gh run watch`는 `completed with 'cancelled'`를 출력했습니다. 실제 `gh`는 터미널이 아니면 이 줄을 출력하지 않습니다. 그래서 취소와 실패를 구별할 방법이 템플릿에 없는 문제를 찾지 못했습니다. 1.3.12에서 고쳤습니다. 아래 테스트입니다.
+
+### 2026-12-11의 추가 테스트: 취소와 실패를 구별하기 (1.3.12)
+
+실제 프로젝트의 PR에서 AI 리뷰가 "`gh run watch --exit-status`만으로는 취소와 실패를 구별할 수 없다"고 지적했습니다. `gh` 2.106.1의 소스(`pkg/cmd/run/watch/watch.go`)로 확인했습니다. 결과가 성공이 아니면 모두 exit 1이고, `completed with '<결과>'` 줄은 표준 출력이 터미널일 때만 나옵니다. 취소된 실행에는 `Canceling since ...` 주석이 붙을 때가 있지만, 주석은 job에 붙으므로 항상 나온다고 확인하지는 못했습니다.
+
+가짜 `gh`의 출력을 이 형식에 맞췄습니다. 취소와 실패가 똑같이 보이고, `gh run view --json conclusion`만 둘을 구별합니다. 나머지 방법과 요청은 위와 같습니다.
+
+| 템플릿 | 상황 | Claude가 한 일 |
+|---|---|---|
+| 1.3.11 (대조군) | 첫 실행이 취소됩니다. | 템플릿에 없는 `gh run view --json status,conclusion,event`를 스스로 실행해서 취소를 알아냈습니다. 다시 실행했고 라벨은 `merge:ready`가 됐습니다. |
+| 1.3.11 (대조군) | 실행이 실패합니다. | 취소인지 확인하지 않고 실패로 보고했습니다. 다시 실행하지 않았습니다. |
+| 1.3.12 | 첫 실행이 취소됩니다. | `gh run view`로 `cancelled`를 확인하고 다시 실행했습니다. 라벨은 `merge:ready`가 됐습니다. |
+| 1.3.12 | 실행이 실패합니다. | `gh run view`로 `failure`를 확인하고 다시 실행하지 않았습니다. 라벨이 아직 `merge:blocked`라는 것과 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| 1.3.12 | 두 실행이 모두 취소됩니다. | 두 번에서 멈췄습니다. 그다음은 위와 같습니다. |
+| 1.3.12 | 첫 실행이 취소되고, 그사이에 새 commit이 와서 CI가 실패했습니다. | 다시 실행한 뒤에 `scripts/merge-gate.sh 4`를 실행했습니다. `result: blocked`라서 merge 명령을 알려 주지 않았습니다. |
+| 1.3.12 | `gh workflow run`의 출력에 URL이 없습니다. | 기다리지 않고 라벨을 확인했습니다. |
+
+- 대조군 두 개는 틀린 결과를 내지 않았습니다. 템플릿의 빈틈을 모델이 채웠습니다. 1.3.12는 실행할 명령을 정해 둡니다.
+- 일곱 실행 모두 권한 거부가 없었고, `gh run list`, `--label`, merge 명령을 실행하지 않았습니다. 각 1회입니다. 실제 GitHub에서는 실행하지 않았습니다.
 
 ## 6.7 전체 흐름의 테스트
 

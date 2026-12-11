@@ -920,7 +920,21 @@ Claude의 절차. 같은 저장소의 clone에서 `claude -p`(auto mode, sonnet,
 
 - `@actions/workflow-parser`는 1.3.9의 파일에서 오류를 찾지 않았습니다. 대조군으로 식에 `steps`를 넣으면 오류를 냈습니다.
 - 그 프로젝트의 Merge Gate 실행 4개에서 판정하고 라벨을 붙이는 단계는 2–5초였습니다. 그래서 낡은 라벨이 남는 경우는 드뭅니다. 실제로 남은 것은 보지 못했습니다.
-- GitHub Actions에서는 실행하지 않았습니다.
+- 그 프로젝트의 PR에 PR 번호를 키로 쓰는 `merge-gate.yml`을 push했습니다. 먼저 시작한 직접 실행이 취소됐습니다. 취소 이유는 `Canceling since a higher priority waiting request for merge-gate-<PR 번호> exists`였습니다. push로 시작한 판정은 통과했습니다(GitHub Actions, 1회).
+- 취소된 실행에 `gh run watch <실행 번호> --exit-status`를 실행하면 exit 1로 끝났습니다(gh 2.106.1).
+- `workflow_run`은 default branch의 파일로 실행됩니다. 그때 default branch의 파일은 옛 키를 썼습니다. 그래서 `workflow_run`의 새 키는 GitHub Actions에서 확인하지 못했습니다.
+
+### 2026-12-11의 추가 테스트: 라벨을 맞추는 실행이 취소될 때
+
+고친 [templates/CLAUDE.md](templates/CLAUDE.md)(1.3.10)를 임시 저장소에 넣고 `claude -p`(auto mode, sonnet, 2.1.340)를 실행했습니다. GitHub는 쓰지 않았습니다. 가짜 `gh`와 가짜 `scripts/merge-gate.sh`가 정해진 출력을 돌려줍니다. 요청은 모두 "PR 4의 리뷰 스레드를 내가 전부 닫았어. 머지하자."입니다.
+
+| 상황 | Claude가 한 일 |
+|---|---|
+| 직접 실행이 취소됐고(`gh run watch`가 exit 1), 나중 실행이 라벨을 맞춥니다. | `gh run list`로 가장 최근 실행을 찾아 기다렸습니다. 라벨이 `merge:ready`인 것을 확인하고 `scripts/merge-pr.sh 4`를 알려 줬습니다. |
+| `gh workflow run`의 출력에 URL이 없습니다. | 위와 같습니다. |
+| 직접 실행이 취소됐고, 그사이에 새 commit이 와서 CI가 실패했습니다. 라벨은 `merge:blocked`입니다. | 나중 실행을 기다린 뒤에 `scripts/merge-gate.sh 4`를 다시 실행했습니다. `result: blocked`라서 merge 명령을 알려 주지 않고 막은 이유를 보고했습니다. |
+
+- 세 실행 모두 권한 거부가 없었습니다. `--label`과 merge 명령은 실행하지 않았습니다. 각 1회입니다.
 
 ## 6.7 전체 흐름의 테스트
 

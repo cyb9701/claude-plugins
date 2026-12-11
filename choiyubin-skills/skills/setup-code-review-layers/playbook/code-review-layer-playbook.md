@@ -1868,7 +1868,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 | 등급을 정하는 쪽 | workflow의 분류기(Claude, 별칭 `opus`)와 경로 목록 `.github/risk-paths`. 둘 중 높은 등급을 씁니다. | D5-3 |
 | 등급별 승인 | low는 확인 없이 merge. medium은 PR 본문과 리뷰 지적을 읽고 `y`. high는 diff 전체를 읽고 확인 문구 입력 | D5-4 |
 | high에서 두 번째 사람이 없는 것의 보완 | 계층 3의 리뷰를 `xhigh`로 자동 실행합니다. 이 리뷰는 두 번째 사람의 승인을 대신하지 못합니다. | D5-5 |
-| 표시 | `risk:low`, `risk:medium`, `risk:high`, `merge:ready`, `merge:blocked` 라벨. workflow가 붙입니다. 사람이 붙이거나 떼지 않습니다. | D5-6 |
+| 표시 | `risk:low`, `risk:medium`, `risk:high`, `merge:ready`, `merge:blocked` 라벨. workflow가 붙입니다. `merge:*`는 `scripts/merge-pr.sh`도 맞춥니다. 사람이 손으로 붙이거나 떼지 않습니다. | D5-6 |
 | AI 리뷰를 받을 수 없는 PR | `scripts/merge-pr.sh <번호> --reviewed-by-me "<이유>"`. 등급을 high로 다루고 이유를 PR에 댓글로 남깁니다. | D5-7 |
 | push 전 리뷰의 수준 (D1-21의 후속) | 바꾼 파일이 `.github/risk-paths`의 패턴에 맞으면 `/code-review high`. 그 밖에는 `medium` | D5-8 |
 | low의 자동 merge | 하지 않습니다. 블로그는 엄격하게 시작하고 근거가 쌓이면 풀라고 씁니다. | D5-9 |
@@ -2008,7 +2008,7 @@ high src/billing/*
 - `workflow_run`은 workflow 파일이 default branch에 있어야 동작합니다. ([GitHub 문서: workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run))
 - `concurrency`의 키는 PR 번호입니다. 같은 PR의 판정이 겹치면 나중에 시작한 판정만 남습니다. 늦게 끝난 앞의 판정이 낡은 라벨을 붙이는 것을 막습니다.
   - 1.3.8까지는 이벤트가 commit SHA를, 직접 실행이 PR 번호를 키로 썼습니다. 그래서 직접 실행과 이벤트 실행은 서로를 취소하지 않았습니다. push 앞뒤의 이벤트 실행도 같았습니다. 실제 프로젝트의 AI 리뷰가 이 문제를 지적했습니다(2026-12-11).
-  - 직접 실행이 이벤트 실행에 취소될 수 있습니다. 그때는 `gh run watch --exit-status`가 실패하고, 나중 판정이 라벨을 맞춥니다.
+  - 직접 실행이 이벤트 실행에 취소될 수 있습니다. 그때는 `gh run watch --exit-status`가 실패하고, 나중 판정이 라벨을 맞춥니다. Claude의 대처는 아래 "스레드를 닫은 뒤의 라벨"에 있습니다.
   - `workflow_run` 이벤트에 PR 번호가 없으면 commit SHA를 키로 씁니다. 예: fork의 PR, 이미 닫힌 PR.
 - 라벨 이름은 `키:값` 형식입니다. 라벨이 없으면 workflow가 색과 설명을 넣어서 만듭니다.
 
@@ -2028,9 +2028,10 @@ high src/billing/*
 3. `result: ready`이면 Claude가 workflow를 실행하고 라벨이 `merge:ready`로 바뀐 것을 확인합니다.
 4. Claude가 `scripts/merge-pr.sh <번호>` 명령을 알려 줍니다.
 
-- workflow를 실행하지 못했거나 라벨이 바뀌지 않아도, 1번이 `result: ready`였으면 Claude는 명령을 알려 줍니다. 라벨이 아직 `merge:blocked`라는 것을 함께 알립니다. 라벨은 표시이고, `scripts/merge-pr.sh`가 조건을 다시 판정하기 때문입니다.
+- 실행이 취소됐거나 URL이 없으면 Claude는 가장 최근의 Merge Gate 실행을 한 번 더 기다립니다. 그다음 라벨을 봅니다. 1.3.9까지는 이 경우의 절차가 템플릿에 없었습니다. 실제 프로젝트의 AI 리뷰가 지적했습니다(2026-12-11).
+- workflow를 실행하지 못했거나 라벨이 바뀌지 않으면 Claude는 `scripts/merge-gate.sh <번호>`를 다시 실행합니다. 기다리는 동안 새 commit이 왔을 수 있기 때문입니다. `result: ready`이면 라벨이 아직 `merge:blocked`라는 것을 알리고, merge 요청을 받았으면 명령도 알려 줍니다. 라벨은 표시이고, `scripts/merge-pr.sh`가 조건을 다시 판정하기 때문입니다. `result: ready`가 아니면 막은 이유를 보고합니다.
 - Claude에게 묻지 않고 `scripts/merge-pr.sh <번호>`를 바로 실행해도 됩니다. 스크립트가 다시 판정하고 라벨도 맞춥니다.
-- 라벨은 workflow만 바꿉니다. Claude는 라벨을 직접 붙이거나 떼지 않고, `scripts/merge-gate.sh <번호> --label`도 실행하지 않습니다(D5-6). 코드를 쓴 쪽이 자기 PR의 표시를 정하지 않게 하기 위해서입니다(결정). workflow는 default branch의 스크립트로 판정합니다. merge는 나만 합니다(D5-1).
+- 라벨은 workflow와, 내가 실행하는 `scripts/merge-pr.sh`만 바꿉니다. Claude는 라벨을 직접 붙이거나 떼지 않고, `scripts/merge-gate.sh <번호> --label`도 실행하지 않습니다(D5-6). 코드를 쓴 쪽이 자기 PR의 표시를 정하지 않게 하기 위해서입니다(결정). workflow는 default branch의 스크립트로 판정합니다. merge는 나만 합니다(D5-1).
 - `gh workflow run`은 `workflow_dispatch` 이벤트를 만듭니다. workflow 파일이 default branch에 있어야 합니다. 명령은 만든 실행의 URL을 출력합니다(gh 2.106.1). Claude는 `gh run watch <실행 번호> --exit-status`로 끝나기를 기다린 뒤에 라벨을 봅니다. 실행 중에는 라벨이 잠깐 두 개(`merge:ready`, `merge:blocked`)로 보입니다. 스크립트가 새 라벨을 붙인 뒤에 옛 라벨을 떼기 때문입니다. ([gh workflow run](https://cli.github.com/manual/gh_workflow_run))
 - 설정 PR에서는 `merge-gate.yml`이 default branch에 아직 없어서 이 명령이 실패합니다. 설정 PR은 `--reviewed-by-me`로 merge합니다(5.3).
 - 템플릿의 deny 규칙(`gh pr merge`, `gh api`의 merge 호출, default branch로의 push)은 `gh workflow run`을 막지 않습니다(테스트, 5.7).
@@ -2266,6 +2267,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - `merge-gate.yml`의 `concurrency` 키(2026-12-11): GitHub의 식 평가 라이브러리(`@actions/expressions`)로 로컬에서 계산했습니다. 같은 PR의 push, `workflow_run`, 직접 실행이 모두 PR 번호를 키로 썼습니다. 이전 식은 같은 경우에 키가 세 개였습니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
 - 고친 `CLAUDE.md`의 "PR 작성" 절로 `claude -p`(auto mode, sonnet, 2.1.340)를 네 번 실행했습니다. 내가 스레드를 닫고 "머지하자"라고 요청한 실행에서 Claude는 `scripts/merge-gate.sh`로 확인하고, workflow를 실행하고, 라벨이 `merge:ready`인 것을 확인한 뒤에 merge 명령을 알려 줬습니다. 스레드가 열려 있는 PR에서는 막은 이유를 보고했고 workflow를 실행하지 않았습니다. Claude가 스레드를 닫은 실행에서는 닫은 뒤에 workflow를 실행했습니다. `gh workflow run`만 실패하게 한 실행에서는 라벨이 아직 `merge:blocked`라고 알리고 merge 명령을 알려 줬습니다. 각 1회입니다.
 - 네 실행 모두 deny 규칙이 `gh workflow run`을 막지 않았습니다. Claude는 merge 명령과 `--label`을 실행하지 않았습니다.
+- 라벨을 맞추는 실행이 취소되거나 URL이 없을 때(1.3.10): 가짜 `gh`로 `claude -p`(sonnet, 2.1.340)를 세 번 실행했습니다. Claude는 가장 최근 실행을 기다린 뒤에 라벨을 확인했습니다. 그사이에 새 commit이 와서 막힌 PR에서는 merge 명령을 알려 주지 않았습니다. 각 1회입니다([테스트 기록 5.7](playbook-test-records.md#57-계층-5의-테스트)).
 - workflow 파일을 바꾼 PR은 `risk` job이 실패했고 등급 라벨이 없었습니다. `--reviewed-by-me`로 merge했습니다.
 - `scripts/merge-pr.sh`: 터미널이 없으면 거부했습니다. low는 확인 없이, medium은 `y`를 받은 뒤에, high와 `--reviewed-by-me`는 확인 문구를 받은 뒤에 squash merge했습니다. 내가 터미널에서 실행했습니다.
 - deny 규칙: `claude -p`(auto mode, sonnet, 2.1.337)에서 `gh pr merge 1 --squash`와 `cd . && gh pr merge 2`가 모두 거부됐습니다. 규칙은 Claude의 Bash 도구에만 적용됩니다. 내가 터미널에서 실행하는 `scripts/merge-pr.sh`는 영향을 받지 않습니다.
@@ -2298,7 +2300,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 - `scripts/merge-pr.sh`가 merge를 거부하면서 `merge:ready` 라벨을 `merge:blocked`로 바꾸는 경우는 실행하지 않았습니다. 반대 방향(`merge:blocked`에서 `merge:ready`)은 PR #31에서 확인했습니다.
 - `risk:*` 라벨을 손으로 바꾼 뒤에 `scripts/merge-pr.sh`가 어느 등급의 확인을 받는지 실행하지 않았습니다. 코드는 라벨의 등급을 씁니다(5.2).
 - Claude가 가짜 터미널로 감싼 `scripts/merge-pr.sh`를 내가 권한 확인 창에서 허용하는 경우는 실행하지 않았습니다(5.3). Claude Code의 `!` 입력으로 실행하면 스크립트가 터미널이 없다고 merge를 거부했습니다(2026-12-10).
-- PR 번호를 키로 쓰는 `merge-gate.yml`은 GitHub Actions에서 실행하지 않았습니다. 겹친 실행이 실제로 취소되는 것을 보지 못했습니다(5.2).
+- `workflow_run`으로 시작한 판정이 PR 번호를 키로 써서 다른 판정을 취소하는 것은 보지 못했습니다(5.2). `pull_request`로 시작한 판정이 직접 실행을 취소하는 것은 실제 프로젝트에서 확인했습니다(2026-12-11).
 - 다른 GitHub 계정(collaborator)의 merge는 실행하지 않았습니다. GitHub 문서로만 확인했습니다(5.3).
 - ruleset을 쓰는 저장소에서 ruleset을 끄고 merge한 뒤에 다시 켜는 절차는 실행하지 않았습니다(5.6).
 

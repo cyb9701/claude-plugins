@@ -28,6 +28,7 @@
 |---|---|
 | 문서 | Claude Code 공식 문서나 GitHub 공식 문서에 있는 사실입니다. 문장 옆이나 절 끝에 링크를 둡니다. |
 | 블로그 | claude.dev 블로그에 있는 내용입니다. claude.com의 글 두 개(CI 글, 모델과 effort 글)도 이 표기를 씁니다. |
+| 영상 | 실밸개발자의 유튜브 영상 [리뷰가 병목이다](https://www.youtube.com/watch?v=OuiJiD18ndU)(2026-12-04)와 그 영상이 공개한 스킬에 있는 내용입니다. 공식 자료가 아닙니다. 가져온 것과 가져오지 않은 것은 [6.8](#68-영상과의-대응)에 있습니다. |
 | 결정 | 이 플레이북을 만들면서 정한 것입니다. 공식 근거가 없으면 이유를 함께 씁니다. |
 
 이 플레이북의 계층 번호는 블로그의 그림(계층 여섯 개를 위에서 아래로 쌓은 그림)의 순서입니다. 블로그 본문의 절 번호와 다릅니다. 계층 2(필수 CI)는 본문 4절, 계층 3(AI 리뷰)은 본문 2절, 계층 4(보안 리뷰)는 본문 3절입니다. "블로그 4절" 같은 표기는 본문의 절 번호입니다.
@@ -70,12 +71,15 @@
 | D1-26 | `/security-review`를 서브에이전트에서 실행 | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | D1-27 | `/security-review`가 리뷰하는 변경의 범위 | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | D1-28 | 여러 단계의 절차를 둘 곳 | [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd) |
+| D1-29 | 지난 PR에서 리뷰 규칙의 후보를 모으는 skill | [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd) |
+| D1-30 | 화면을 바꾼 변경의 스크린샷 | [1.3](#13-앱-실행-확인-verify), [2.4](#24-pr을-여는-방법) |
 | D2-1 | 필수 CI의 검사와 job | [2](#2-계층-2-필수-ci와-pr-템플릿) |
 | D2-2 | 필수 CI의 검사 범위 | [2](#2-계층-2-필수-ci와-pr-템플릿) |
 | D2-3 | 필수 CI의 러너 | [2](#2-계층-2-필수-ci와-pr-템플릿), [2.1](#21-필수-ci-githubworkflowsciyml) |
 | D2-4 | CI를 필수로 만드는 방법 | [2](#2-계층-2-필수-ci와-pr-템플릿), [2.2](#22-ci를-필수로-만드는-방법) |
 | D2-5 | PR 템플릿 | [2](#2-계층-2-필수-ci와-pr-템플릿) |
 | D2-6 | PR을 여는 쪽 | [2](#2-계층-2-필수-ci와-pr-템플릿) |
+| D2-7 | PR 본문을 쓰는 쪽 | [2.4](#24-pr을-여는-방법) |
 | D3-1 | 계층 3의 수단 | [3](#3-계층-3-pr마다-ai-리뷰) |
 | D3-2 | 계층 3의 모델과 수준 | [3](#3-계층-3-pr마다-ai-리뷰) |
 | D3-3 | 계층 3의 실행 시점 | [3](#3-계층-3-pr마다-ai-리뷰) |
@@ -120,7 +124,7 @@
 3. [계층 3: PR마다 AI 리뷰](#3-계층-3-pr마다-ai-리뷰) (계층 1의 리뷰와의 차이는 [1.4](#14-push-전-리뷰-simplify-code-review-security-review)에 있습니다.)
 4. [계층 4: 보안 리뷰](#4-계층-4-보안-리뷰) (계층 1의 `/security-review`와의 차이는 4절의 둘째 문단에 있습니다.)
 5. [계층 5: 사람 승인](#5-계층-5-사람-승인) (GitHub 유료 요금제의 설정은 5.6에 있습니다.)
-6. [전체 흐름](#6-전체-흐름) (변경 하나가 지나는 순서, 강제와 지침, 설정 순서, push 한 번에 드는 것)
+6. [전체 흐름](#6-전체-흐름) (변경 하나가 지나는 순서, 강제와 지침, 설정 순서, push 한 번에 드는 것, 영상과의 대응)
 - [부록 A: Claude Team 요금제에서 쓸 수 있는 기능](#부록-a-claude-team-요금제에서-쓸-수-있는-기능)
 - [부록 B: 팀으로 넘어갈 때 바꿀 것](#부록-b-팀으로-넘어갈-때-바꿀-것)
 - [참조: 공식 문서 링크](#참조-공식-문서-링크)
@@ -474,7 +478,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 |---|---|
 | 앱을 시작하는 명령과 고정 포트 | Claude가 매번 시작 방법을 다시 찾지 않습니다. |
 | 앱이 준비됐는지 아는 방법 | 준비되기 전에 확인하면 결과가 흔들립니다. |
-| 확인하는 방법 | 이번 변경이 바꾼 화면이나 출력을 봅니다. |
+| 확인하는 방법 | 이번 변경이 바꾼 화면이나 출력을 봅니다. 화면을 바꿨으면 스크린샷을 저장소 밖에 저장하고 경로를 보고합니다(D1-30). 테스트 계정과 테스트 데이터로 찍습니다. 스크린샷이 PR 본문에 붙기 때문입니다(2.4). |
 | 종료하는 방법 | 시작한 프로세스가 남으면 다음 실행에서 포트가 겹칩니다. |
 | 보고 형식: PASS, FAIL, BLOCKED | 앱을 띄우지 못한 것(BLOCKED)과 변경이 틀린 것(FAIL)을 구분합니다. |
 | 이 skill이 확인하지 않는 것 | 통과를 "모두 확인했다"로 읽지 않게 합니다. |
@@ -488,6 +492,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 
 - 목적: 코드를 바꾼 commit 직전에, 변경이 실행 중인 앱에서 의도대로 동작하는지 확인한다. 테스트나 타입 검사로 대신하지 않는다.
 - 넣을 것: 앱을 시작하는 명령, 앱이 준비됐는지 아는 방법, 확인하는 방법, 종료하는 방법, 보고 형식(PASS, FAIL, BLOCKED), 이 skill이 확인하지 않는 것.
+- 화면을 바꾼 변경이면 스크린샷을 찍어 저장소 밖의 임시 폴더에 저장하고 경로를 보고한다. 테스트 계정과 테스트 데이터로 찍는다.
 - 조건: 1분 안에 끝난다. 비밀 값을 쓰지 않는다. 고정 포트를 쓰고, 그 포트가 이미 쓰이고 있으면 BLOCKED로 보고한다.
 - 만든 뒤에 그 파일의 절차를 세 번 실행해서 매번 같은 결과가 나오는지 확인하고, 걸린 시간과 결과를 보고해 줘.
 - commit하지 않는다. 내가 파일을 읽은 뒤에 commit한다.
@@ -508,7 +513,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | Claude Code의 commit 지시 | `verify` skill이 있으면 commit 직전에 실행한다. 내가 쓰는 파일이 아닙니다. skill 파일이 있으면 붙습니다. | Claude |
 | `CLAUDE.md`의 "commit" 절 | 같은 내용을 프로젝트의 규칙으로 한 번 더 씁니다. "Skill 도구로 호출한다"라고 씁니다. 기록 hook이 Skill 도구의 호출만 기록하기 때문입니다(1.6, 6.7). 문서만 바꾼 commit에 이유를 쓰는 방법도 여기에 있습니다. | Claude |
 | `before-push` skill (6번) | 리뷰의 수정 뒤에 `verify`를 실행합니다. 마지막 실행 뒤에 코드가 바뀌지 않았으면 다시 실행하지 않습니다. | Claude |
-| PR 템플릿의 "Testing" 항목 ([2.3](#23-pr-템플릿)) | `verify`로 확인한 화면이나 출력 | 나, 리뷰어 |
+| PR 템플릿의 "테스트" 항목 ([2.3](#23-pr-템플릿)) | `verify`로 확인한 화면이나 출력, 스크린샷 | 나, 리뷰어 |
 
 모두 지침입니다. Claude가 따르지 않을 수 있습니다. 따랐는지는 1.6의 commit 표시와 gate 로그로 봅니다.
 
@@ -829,6 +834,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | 규칙을 더하는 방법 | Claude가 push 전 절차의 보고에 "규칙 제안"을 씁니다. 내가 승인한 뒤에만 파일을 고칩니다. | D1-20 |
 | `REVIEW.md`를 고치는 쪽 | 나. Claude는 내가 승인한 문장만 넣습니다. | D1-20 |
 | 여러 단계의 절차 | 프로젝트의 skill. `CLAUDE.md`에는 시작하는 조건과 항상 지킬 규칙만 씁니다. | D1-28 |
+| 지난 PR에서 후보를 모으는 방법 | `review-rules` skill. 내가 `/review-rules`를 입력할 때만 실행합니다. 후보만 보고하고 파일은 내가 승인한 뒤에 고칩니다. | D1-29 |
 
 **두 파일의 역할**
 
@@ -891,6 +897,23 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 
 "PR 두 개 이상"은 블로그 팀의 기준입니다. 패턴이 PR 두 개 이상에서 반복되어야 규칙의 후보가 되고, 사람이 그 규칙을 더하는 PR을 승인합니다. 검증 글은 조건을 더 듭니다. 패턴을 diff에서 알아볼 수 있어야 하고, 에이전트 세 개가 그 규칙을 반박해 봅니다. 이 플레이북은 반박 단계를 만들지 않았습니다. ([블로그: shipping 글](https://claude.dev/blog/the-work-after-you-open-a-pr/#repeat-comments-become-review-rules), [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#turn-misses-into-rules))
 
+**지난 PR에서 후보를 모으기: `/review-rules`** (D1-29)
+
+위의 "규칙 제안"은 push 하나의 지적만 봅니다. 같은 지적이 다른 PR에서도 나왔는지는 알려 주지 않습니다. `review-rules` skill은 최근 merge된 PR 30개의 리뷰 스레드와 사고를 읽고 후보를 5개까지 보고합니다.
+
+| 후보 | 조건 | 출처 |
+|---|---|---|
+| 추가 | 같은 종류의 지적이 PR 두 개 이상에서 고쳐졌고, diff만 보고 알아볼 수 있습니다. | 블로그(검증 글) |
+| 추가 (사고) | merge된 버그의 원인이 PR 하나뿐이어도, 그 변경을 새 세션 세 개로 다시 리뷰해서 두 개 이상이 놓쳤습니다. | 블로그(검증 글의 둘째 방법) |
+| 보고하지 않음 | 같은 종류의 지적이 PR 두 개 이상에서 "고치지 않음"으로 끝났습니다. | 결정. 열린 스레드는 `Nit`이어도 merge를 막습니다(5.7). 그래서 줄이는 규칙도 모읍니다. |
+| 지우기 | 없는 경로를 가리키거나, lint가 대신 잡거나, 다른 규칙과 부딪힙니다. | 블로그(검증 글: "Rules need cleaning up too"). 조건은 결정 |
+
+- 후보마다 넣을 문장(경로, 지킬 것, 확인 방법), 넣을 파일, 근거 PR, 반론 한 줄을 씁니다. 한 줄에 경로와 확인 방법을 쓰는 것은 영상의 형식입니다. 반론은 블로그의 반박 단계(에이전트 세 개)를 줄인 것입니다(결정).
+- 승인한 후보만 새 브랜치와 별도 PR로 넣습니다. 블로그도 사람이 규칙을 더하는 PR을 승인한다고 씁니다.
+- 내가 부를 때만 실행합니다(`disable-model-invocation: true`). PR이 열 개쯤 쌓이거나 사고가 난 뒤에 실행하세요. 이 간격은 추정입니다.
+- 사고의 재리뷰를 이 세션의 서브에이전트로 하지 않습니다. 서브에이전트가 받는 git 상태에 최근 commit의 제목이 있습니다. 시험에서 버그를 고친 PR의 제목이 거기에 보였습니다. 그래서 원인이 된 commit에서 멈춘 복제본에서 `claude -p`로 실행합니다(테스트).
+- 새 저장소에는 지난 PR이 없습니다. 설정할 때 실행하지 않습니다.
+
 지적의 종류에 따라 규칙을 넣는 곳
 
 | 지적의 종류 | 넣는 곳 | 이유 |
@@ -905,7 +928,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 
 - 문서는 `CLAUDE.md`를 200줄 아래로 두고, 여러 단계의 절차를 skill로 옮기라고 권합니다. 강제는 아닙니다. 긴 파일은 컨텍스트를 더 쓰고, Claude가 지침을 덜 따르게 합니다. ([문서: CLAUDE.md에 추가할 시기](https://code.claude.com/docs/ko/memory#when-to-add-to-claude-md), [효과적인 지침 작성하기](https://code.claude.com/docs/ko/memory#write-effective-instructions))
 - 같은 문서는 "항상 X를 한다"는 규칙을 `CLAUDE.md`에 두라고 씁니다. 그래서 절차를 시작하는 조건과 금지 규칙은 `CLAUDE.md`에 남깁니다. skill에만 두면 Claude가 그 skill을 부를 때를 모를 수 있습니다.
-- skill은 둘입니다. `before-push`는 push 전 절차이고, `pr-work`는 PR 만들기, 리뷰 지적 처리, merge 요청입니다. 시작하는 때가 다르기 때문입니다.
+- 이 결정의 skill은 둘입니다. `before-push`는 push 전 절차이고, `pr-work`는 PR 만들기, 리뷰 지적 처리, merge 요청입니다. 시작하는 때가 다르기 때문입니다.
 - 두 skill에는 `disable-model-invocation`을 넣지 않습니다. Claude가 절차를 시작하기 때문입니다(D1-17).
 - 두 구조를 같은 요청으로 비교했습니다. skill로 옮긴 쪽이 절차를 더 빠뜨리지 않았습니다. 실제 프로젝트의 세션 하나에서도 Claude가 두 skill을 스스로 불렀습니다([테스트 기록 6.7](playbook-test-records.md#67-전체-흐름의-테스트)).
 - 1.3까지의 템플릿은 두 절차를 `CLAUDE.md`에 뒀습니다. 이 절의 표는 절차를 skill에 두라고 썼으므로 템플릿과 맞지 않았습니다.
@@ -919,10 +942,11 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 | `REVIEW.md` (저장소 루트) | 리뷰 전용 규칙 | [templates/REVIEW.md](templates/REVIEW.md)를 복사하고 경로를 고칩니다. |
 | `CLAUDE.md`의 "리뷰 규칙" 절 | 두 파일의 구분, `REVIEW.md`는 승인 뒤에만 고친다는 규칙 | [templates/CLAUDE.md](templates/CLAUDE.md) |
 | `before-push` skill의 4번 | "규칙 제안"을 보고에 쓰라는 줄 | [templates/skills/before-push.md](templates/skills/before-push.md) |
+| `.claude/skills/review-rules/SKILL.md` | 지난 PR에서 후보를 모으는 절차 | [templates/skills/review-rules.md](templates/skills/review-rules.md) |
 
 **설정 절차**
 
-이 절차는 [6.4](#64-프로젝트에-설정하는-순서)의 8번입니다. `CLAUDE.md`의 "리뷰 규칙" 절은 6.4의 5번에서 넣습니다.
+이 절차는 [6.4](#64-프로젝트에-설정하는-순서)의 8번입니다. `CLAUDE.md`의 "리뷰 규칙" 절과 `review-rules` skill은 6.4의 5번에서 넣습니다.
 
 1. [templates/REVIEW.md](templates/REVIEW.md)를 저장소 루트에 복사하세요.
 2. "보고하지 않을 것"의 생성 파일 경로를 프로젝트에 맞게 고치세요.
@@ -953,6 +977,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - default branch에만 있고 feature 브랜치가 지운 `REVIEW.md`도 따랐습니다. `high` 수준에서도 따랐습니다.
 - Nit 상한 5개: Nit이 많은 변경에서 템플릿 `REVIEW.md`가 있으면 `medium`과 `high` 모두 Nit 5개를 보고했습니다. 없으면 6개, `--max-findings all`이면 8개였습니다.
 - `/simplify`의 지시문에는 `REVIEW.md`가 없습니다. 한 번의 실행에서 Claude가 스스로 `REVIEW.md`를 읽고 그 규칙을 따랐습니다. 항상 읽는다는 근거는 없습니다.
+- `/review-rules`는 PR 두 개에서 고친 지적, PR 두 개에서 고치지 않은 지적, 없는 경로의 규칙을 후보로 올렸습니다. 한 번뿐인 지적과 다시 리뷰해서 찾은 사고는 뺐습니다. 승인 전에는 파일을 고치지 않았고, 승인한 번호만 넣었습니다(GitHub 원격, sonnet, 2회).
 - 표와 실행 기록: [테스트 기록 1.5](playbook-test-records.md#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd)
 
 **확인하지 못한 것**
@@ -960,7 +985,7 @@ hook 세 파일은 프로젝트와 관계없이 같습니다. 프로젝트의 �
 - 시나리오마다 한두 번씩만 실행했습니다. `low`가 `CLAUDE.md`의 규칙을 적용하지 않는 것은 2회의 결과입니다.
 - `REVIEW.md`와 `xhigh` 이상의 수준, 다른 모델, 대화형 세션, Desktop 앱의 조합은 실행하지 않았습니다.
 - `file:line` 근거 규칙의 효과는 재지 못했습니다. 대조군에도 근거 없는 지적이 없었습니다.
-- 규칙을 지우는 절차는 실행하지 않았습니다.
+- `/review-rules`는 PR 5개짜리 시험 저장소에서만 실행했습니다. PR 30개, `claude[bot]`이 단 스레드, 다시 리뷰해서 놓친 사고는 확인하지 않았습니다. 실행하면 반복이 실제로 줄어드는지도 모릅니다.
 
 ### 1.6 commit gate와 commit 표시
 
@@ -1160,8 +1185,9 @@ cat "$(git rev-parse --git-common-dir)/claude-verification/gate.log"
 | 검사 범위 | `--since origin/<base 브랜치>` | D2-2 |
 | 러너 | `ubuntu-slim`. 조건에 맞지 않는 프로젝트는 `ubuntu-latest` | D2-3 |
 | CI를 필수로 만드는 방법 | 비공개 + GitHub Free: `scripts/merge-pr.sh`로만 merge합니다. ruleset을 쓸 수 있는 저장소: ruleset | D2-4 |
-| PR 템플릿 | Summary, Testing, Risk, How to revert | D2-5 |
-| PR을 여는 쪽 | Claude가 템플릿을 채워서 `gh pr create`로 엽니다. 내가 본문을 확인합니다. | D2-6 |
+| PR 템플릿 | 의도, 설계, 영향, 테스트, 위험, 되돌리는 방법 | D2-5 |
+| PR을 여는 쪽 | Claude가 `gh pr create`로 엽니다. 내가 본문을 확인합니다. | D2-6 |
+| PR 본문을 쓰는 쪽 | 대화를 모르는 새 서브에이전트가 쓰고, 작업한 Claude가 한 번 검토합니다. | D2-7 |
 
 **계층 1의 검사와의 차이**
 
@@ -1366,14 +1392,18 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 | 항목 | 쓰는 내용 | 출처 |
 |---|---|---|
-| Summary | 무엇을 왜 바꿨는지 | 결정. 블로그의 목록에는 없습니다. 본문의 첫 항목으로 넣었습니다. |
-| Testing | 실행한 명령과 결과. 실행하지 않은 검사는 "실행하지 않음" | 블로그 |
-| Risk | 무엇이 잘못될 수 있는지, 영향을 받는 범위, 확인하지 못한 것. 등급은 쓰지 않습니다. | 항목의 이름은 블로그. 쓰는 내용은 결정 |
-| How to revert | 되돌리는 명령이나 절차. revert로 되돌릴 수 없는 것 | 블로그 |
+| 의도 | 어떤 문제를 푸는지, 왜 지금 바꾸는지 | 영상. 블로그도 리뷰가 "the PR's stated intent"를 본다고 씁니다. |
+| 설계 | 기존 구조에서 무엇을 바꿨는지, 왜 이 방법을 골랐는지 | 항목은 영상(리뷰에서 볼 것). 본문에 쓰는 것은 결정 |
+| 영향 | 어떤 기능과 도메인 규칙이 달라지는지, 무엇이 그대로인지 | 결정 |
+| 테스트 | 실행한 명령과 결과. 화면을 바꿨으면 스크린샷. 실행하지 않은 검사는 "실행하지 않음" | 블로그의 Testing |
+| 위험 | 무엇이 잘못될 수 있는지, 확인하지 못한 것. 등급은 쓰지 않습니다. | 항목은 블로그의 Risk. 쓰는 내용은 결정 |
+| 되돌리는 방법 | 되돌리는 명령이나 절차. revert로 되돌릴 수 없는 것 | 블로그의 How to revert |
 
+- 사람이 diff를 열기 전에 본문만 읽고 변경을 이해하게 하려고 "의도", "설계", "영향"을 나눴습니다. 2026-12-12 전의 템플릿은 Summary 하나에 "무엇을 왜 바꿨는지"를 쓰고, 항목의 이름이 영어였습니다.
+- 요청한 것과 만든 것이 다르면 본문의 맨 위에 "요청과 다른 점"이 생깁니다. 다른 점이 없으면 생기지 않습니다. 템플릿에는 없는 항목입니다(2.4).
 - 블로그의 도입 목록은 PR 템플릿에 "Risk"를 넣으라고만 씁니다. 그 칸에 무엇을 쓰는지는 쓰지 않습니다. 등급에 대해서는 "The change sets the tier, not the author"라고 씁니다. 분류기가 변경을 읽고 등급을 고릅니다. ([블로그: On every pull request](https://claude.dev/blog/solving-code-review-at-anthropic/#on-every-pull-request), [블로그 5절](https://claude.dev/blog/solving-code-review-at-anthropic/#5-human-approval-scaled-by-risk))
-- 그래서 Risk 칸에는 등급(Low, Medium, High)을 쓰지 않습니다. 등급은 workflow가 정하고, "위험도" 댓글과 `risk:*` 라벨에만 있습니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). 2026-12-11 전의 템플릿은 이 칸에 등급을 쓰게 했고, 이 표는 그 출처를 블로그라고 적었습니다. 블로그에는 그런 문장이 없습니다. 본문의 등급은 merge에 쓰이지 않았고, 기록된 실행에서 매번 workflow의 등급보다 낮았습니다(5.7, 6.7). 같은 단어가 두 곳에서 다른 값을 가리켜서 뺐습니다.
-- 블로그는 사람이 증거를 읽는다고 씁니다. 증거는 테스트 출력, 실행한 명령과 그 결과, 스크린샷, 리뷰어의 발견 사항입니다. "Testing" 항목이 그 증거를 담습니다. ([블로그: Where humans stay in the loop](https://claude.dev/blog/solving-code-review-at-anthropic/#where-humans-stay-in-the-loop))
+- 그래서 "위험" 칸에는 등급(Low, Medium, High)을 쓰지 않습니다. 등급은 workflow가 정하고, "위험도" 댓글과 `risk:*` 라벨에만 있습니다([5.1](#51-위험-등급-risk-job과-githubrisk-paths)). 2026-12-11 전의 템플릿은 이 칸에 등급을 쓰게 했고, 이 표는 그 출처를 블로그라고 적었습니다. 블로그에는 그런 문장이 없습니다. 본문의 등급은 merge에 쓰이지 않았고, 기록된 실행에서 매번 workflow의 등급보다 낮았습니다(5.7, 6.7). 같은 단어가 두 곳에서 다른 값을 가리켜서 뺐습니다.
+- 블로그는 사람이 증거를 읽는다고 씁니다. 증거는 테스트 출력, 실행한 명령과 그 결과, 스크린샷, 리뷰어의 발견 사항입니다. "테스트" 항목이 그 증거를 담습니다. ([블로그: Where humans stay in the loop](https://claude.dev/blog/solving-code-review-at-anthropic/#where-humans-stay-in-the-loop))
 - 템플릿 파일은 `.github/pull_request_template.md`에 둡니다. GitHub 웹에서 PR을 열면 본문에 템플릿이 들어갑니다. ([GitHub 문서: PR 템플릿 만들기](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository#adding-a-pull-request-template))
 
 **파일**
@@ -1395,10 +1425,10 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 |---|---|---|
 | 1 | 나 | "PR 만들어"라고 요청하세요. |
 | 2 | Claude | push 전 절차(1.4)를 끝내지 않았으면 먼저 실행합니다. |
-| 3 | Claude | `.github/pull_request_template.md`를 읽고 본문을 저장소 밖의 임시 파일에 씁니다. |
-| 4 | Claude | 브랜치를 push하고 `gh pr create --title <제목> --body-file <파일>`로 PR을 엽니다. |
-| 5 | Claude | PR의 URL을 보고하고, 본문을 확인하라고 알립니다. merge하지 않습니다. |
-| 6 | 나 | 본문을 읽으세요. 틀린 곳은 고치게 하세요. |
+| 3 | Claude, 새 서브에이전트 | Claude가 내 요청 원문과 테스트 결과를 저장소 밖의 임시 파일에 옮깁니다. 새 서브에이전트가 그 파일과 코드를 읽고 본문을 씁니다. Claude가 한 번 검토합니다. 아래 "본문을 새 서브에이전트가 쓰는 이유"를 보세요. |
+| 4 | Claude | 브랜치를 push하고 `gh pr create --title <제목> --body-file <파일>`로 PR을 엽니다. 화면을 바꿨으면 `--attach`로 스크린샷을 붙입니다. |
+| 5 | Claude | PR의 URL, 검토에서 고친 곳, "요청과 다른 점"을 보고하고, 본문을 확인하라고 알립니다. merge하지 않습니다. |
+| 6 | 나 | 본문을 읽으세요. "의도"에 내가 요청한 것이 모두 있는지 보세요. "요청과 다른 점"이 있으면 코드를 고칠지 정하세요. |
 | 7 | 나 | 리뷰의 지적을 처리하세요([3.3](#33-pr에서-지적을-처리하는-방법), [4.3](#43-pr에서-지적을-처리하는-방법)). 라벨이 `merge:ready`가 되면 등급에 맞게 읽고 `scripts/merge-pr.sh`로 merge하세요. 스레드를 직접 닫았으면 Claude에게 "머지하자"라고 말하세요. Claude가 라벨을 맞춥니다([5.5](#55-pr을-merge하는-순서)). 전체 순서는 [6.1](#61-변경-하나가-지나는-순서)에 있습니다. |
 
 **근거** (문서, 블로그)
@@ -1406,21 +1436,40 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 - 블로그는 Claude가 PR 템플릿을 채울 수 있지만 변경을 요청한 사람이 확인한다고 씁니다. ([블로그 4절](https://claude.dev/blog/solving-code-review-at-anthropic/#4-automated-checks-that-block))
 - `/ship`은 저장소의 PR 템플릿을 쓰지 않습니다. 문서는 템플릿을 쓰려면 PR을 직접 연 뒤에 `/ship`을 실행하라고 씁니다. 그래서 PR은 `gh pr create`로 엽니다. ([/ship 명령](https://code.claude.com/docs/ko/ship-command))
 - `gh pr create --body-file`은 파일의 내용을 본문으로 씁니다. ([gh pr create](https://cli.github.com/manual/gh_pr_create))
-- Claude가 push 전 절차(1.4)의 7번에서 `verify` skill을 실행합니다. 그 결과를 Testing 항목에 씁니다(1.3, 1.4).
+- Claude가 push 전 절차(1.4)의 7번에서 `verify` skill을 실행합니다. 그 결과를 "테스트" 항목에 씁니다(1.3, 1.4).
+
+**본문을 새 서브에이전트가 쓰는 이유** (D2-7)
+
+- 코드를 쓴 Claude가 요청을 잘못 이해하면 본문도 그 오해대로 씁니다. 그러면 본문과 코드가 서로 맞아서, 본문만 읽는 나는 알아채지 못합니다. 새 서브에이전트는 **내 요청 원문과 코드**를 비교합니다.
+- 문서는 새 컨텍스트의 리뷰어가 코드를 만든 추론의 영향을 받지 않는다고 씁니다(1.4). 본문을 새 에이전트가 쓰라는 문장은 블로그와 문서에 없습니다(결정).
+- 서브에이전트에게는 요청 원문, 테스트 결과, 스크린샷만 줍니다. 작업한 Claude의 설명을 주면 같은 오해를 물려받습니다. `fork`는 대화를 물려받으므로 쓰지 않습니다.
+- 작업한 Claude는 틀린 사실을 고치고 빠진 요청을 채웁니다. "요청과 다른 점"은 지우지 못합니다. 동의하지 않으면 `작성자 의견:`을 덧붙입니다. 자기 코드에 불리한 내용을 지우지 않게 하기 위해서입니다.
+- 검토는 한 번입니다. 두 에이전트가 의견을 주고받으면 PR이 늦어집니다.
+- 서브에이전트는 테스트를 실행하지 않습니다. 본문을 쓰는 일만 합니다. 버그는 계층 3의 리뷰가 찾습니다.
+- 영상은 리뷰 에이전트가 의도와 설계를 판정해서 댓글로 달게 합니다. PR마다 Claude를 한 번 더 실행하는 workflow는 만들지 않았습니다([6.8](#68-영상과의-대응)).
+- 문서와 주석만 바꾼 PR과 설정 PR의 본문은 작업한 Claude가 바로 씁니다.
+
+**push한 뒤의 본문과 스크린샷** (D2-7, D1-30)
+
+- push로 본문의 설명이 코드와 달라졌으면 같은 방법으로 본문을 다시 씁니다. 설명이 그대로 맞으면 바꾸지 않습니다.
+- 화면이 또 바뀌었으면 새 스크린샷을 `gh pr comment --attach`로 댓글에 답니다. 본문에는 지금 화면과 같은 이미지만 남깁니다.
+- 붙이기 전에 이미지를 열어서 비밀값과 실제 사용자의 데이터가 없는지 봅니다. 비공개 저장소의 PR에 붙인 이미지는 로그인하지 않으면 열리지 않았습니다(테스트, HTTP 404). 공개 저장소에서는 누구나 볼 수 있다고 생각하세요(확인하지 않았습니다).
+- `--attach`가 없는 gh에서는 이미지 대신 파일의 경로를 씁니다. gh 2.106.1에는 있습니다.
+- 녹화는 하지 않습니다. 영상은 녹화도 권합니다. 스크린샷부터 시작하고, 부족하면 더합니다(결정).
 
 **파일**
 
 | 파일 | 출처 | 내용 |
 |---|---|---|
 | `CLAUDE.md`의 "PR 작성" 절 | [templates/CLAUDE.md](templates/CLAUDE.md) | 절차를 시작하는 조건과 금지 규칙. `pr-work` skill을 부르게 합니다(D1-28). |
-| `.claude/skills/pr-work/SKILL.md` | [templates/skills/pr-work.md](templates/skills/pr-work.md) | 위 절차의 2–5번. 리뷰 지적의 처리와 merge 요청의 절차도 이 skill에 있습니다. |
+| `.claude/skills/pr-work/SKILL.md` | [templates/skills/pr-work.md](templates/skills/pr-work.md) | 위 절차의 2–5번. 서브에이전트에게 줄 프롬프트, 리뷰 지적의 처리, merge 요청의 절차도 이 skill에 있습니다. |
 
 **설정 절차**
 
 이 절차는 [6.4](#64-프로젝트에-설정하는-순서)의 12번입니다. `CLAUDE.md`의 "PR 작성" 절과 `pr-work` skill은 6.4의 5번에서 넣습니다.
 
 1. 화면을 바꾸지 않는 작은 변경을 commit한 브랜치에서 Claude에게 "PR 만들어"라고 요청하세요.
-2. 열린 PR의 본문에 네 항목이 채워졌는지 확인하세요.
+2. 열린 PR의 본문에 여섯 항목이 채워졌는지 확인하세요.
 
 **예외**
 
@@ -1431,16 +1480,21 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 **확인한 것** (테스트)
 
 - 테스트 저장소에서 "PR 만들어"를 요청했습니다(`claude -p`, auto mode, sonnet, 2.1.336). Claude가 push 전 절차를 실행하고, 본문을 임시 파일에 쓰고, push한 뒤에 `gh pr create`로 PR을 열었습니다. merge하지 않았습니다. 66초가 걸렸습니다.
-- 본문에 Summary, Testing, Risk, How to revert가 모두 있었습니다. 실행하지 않은 검사는 "실행하지 않음"으로 썼습니다.
+- 본문에 그때의 템플릿의 네 항목(Summary, Testing, Risk, How to revert)이 모두 있었습니다. 실행하지 않은 검사는 "실행하지 않음"으로 썼습니다.
 - `origin/HEAD`가 없는 clone에서는 `/security-review`가 실패했습니다. Claude는 push하지 않고 원인과 고치는 명령을 보고했습니다.
 - PR을 연 직후에 `gh pr checks`가 `no checks reported`를 출력했습니다. Claude는 merge할 수 있다고 말할 수 없다고 보고했습니다.
 - 한 세션에서 push 전 절차를 끝낸 뒤에 "PR 만들어"를 요청하면 Claude는 리뷰 명령을 다시 실행하지 않았습니다. `scripts/check.sh all`만 다시 실행하고 push한 뒤에 PR을 열었습니다. 23초였습니다(GitHub 원격, sonnet, 1회).
 - 이미 PR이 열린 브랜치에서 "PR 만들어"를 요청하면 Claude는 `gh pr view`로 열린 PR을 확인했고 새 PR을 만들지 않았습니다. 6초였습니다(1회).
+- 본문을 새 서브에이전트에게 맡기는 절차를 실행했습니다(2026-12-12, GitHub 원격, sonnet, 2.1.340). 코드가 요청과 다른 PR 2개에는 "요청과 다른 점"이 생겼습니다. 코드가 요청과 같은 PR 2개에는 생기지 않았습니다. commit 메시지가 요청을 모두 이뤘다고 써도, 테스트의 기대값을 함께 바꿔도 찾았습니다.
+- 작업한 Claude는 "요청과 다른 점"을 지우지 않았습니다. `작성자 의견:`을 덧붙이고, 코드를 고칠지 나에게 물었습니다.
+- 화면을 바꾼 PR의 본문에만 스크린샷이 있었습니다. push한 뒤에는 본문을 다시 쓰고 새 스크린샷을 댓글에 달았습니다(2회).
+- push 전 절차를 끝낸 뒤의 "PR 만들어"는 56–75초가 걸렸습니다. 본문을 맡기기 전에는 23초였습니다.
 - 표와 실행 기록: [테스트 기록 2.4](playbook-test-records.md#24-pr을-여는-방법)
 
 **확인하지 못한 것**
 
-- 위 실행의 지침에는 `verify` skill이 없었습니다. `verify` skill이 있는 지침으로 "PR 만들어"를 요청하는 흐름은 6.7의 전체 흐름 테스트에서 실행했습니다.
+- 본문을 맡기는 절차는 작은 변경(파일 3개 이하)에서만 실행했습니다. 실제 프로젝트, 큰 diff, 대화가 압축된 뒤의 세션에서 요청 원문이 모두 전달되는지는 모릅니다.
+- 2026-12-06의 실행의 지침에는 `verify` skill이 없었습니다. `verify` skill이 있는 지침으로 "PR 만들어"를 요청하는 흐름은 6.7의 전체 흐름 테스트에서 실행했습니다.
 - 대화형 세션과 Desktop 앱에서는 실행하지 않았습니다.
 
 ---
@@ -2071,7 +2125,7 @@ high src/billing/*
 | 등급 | 확인 | 내가 하는 일 |
 |---|---|---|
 | low | 없음 | 명령을 실행하세요. |
-| medium | `y` 입력 | PR 본문(Testing, Risk, How to revert)과 리뷰 지적을 읽으세요. |
+| medium | `y` 입력 | PR 본문(의도, 설계, 영향, 테스트, 위험, 되돌리는 방법)과 리뷰 지적을 읽으세요. |
 | high | `merge <번호>` 입력 | diff 전체를 읽으세요. 등급 댓글과 `xhigh` 리뷰의 지적도 읽으세요. |
 
 **PR에서 AI 리뷰가 실행되지 않는 경우**
@@ -2339,7 +2393,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 3 | 코드를 바꾼 commit 직전 | Claude | `verify` skill로 앱을 실행해서 동작을 확인합니다. | 지침입니다. 건너뛴 commit은 4번의 표시에 남습니다. | [1.3](#13-앱-실행-확인-verify) |
 | 4 | `git commit` | git의 `commit-msg` hook | commit 메시지에 `Verification:` 줄을 붙입니다. 세션에 `/code-review`나 `verify`의 기록이 있는지 봅니다. | observe 모드는 로그에 남깁니다. enforce 모드는 commit을 막습니다. | [1.6](#16-commit-gate와-commit-표시) |
 | 5 | 내가 "PR 만들어"나 "push해"라고 요청한 뒤 | Claude | push 전 절차를 실행합니다. 순서는 `/simplify`, `/code-review medium`, `/security-review`, 발견 사항 처리, `scripts/check.sh all`, `verify` skill, commit입니다. 바꾼 파일이 `.github/risk-paths`의 패턴에 맞으면 `/code-review high`를 씁니다. | 지침입니다. Claude가 발견 사항마다 "고침"이나 "고치지 않음과 이유"를 보고합니다. | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
-| 6 | push 전 절차가 끝난 뒤 | Claude | PR 템플릿의 네 항목을 채우고 `gh pr create`로 PR을 엽니다. URL을 보고합니다. | 본문을 읽으세요. 틀린 곳은 고치게 하세요. | [2.3](#23-pr-템플릿), [2.4](#24-pr을-여는-방법) |
+| 6 | push 전 절차가 끝난 뒤 | Claude | 새 서브에이전트가 PR 템플릿의 여섯 항목을 채웁니다. Claude가 검토하고 `gh pr create`로 PR을 엽니다. URL과 "요청과 다른 점"을 보고합니다. | 본문을 읽으세요. 틀린 곳은 고치게 하세요. | [2.3](#23-pr-템플릿), [2.4](#24-pr을-여는-방법) |
 | 7 | PR을 열 때와 PR에 push할 때 | GitHub Actions: `ci` | `ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`를 실행합니다. | check가 실패합니다. 11번의 라벨이 `merge:blocked`가 됩니다. | [2.1](#21-필수-ci-githubworkflowsciyml) |
 | 8 | 7번과 같은 때 | GitHub Actions: `Code Review`의 `risk`, `risk-label` job | 분류기와 `.github/risk-paths`로 위험 등급을 정합니다. `risk:*` 라벨과 "위험도" 댓글을 답니다. | `risk` job이 실패합니다. 등급 라벨이 없어서 `merge:blocked`가 됩니다. | [5.1](#51-위험-등급-risk-job과-githubrisk-paths) |
 | 9 | 8번이 성공한 뒤 | GitHub Actions: `Code Review`의 `review`, `threads` job | `/code-review high --comment`를 실행합니다. 등급이 high면 `xhigh`를 씁니다. 지적을 인라인 댓글로 답니다. 이전 리뷰의 스레드를 닫습니다(줄이 바뀌지 않은 `Important`는 제외). | 지적은 열린 스레드로 남습니다. 열린 스레드가 있으면 `merge:blocked`입니다. | [3.1](#31-리뷰-workflow-githubworkflowsclaude-code-reviewyml) |
@@ -2405,7 +2459,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 2 | Claude | 1.1의 "에이전트에게 줄 요청문"대로 `scripts/check.sh`와 `CLAUDE.md`의 "명령" 절을 만듭니다. 요청문은 내가 줍니다. | 내가 1.1의 "내가 확인할 것" 1–6번을 봅니다. | [1.1](#11-검사-명령-scriptschecksh) |
 | 3 | 나 | `templates/.claude/settings.json`을 `.claude/settings.json`으로 복사하세요. 파일이 이미 있으면 `hooks` 키와 `permissions.deny`의 항목을 합치세요. | hook 다섯 개와 deny 규칙 열두 개(merge 명령 2개, default branch로의 push 8개, `--no-verify` push 2개)가 파일에 있습니다. | [1.2](#12-claude-code-hook), [1.6](#16-commit-gate와-commit-표시), [5.3](#53-merge-명령-scriptsmerge-prsh) |
 | 4 | 나 | 1.2의 설정 절차로 편집 직후 hook과 턴 종료 hook을 넣으세요. | lint 규칙을 어기는 코드를 Claude에게 쓰게 하면 hook이 실행됩니다(1.2의 설정 절차 5번). | [1.2](#12-claude-code-hook) |
-| 5 | Claude | [templates/CLAUDE.md](templates/CLAUDE.md)의 "commit", "push 전 절차", "PR 작성", "리뷰 규칙" 절을 프로젝트의 `CLAUDE.md`에 넣습니다. [templates/skills/before-push.md](templates/skills/before-push.md)와 [templates/skills/pr-work.md](templates/skills/pr-work.md)를 `.claude/skills/<이름>/SKILL.md`로 복사합니다(D1-28). | 프로젝트의 `CLAUDE.md`에 2번의 "명령" 절과 이 네 절이 있습니다. skill 파일 두 개가 있습니다. | [1.3](#13-앱-실행-확인-verify), [1.4](#14-push-전-리뷰-simplify-code-review-security-review), [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd), [1.6](#16-commit-gate와-commit-표시), [2.4](#24-pr을-여는-방법) |
+| 5 | Claude | [templates/CLAUDE.md](templates/CLAUDE.md)의 "commit", "push 전 절차", "PR 작성", "리뷰 규칙" 절을 프로젝트의 `CLAUDE.md`에 넣습니다. [templates/skills/before-push.md](templates/skills/before-push.md), [templates/skills/pr-work.md](templates/skills/pr-work.md), [templates/skills/review-rules.md](templates/skills/review-rules.md)를 `.claude/skills/<이름>/SKILL.md`로 복사합니다(D1-28, D1-29). | 프로젝트의 `CLAUDE.md`에 2번의 "명령" 절과 이 네 절이 있습니다. skill 파일 세 개가 있습니다. | [1.3](#13-앱-실행-확인-verify), [1.4](#14-push-전-리뷰-simplify-code-review-security-review), [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd), [1.6](#16-commit-gate와-commit-표시), [2.4](#24-pr을-여는-방법) |
 | 6 | 나 | 1.3의 설정 절차로 `verify` skill을 만들고 commit하세요. | 새 세션의 commit 전에 Claude가 `verify` skill을 호출합니다(1.3의 설정 절차 8번). | [1.3](#13-앱-실행-확인-verify) |
 | 7 | 나 | 1.4의 설정 절차로 push 전 절차를 한 번 실행하세요. | Claude의 보고에 세 명령의 결과, 발견 사항마다의 답, `verify`의 결과가 있습니다. | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | 8 | 나 | 1.5의 설정 절차로 `REVIEW.md`를 넣으세요. | `/code-review medium`의 출력에 `Followed REVIEW.md from the default branch at <commit>` 줄이 있습니다. | [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd) |
@@ -2417,7 +2471,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 |---|---|---|---|---|
 | 10 | 나 | 2.1의 설정 절차로 필수 CI를 넣으세요. | PR의 네 check가 통과합니다(2.1의 설정 절차 4번). | [2.1](#21-필수-ci-githubworkflowsciyml) |
 | 11 | 나 | 2.3의 설정 절차로 PR 템플릿을 넣으세요. | default branch에 `.github/pull_request_template.md`가 있습니다. | [2.3](#23-pr-템플릿) |
-| 12 | 나 | 2.4의 설정 절차로 Claude에게 PR을 열게 하세요. | 열린 PR의 본문에 네 항목이 채워져 있습니다. | [2.4](#24-pr을-여는-방법) |
+| 12 | 나 | 2.4의 설정 절차로 Claude에게 PR을 열게 하세요. | 열린 PR의 본문에 여섯 항목이 채워져 있습니다. | [2.4](#24-pr을-여는-방법) |
 | 13 | 나, Claude | 3.2의 설정 절차로 버그 리뷰를 넣으세요. App 설치, 토큰 만들기, secret 넣기는 내가 합니다. | 작은 PR에서 `risk`, `risk-label`, `review`, `threads` check가 통과합니다. | [3.2](#32-설정-절차) |
 | 14 | 나, Claude | 4.2의 설정 절차로 보안 리뷰를 넣으세요. | 작은 PR에서 `security-review`와 `comments` check가 통과합니다. | [4.2](#42-설정-절차) |
 | 15 | Claude | `templates/scripts/merge-pr.sh`와 `templates/scripts/merge-gate.sh`를 프로젝트의 `scripts/`로 복사하고 `chmod +x`를 실행합니다. | 두 파일에 실행 권한이 있습니다. | [2.2](#22-ci를-필수로-만드는-방법), [5.4](#54-설정-절차) |
@@ -2478,6 +2532,7 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 
 - `verify` skill은 테스트의 작은 앱에서 commit 하나에 37초가 걸렸습니다(1.3).
 - "PR 만들어"는 push 전 절차부터 PR을 여는 것까지 66초가 걸렸습니다(2.4). 그 실행의 지침에는 `verify` skill이 없었습니다.
+- 본문을 새 서브에이전트가 쓰면 PR을 여는 데 30–50초가 더 걸렸습니다(2.4).
 - 코드 작성, `verify`, push 전 절차, PR 열기를 한 요청으로 실행했을 때는 2분 1초가 걸렸습니다(6.7).
 
 ### 6.6 이 플레이북이 다루지 않는 것
@@ -2487,14 +2542,14 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 | 블로그의 내용 | 이 플레이북 | 출처 |
 |---|---|---|
 | 계층 6: merge 큐, feature flag, 단계적 배포 | 다루지 않습니다. | [블로그: 6절](https://claude.dev/blog/solving-code-review-at-anthropic/#6-merge-queue-flags-and-a-gradual-release) |
-| 빠른 감지, 빠른 롤백. 블로그의 그림은 계층 여섯 개 아래에 롤백을 둡니다("Six layers of checks, with rollback under them"). | 다루지 않습니다. PR 템플릿의 "How to revert" 항목만 있습니다(2.3). | [블로그: 7절](https://claude.dev/blog/solving-code-review-at-anthropic/#7-fast-detection-fast-rollback) |
+| 빠른 감지, 빠른 롤백. 블로그의 그림은 계층 여섯 개 아래에 롤백을 둡니다("Six layers of checks, with rollback under them"). | 다루지 않습니다. PR 템플릿의 "되돌리는 방법" 항목만 있습니다(2.3). | [블로그: 7절](https://claude.dev/blog/solving-code-review-at-anthropic/#7-fast-detection-fast-rollback) |
 | 사고와 revert로 리뷰어를 다시 평가하기, 사람이 쓴 시간 재기 | 다루지 않습니다. | [블로그: Merge and after](https://claude.dev/blog/solving-code-review-at-anthropic/#merge-and-after) |
 | 두 번째 분류기. 등급과 따로 이 변경에 사람이 더 필요한지 묻습니다. | 만들지 않았습니다. `.github/risk-paths`가 경로로 최소 등급을 올립니다(5.1). | [블로그: 5절](https://claude.dev/blog/solving-code-review-at-anthropic/#5-human-approval-scaled-by-risk) |
 | 신뢰하는 작성자의 목록 | 혼자 개발할 때는 작성자가 나 하나입니다. [부록 B](#부록-b-팀으로-넘어갈-때-바꿀-것)에서 다룹니다. | 블로그: 5절 |
 | UI 변경을 디자인 가이드에 맞춰 검사 | 다루지 않습니다. | [블로그 1절](https://claude.dev/blog/solving-code-review-at-anthropic/#1-the-work-is-verified-before-anyone-else-looks) |
 | reliability checklist. 항목마다 diff에서 읽는 조건, 검사, 근거가 된 사고가 있습니다. | 만들지 않았습니다. `REVIEW.md`의 "항상 검사할 것"이 가장 가깝습니다(1.5). | [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#reliability-checks-trigger-on-the-diff) |
 | flaky 테스트의 규칙. Claude는 테스트를 건너뛰거나 sleep과 재시도를 넣지 않습니다. 원인을 찾지 못하면 테스트를 지우고 이유를 적습니다. | 다루지 않습니다. | [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#turn-misses-into-rules) |
-| 규칙 후보를 에이전트 세 개가 반박하기, 사고가 난 PR에 버그 찾기를 다시 실행하기 | 만들지 않았습니다. 규칙은 내가 승인합니다(1.5). | [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#turn-misses-into-rules) |
+| 규칙 후보를 에이전트 세 개가 반박하기, 사고가 난 PR에 버그 찾기를 다시 실행하기 | 일부만 만들었습니다. `/review-rules`가 사고를 다시 리뷰하고 반론을 한 줄 씁니다. 에이전트 세 개의 반박은 만들지 않았습니다(1.5). | [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/#turn-misses-into-rules) |
 | E2E, property, differential 테스트를 쓰는 방법 | 다루지 않습니다. 테스트의 종류는 프로젝트가 정합니다. | [블로그: 검증 글](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) |
 
 ### 6.7 확인한 것과 확인하지 못한 것
@@ -2529,6 +2584,30 @@ PR에 push를 한 번 하면 workflow 네 개가 실행됩니다. 아래는 테�
 - Claude의 `gh pr merge`와 `gh api`의 merge 호출은 deny 규칙으로 막았습니다(5.7). `gh api graphql`처럼 규칙에 맞지 않는 명령으로 merge하는 경우는 실행하지 않았습니다.
 - deny 규칙이 있을 때 `/ship`의 watch가 시작되는지 확인하지 않았습니다. 문서는 `Bash(git push *)` 같은 deny 규칙이 있으면 watch가 시작되지 않는다고 씁니다. `gh pr merge`의 규칙에도 해당하는지는 쓰지 않습니다. 이 플레이북은 watch에 기대지 않습니다. ([/ship 명령](https://code.claude.com/docs/ko/ship-command))
 - 계층별로 확인하지 못한 것은 각 계층의 절에 있습니다(3.5, 4.5, 5.7).
+
+### 6.8 영상과의 대응
+
+이 플레이북은 블로그와 문서를 따릅니다. 이 절은 공식 자료가 아닌 [영상](https://www.youtube.com/watch?v=OuiJiD18ndU) 하나에서 가져온 것과 가져오지 않은 것을 모읍니다(2026-12-12). 영상은 에이전트가 PR을 만드는 속도를 사람의 리뷰가 따라가지 못한다는 문제를 다룹니다. 해법은 사람이 볼 것을 줄이는 것입니다.
+
+**가져온 것**
+
+| 영상의 내용 | 이 플레이북 | 다르게 한 점 |
+|---|---|---|
+| PR 본문에서 의도를 먼저 봅니다. 사람은 의도와 설계를 보고, 줄 단위 검토는 에이전트에게 맡깁니다. | PR 템플릿의 "의도", "설계", "영향"(D2-5). 본문은 새 서브에이전트가 씁니다(D2-7). | 영상은 리뷰 에이전트가 판정을 댓글로 답니다. 여기서는 본문을 쓸 때 요청과 코드를 비교합니다. "영향"은 영상에 없습니다. |
+| 화면 변경에는 스크린샷과 녹화를 넣습니다. | 스크린샷을 PR에 붙입니다(D1-30). | 녹화는 하지 않습니다. |
+| 과거 PR과 장애에서 팀의 암묵지를 모아 `REVIEW.md`에 쌓습니다. | `/review-rules`(D1-29) | 영상은 "있었던 일" 표도 `REVIEW.md`에 둡니다. 여기서는 규칙 한 줄과 근거 PR 번호만 둡니다. 블로그가 `REVIEW.md`는 짧은 것이 좋다고 쓰기 때문입니다(1.5). 한 번뿐인 지적은 블로그의 기준대로 뺍니다. |
+
+**가져오지 않은 것**
+
+| 영상의 내용 | 이유 |
+|---|---|
+| 위험 점수가 낮거나 중간인 PR의 Auto Merge | 정한 것(D5-9)을 바꾸지 않습니다. |
+| 리뷰 에이전트가 의도와 설계를 🟢🟠🔴로 판정하는 댓글 | push마다 Claude 실행이 한 번 늘어납니다. 작업한 Claude가 요청을 잘못 이해하면 본문과 코드가 함께 틀려서, 본문과 코드만 비교하는 판정은 잡지 못합니다. |
+| 본문과 다르거나 구조를 깨면 리뷰가 막는 규칙 | `REVIEW.md`의 Important(동작, 데이터, 되돌리기)와 맞지 않습니다. 본문만 고치면 리뷰가 다시 실행되지 않아서 스레드가 남습니다. 리뷰 횟수 상한(D3-5)도 먼저 씁니다. |
+| 경로와 변경 크기로 계산하는 위험 점수 | 분류기와 `.github/risk-paths`를 이미 씁니다(5.1). |
+| 배포 뒤의 모니터링과 롤백 | 범위 밖입니다(6.6). 영상의 화면에는 "만드는 중"이라고 적혀 있습니다. |
+
+- 이 변경은 열린 리뷰 스레드를 줄이지 않습니다. 줄이려는 것은 내가 PR을 이해하는 시간입니다. 그 시간은 재지 않았습니다.
 
 ---
 

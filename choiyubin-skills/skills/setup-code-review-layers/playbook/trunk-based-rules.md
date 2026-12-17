@@ -105,22 +105,39 @@ TBD 사이트는 출시 빈도로 두 방법을 나눕니다.
 PR은 squash merge로 넣습니다. PR 하나가 커밋 하나가 됩니다(사용자 결정).
 
 - merge는 `scripts/merge-pr.sh <번호>`로 합니다. 인자가 없으면 `--squash --delete-branch`를 씁니다. 플레이북 2.2는 `--merge` 같은 다른 방식도 인자로 받습니다.
-- GitHub의 squash 기본 메시지는 커밋이 1개면 그 커밋의 제목과 메시지입니다. PR 제목을 커밋 제목으로 쓰려면 저장소 설정을 바꿉니다.
+
+### GitHub 저장소의 PR 설정 (권장)
+
+Git Flow에서 옮기는 중이면 12절의 1–7번을 끝내기 전에 이 설정을 하지 마세요. `Allow merge commits`를 끄면 12절 2번의 merge를 할 수 없습니다.
+
+저장소의 Settings → General → Pull Requests를 아래 값으로 맞추는 것을 권장합니다(사용자 결정).
+
+| 설정 | 권장값 | 이유 |
+|---|---|---|
+| `Allow merge commits` | 끔 | PR 하나를 커밋 하나로 남깁니다. |
+| `Allow squash merging` | 켬 | 이 문서의 merge 방식입니다. |
+| `Default commit message` (squash) | `Pull request title and commit details` | PR 제목이 항상 `main`의 커밋 제목이 됩니다(6절). `Default message`는 커밋이 1개인 PR에서 PR 제목 대신 그 커밋의 제목을 씁니다. |
+| `Allow rebase merging` | 끔 | 브랜치의 커밋이 `main`에 하나씩 들어가는 것을 막습니다. |
+
+같은 값을 명령으로 넣을 수 있습니다. 저장소의 admin 권한이 필요합니다.
 
 ```bash
-# 제목은 PR 제목, 본문은 브랜치의 커밋 메시지로 정합니다.
+# PR_TITLE + COMMIT_MESSAGES 가 화면의 "Pull request title and commit details" 입니다.
 gh api -X PATCH repos/<owner>/<repo> \
+  -F allow_merge_commit=false \
+  -F allow_squash_merge=true \
+  -F allow_rebase_merge=false \
   -f squash_merge_commit_title=PR_TITLE \
   -f squash_merge_commit_message=COMMIT_MESSAGES
 ```
 
-- 저장소 설정 (12절을 끝낸 뒤에 하세요):
-  - `Allow squash merging`을 켭니다. `Allow merge commits`와 `Allow rebase merging`을 끕니다.
-  - `Automatically delete head branches`를 켭니다.
-  - ruleset을 쓸 수 있는 저장소만 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2). 이 규칙은 squash나 rebase merge를 허용해야 쓸 수 있습니다.
+함께 하는 설정:
+
+- `Automatically delete head branches`를 켭니다.
+- ruleset을 쓸 수 있는 저장소만 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2). 이 규칙은 squash나 rebase merge를 허용해야 쓸 수 있습니다.
 
 근거:
-- [GitHub: Configuring commit squashing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests): "The default message uses the commit title and message if the pull request contains only 1 commit"
+- [GitHub: Configuring commit squashing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests): "The default message uses the commit title and message if the pull request contains only 1 commit" / "You can also choose to use just the pull request title, the pull request title and commit details, or the pull request title and description."
 - [GitHub REST: Update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository): `PR_TITLE` "default to the pull request's title", `COMMIT_MESSAGES` "default to the branch's commit messages"
 - [GitHub: Configuring commit merging](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-merging-for-pull-requests), [Configuring commit rebasing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-rebasing-for-pull-requests), [Automatic deletion of branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches), [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
 - [gh pr merge](https://cli.github.com/manual/gh_pr_merge)
@@ -345,6 +362,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | 출시 방법 (3절) | `<Release from trunk / Branch for release>` | 미정 |
 | 출시 브랜치 이름 (4절) | `release/x.y` 또는 `release/x.y.z` | 사용자 결정 |
 | merge 방식 (5절) | squash | 사용자 결정 |
+| GitHub 저장소의 PR 설정 (5절) | squash merge만 허용, 기본 메시지는 `Pull request title and commit details` | 사용자 결정 |
 | PR 제목 형식 (6절) | `<형식>` | 미정 |
 | PR 제목의 버전 (6절) | 쓰지 않음 | 사용자 결정 |
 | 넣을 출시의 표시 (6절) | `<milestone / 라벨>` | 미정 |

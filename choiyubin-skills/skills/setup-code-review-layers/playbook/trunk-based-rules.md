@@ -146,7 +146,23 @@ gh api -X PATCH repos/<owner>/<repo> \
 
 - 형식: `<형식>`. squash merge에서는 PR 제목이 `main`의 커밋 제목이 됩니다(5절의 설정).
 - PR 제목에 버전을 쓰지 않습니다(사용자 결정).
-- 넣을 출시는 `<milestone / 라벨>`로 표시합니다. 다른 프로젝트의 예: Flutter는 `cp: beta`, `cp: stable` 라벨, CPython은 `needs backport to X.Y` 라벨을 씁니다. GitHub milestone은 PR을 묶어서 추적합니다.
+- 출시 브랜치에 넣을 PR은 라벨로 표시합니다(사용자 결정). 라벨은 버전이 아니라 역할로 부르는 두 개로 고정합니다. 버전마다 라벨을 만들면 출시할 때마다 라벨이 늘어납니다.
+
+| 라벨 | 대상 출시 브랜치 |
+|---|---|
+| `cp: rc` | QA나 심사 중인 출시 브랜치 |
+| `cp: live` | 마지막으로 출시한 출시 브랜치 (hotfix) |
+
+- 라벨은 수정 PR을 만들 때 붙입니다. 그 PR을 만든 사람이 출시에 넣을지 가장 잘 압니다. 두 브랜치에 모두 넣을 수정에는 두 라벨을 붙입니다.
+- 라벨이 붙은 PR의 목록이 "아직 cherry-pick하지 않은 PR"의 목록이 되게 합니다. 그래서 cherry-pick PR을 merge하면 원래 PR의 라벨을 지웁니다(9절).
+- 역할 라벨은 동시에 살아 있는 출시 브랜치가 두 개 이하일 때 맞습니다. 4절은 다음 출시가 끝난 뒤에 이전 출시 브랜치를 지웁니다. QA 중인 출시 브랜치가 동시에 둘이면 이 방식을 쓸 수 없습니다.
+- 다른 프로젝트의 예: Flutter는 역할 라벨 `cp: beta`, `cp: stable`을 씁니다. CPython은 여러 버전을 오래 지원해서 버전 라벨 `needs backport to X.Y`를 씁니다. milestone은 PR 하나에 하나만 붙어서 두 브랜치에 넣을 수정을 표시하지 못합니다.
+- 라벨은 저장소에 한 번 만듭니다.
+
+```bash
+gh label create "cp: rc"   --description "QA·심사 중인 출시 브랜치로 cherry-pick"
+gh label create "cp: live" --description "출시한 출시 브랜치로 cherry-pick (hotfix)"
+```
 
 Conventional Commits를 쓸 때:
 
@@ -221,6 +237,23 @@ flutter build appbundle --build-name="$NAME" --build-number=408
 
 수정은 trunk에서 먼저 하고, 출시 브랜치로 cherry-pick합니다. cherry-pick은 출시 브랜치를 대상으로 한 PR로 넣습니다(사용자 결정). Rust, Kubernetes, Flutter도 출시 브랜치로 PR을 엽니다.
 
+**cherry-pick할 커밋 찾기**
+
+squash merge에서는 PR 하나가 `main`의 커밋 하나입니다(5절). 그래서 라벨이 붙은 PR을 찾으면 cherry-pick할 커밋이 정해집니다. 그 커밋에는 같은 기간에 merge된 다른 기능의 변경이 들어 있지 않습니다. 수정 PR에 기능 변경을 섞으면 이 성질이 깨집니다.
+
+```bash
+# 첫 열이 main의 squash 커밋입니다. 오래된 PR부터 cherry-pick합니다.
+gh pr list --state merged --base main --label "cp: rc" --limit 100 \
+  --json number,title,mergedAt,mergeCommit \
+  --jq 'sort_by(.mergedAt) | .[] | "\(.mergeCommit.oid) #\(.number) \(.title)"'
+```
+
+`cp: live`도 같은 명령으로 찾습니다. 라벨을 붙이지 않은 수정이 있는지는 출시 브랜치를 자른 뒤의 `main` 커밋으로 확인합니다. Conventional Commits를 쓰면 아래 명령이 `fix`만 보여 줍니다. 여기에는 출시 브랜치에 없는 새 기능의 수정도 나옵니다. 그래서 이 목록은 라벨을 대신하지 않습니다.
+
+```bash
+git log --oneline --reverse origin/release/1.5..origin/main --grep='^fix'
+```
+
 **cherry-pick PR**
 
 ```bash
@@ -231,7 +264,24 @@ git log -1 --format=%B                       # "(cherry picked from commit …)"
 git push -u origin fix/1.5-<설명>
 gh pr create --base release/1.5 --title "<원래 PR 제목>" --body-file <파일>
 scripts/merge-pr.sh <번호>
+gh pr edit <원래 PR 번호> --remove-label "cp: rc"   # cp: live면 그 라벨을 지웁니다.
 ```
+
+라벨을 지워도 기록은 남습니다. 출시 브랜치의 커밋에 `(cherry picked from commit …)` 줄이 있고, cherry-pick PR도 남습니다.
+
+**출시가 승인될 때 라벨 목록 비우기**
+
+출시가 승인되면 두 라벨의 대상이 바뀝니다. `cp: live`는 방금 출시한 브랜치를 가리킵니다. `cp: rc`는 다음 출시 브랜치를 자를 때까지 대상이 없습니다. 그래서 승인할 때 두 목록에 남은 PR을 하나씩 정리합니다.
+
+1. 남은 PR의 squash 커밋이 방금 출시한 브랜치에 이미 있는지 확인합니다. 라벨 목록에는 cherry-pick하지 않은 PR만 있으므로 이 명령으로 충분합니다.
+
+   ```bash
+   git merge-base --is-ancestor <main의 SHA> origin/release/1.5 && echo "들어 있음"
+   ```
+
+2. 들어 있으면 라벨을 지웁니다. 출시 브랜치를 자르기 전에 merge된 PR이 여기에 해당합니다.
+3. 들어 있지 않고 hotfix로 넣을 PR이면 라벨을 `cp: live`로 둡니다. `cp: rc`였으면 `cp: live`로 바꿉니다.
+4. 넣지 않을 PR이면 라벨을 지웁니다.
 
 cherry-pick한 커밋은 새 SHA를 가집니다. 어느 출시에 들어갔는지는 아래 순서로 찾습니다.
 
@@ -243,15 +293,15 @@ git tag --contains <새 SHA>                                                    
 **출시** (그림의 ①–④)
 1. 작업 브랜치를 PR로 `main`에 merge합니다.
 2. 출시 며칠 전에 known-good 커밋에서 `release/1.5`를 자르고 `v1.5.0-rc.1` 태그를 붙입니다.
-3. QA 버그는 `main`에서 고치고 cherry-pick PR로 넣습니다. rc 번호를 올린 태그를 붙입니다.
+3. QA 버그는 `main`에서 고칩니다. 수정 PR에 `cp: rc` 라벨을 붙이고, merge한 뒤 cherry-pick PR로 넣습니다. rc 번호를 올린 태그를 붙입니다.
 4. QA를 통과한 RC 빌드를 심사에 제출합니다. 거절되면 3번을 반복합니다.
-5. 승인되면 그 RC와 같은 커밋에 `v1.5.0` 태그를 붙입니다.
+5. 승인되면 그 RC와 같은 커밋에 `v1.5.0` 태그를 붙입니다. 위의 "출시가 승인될 때 라벨 목록 비우기"를 합니다.
 
 **hotfix** (그림의 ⑤)
-1. `main`에서 고치고 merge합니다.
+1. `main`에서 고칩니다. 수정 PR에 `cp: live` 라벨을 붙이고 merge합니다.
 2. cherry-pick PR로 출시 브랜치에 넣습니다. `release/x.y.z` 형식이면 이전 출시 태그에서 `release/1.5.1`을 자릅니다.
 3. `v1.5.1-rc.1` 태그를 붙이고 바로 심사에 제출합니다.
-4. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙입니다.
+4. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙입니다. hotfix의 승인에서는 라벨의 대상이 바뀌지 않습니다.
 
 **예외:** trunk에서 버그를 재현할 수 없으면 반대로 합니다. 출시 브랜치에서 먼저 고칩니다. Microsoft는 변경이 master에 맞지 않을 때(예: 리팩터링으로 그 버그가 master에 없을 때)를 유일한 예외로 둡니다.
 
@@ -365,7 +415,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | GitHub 저장소의 PR 설정 (5절) | squash merge만 허용, 기본 메시지는 `Pull request title and commit details` | 사용자 결정 |
 | PR 제목 형식 (6절) | `<형식>` | 미정 |
 | PR 제목의 버전 (6절) | 쓰지 않음 | 사용자 결정 |
-| 넣을 출시의 표시 (6절) | `<milestone / 라벨>` | 미정 |
+| 넣을 출시의 표시 (6절) | 역할 라벨 두 개(`cp: rc`, `cp: live`). cherry-pick PR을 merge하면 원래 PR의 라벨을 지움 | 사용자 결정 |
 | feature flag (7절) | 쓰지 않음 | 사용자 결정 |
 | flag 삭제 기한 (7절, flag를 쓸 때) | `<기간>` | 미정 |
 | 채널과 태그, 빌드 번호 (8절) | 내부·베타·스토어, RC 태그, 승인 후 정식 태그, CI 전역 빌드 번호 | 사용자 결정 (그림) |

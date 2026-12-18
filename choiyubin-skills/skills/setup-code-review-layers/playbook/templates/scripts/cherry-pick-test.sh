@@ -6,7 +6,7 @@
 #
 # 이 스크립트가 있는 이유:
 #   라벨을 지우지 않으므로 "아직 넣지 않은 PR" 은 이 스크립트의 판정이 전부다(trunk-based-rules.md 6절).
-#   판정이 틀리면 수정이 출시에서 빠지거나 같은 수정을 두 번 넣는다. merge-pr.sh 는 verify 가 통과한 PR 의 AI 리뷰를 보지 않는다.
+#   판정이 틀리면 수정이 출시에서 빠지거나 같은 수정을 두 번 넣는다. merge-gate.sh --cherry-pick 은 verify 가 통과한 PR 의 AI 리뷰를 보지 않는다.
 #   verify 가 너무 넓으면 리뷰를 받지 않은 코드가 출시 브랜치에 들어간다.
 #   GitHub 의 squash merge 는 git merge --squash 와 commit 으로 흉내 낸다. pending 은 gh 를 써서 여기서 실행하지 않는다.
 #
@@ -174,7 +174,7 @@ ok "verify: 원본이 이미 출시 브랜치에 들어 있으면 막는다" "$c
 code=$(sh "$CP" verify origin/release/1.5 origin/release/1.5 origin/main >/dev/null; echo $?)
 ok "verify: 커밋이 없는 범위는 막는다" "$code" "1"
 
-# 두 커밋을 한 PR 로 옮기는 경우와, 이미 cherry-pick 한 커밋을 다시 cherry-pick 한 경우(줄이 두 개)
+# 두 커밋을 한 PR 로 옮기는 경우
 git switch -q --no-track -c fix/1.5-pair origin/release/1.5
 git cherry-pick -x "$X" "$H" >/dev/null
 ok "verify: 여러 커밋을 모두 그대로 옮겼으면 통과한다" "$(sh "$CP" verify origin/release/1.5 HEAD origin/main >/dev/null; echo $?)" "0"

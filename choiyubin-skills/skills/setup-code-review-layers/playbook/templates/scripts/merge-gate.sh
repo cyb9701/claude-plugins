@@ -13,9 +13,12 @@
 # 사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review | --cherry-pick]
 #   --label         판정을 라벨로 붙인다.
 #   --no-ai-review  AI 리뷰의 check 와 위험 등급을 보지 않는다. merge-pr.sh 의 --reviewed-by-me 가 쓴다.
-#   --cherry-pick   --no-ai-review 에 더해 봇이 연 리뷰 스레드도 보지 않는다. 사람이 연 스레드는 본다.
-#                   merge-pr.sh 가 출시 브랜치로 가는 PR 의 커밋이 default branch 의 커밋과 변경이 같다고 확인한 뒤에만 쓴다.
+#   --cherry-pick   출시 브랜치로 가는 PR 을 cherry-pick PR 로 판정해 달라는 요청이다. 이 스크립트가 직접 확인한다.
+#                   base 가 default branch 가 아니고, default branch 의 scripts/cherry-pick.sh verify 가 통과하면
+#                   --no-ai-review 에 더해 봇이 연 리뷰 스레드도 보지 않는다. 사람이 연 스레드는 본다. 위험 등급은 "cherry-pick" 으로 출력한다.
 #                   그 변경은 원래 PR 에서 리뷰를 받았다. 같은 지적이 다시 열려서 merge 를 막는 것을 피한다(trunk-based-rules.md 13절 5번).
+#                   확인하지 못하면 일반 PR 과 같은 조건으로 판정한다. 부른 쪽(merge-pr.sh, Claude)을 믿지 않기 위해서다.
+#                   git 저장소 안에서 실행해야 한다. Merge Gate workflow 는 이 옵션을 쓰지 않는다.
 # 종료 코드: 0 merge 할 수 있음, 1 막음, 2 판정하지 못함, 3 check 가 아직 끝나지 않음, 64 사용법 오류
 # 출력의 마지막 두 줄은 "risk: <등급>" 과 "result: <ready|blocked|pending>" 이다. merge-pr.sh 가 읽는다.
 set -u
@@ -45,28 +48,24 @@ pr=""
 label=0
 ai_review=1
 bot_threads=1
+cherry_pick=0
 for arg in "$@"; do
   case "$arg" in
     --label) label=1 ;;
     --no-ai-review) ai_review=0 ;;
-    --cherry-pick) ai_review=0; bot_threads=0 ;;
+    --cherry-pick) cherry_pick=1 ;;
     -*) usage ;;
     *) [ -z "$pr" ] || usage; pr=$arg ;;
   esac
 done
 [ -n "$pr" ] || usage
-
-# 등급은 risk job 이 정한다. 그 job 을 요구하지 않는 구성에서는 등급도 요구하지 않는다.
-need_tier=0
-if [ "$ai_review" -eq 1 ]; then
-  case "$REQUIRED_REVIEW" in *"Code Review/risk"*) need_tier=1 ;; esac
-fi
+[ "$ai_review" -eq 1 ] || [ "$cherry_pick" -eq 0 ] || usage
 
 tab=$(printf '\t')
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)} || exit 2
-info=$(gh pr view "$pr" --json state,isDraft,headRefOid,mergeable,labels \
-  --jq '[.state, (.isDraft | tostring), .headRefOid, .mergeable, ([.labels[].name] | join(","))] | @tsv') || exit 2
-IFS=$tab read -r state draft head mergeable labels <<EOF
+info=$(gh pr view "$pr" --json state,isDraft,headRefOid,mergeable,baseRefName,labels \
+  --jq '[.state, (.isDraft | tostring), .headRefOid, .mergeable, .baseRefName, ([.labels[].name] | join(","))] | @tsv') || exit 2
+IFS=$tab read -r state draft head mergeable base labels <<EOF
 $info
 EOF
 
@@ -76,6 +75,52 @@ if [ "$state" != OPEN ]; then
   echo "risk: none"
   echo "result: blocked"
   exit 1
+fi
+
+# cherry-pick PR 인지 확인한다. 판정 기준(cherry-pick.sh)은 default branch 의 파일을 쓴다. PR 이 자기를 판정하는 기준을 고치지 못하게 한다.
+# 출력은 두 칸 들여쓴다. merge-pr.sh 는 "risk:" 와 "result:" 로 시작하는 줄만 읽는다.
+verify_cherry_pick() {
+  def=$(gh repo view "$repo" --json defaultBranchRef --jq .defaultBranchRef.name) || return 1
+  if [ "$base" = "$def" ]; then
+    echo "  base 가 $def 입니다"
+    return 1
+  fi
+  if ! { git fetch -q origin "refs/heads/$def" 2>/dev/null && def_sha=$(git rev-parse FETCH_HEAD); }; then
+    echo "  origin 에서 $def 를 가져오지 못했습니다"
+    return 1
+  fi
+  cp_check=$(mktemp) || return 1
+  trap 'rm -f "$cp_check"' EXIT
+  if ! git show "$def_sha:scripts/cherry-pick.sh" > "$cp_check" 2>/dev/null; then
+    echo "  $def 에 scripts/cherry-pick.sh 가 없습니다"
+    return 1
+  fi
+  # fork 의 PR 도 refs/pull/<번호>/head 로 가져올 수 있다. 판정하는 commit 이 PR 의 head 와 같아야 한다.
+  if ! { git fetch -q origin "refs/heads/$base" 2>/dev/null && base_sha=$(git rev-parse FETCH_HEAD) &&
+    git fetch -q origin "refs/pull/$pr/head" 2>/dev/null && [ "$(git rev-parse FETCH_HEAD)" = "$head" ]; }; then
+    echo "  PR 의 커밋이나 $base 를 가져오지 못했습니다"
+    return 1
+  fi
+  cp_out=$(sh "$cp_check" verify "$base_sha" "$head" "$def_sha" 2>&1)
+  cp_status=$?
+  [ -z "$cp_out" ] || printf '%s\n' "$cp_out" | sed 's/^/  /'
+  return "$cp_status"
+}
+if [ "$cherry_pick" -eq 1 ]; then
+  if verify_cherry_pick; then
+    echo "  cherry-pick PR: 모든 커밋이 default branch 의 커밋과 변경이 같습니다. AI 리뷰와 봇의 스레드는 보지 않고, CI 와 사람의 스레드만 봅니다."
+    ai_review=0
+    bot_threads=0
+  else
+    echo "  cherry-pick PR 로 확인하지 못했습니다. 일반 PR 과 같은 조건으로 판정합니다."
+    cherry_pick=0
+  fi
+fi
+
+# 등급은 risk job 이 정한다. 그 job 을 요구하지 않는 구성에서는 등급도 요구하지 않는다.
+need_tier=0
+if [ "$ai_review" -eq 1 ]; then
+  case "$REQUIRED_REVIEW" in *"Code Review/risk"*) need_tier=1 ;; esac
 fi
 
 # gh pr checks 는 실패한 check 가 있으면 0 이 아닌 코드로 끝난다. 종료 코드는 쓰지 않고 출력을 읽는다.
@@ -123,6 +168,7 @@ open_threads=$(printf '%s\n' "$threads" | grep -c . || true)
 # 등급은 Code Review workflow 의 risk-label job 이 라벨로 붙인다.
 tier=$(printf '%s\n' "$labels" | tr ',' '\n' | sed -n 's/^risk://p')
 case "$tier" in low | medium | high) ;; *) tier=none ;; esac
+[ "$cherry_pick" -eq 0 ] || tier=cherry-pick
 
 blocked=0
 pending=0

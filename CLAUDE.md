@@ -26,7 +26,7 @@ python3 choiyubin-skills/skills/git-tidy/tests/run_tests.py
 # commit gate template test (temporary repo, last line "결과: PASS 26, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/commit-gate-test.sh
 
-# push guard (pre-push hook) template test (temporary repo, last line "결과: PASS 32, FAIL 0")
+# push guard (pre-push hook) template test (temporary repo, last line "결과: PASS 33, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/push-guard-test.sh
 
 # cherry-pick.sh (release branch filter/verify) template test (temporary repo, last line "결과: PASS 23, FAIL 0")

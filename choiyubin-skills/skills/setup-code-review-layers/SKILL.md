@@ -190,7 +190,7 @@ preflight가 다른 git hook(husky, lefthook, pre-commit 프레임워크, `.git/
 2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
 3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 26, FAIL 0`인지 확인한다.
 4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
-   - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 32, FAIL 0`이다.
+   - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 33, FAIL 0`이다.
    - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
@@ -359,7 +359,7 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
 | merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
-| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-pr.sh`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
 | Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소

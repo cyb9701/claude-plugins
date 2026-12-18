@@ -425,7 +425,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 ## 13. 프로젝트가 정할 설정
 
-코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-pr.sh`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
+코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
 
 **1. 출시 브랜치와 태그 보호**
 - 플레이북의 deny 규칙은 Claude가 default branch로 push하는 것만 막습니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(D5-13)도 default branch만 막습니다. 출시 브랜치에 PR로만 넣으려면(4절, 9절) 프로젝트의 `.claude/settings.json`의 `permissions.deny`에 규칙을 더합니다. 아래는 `release/x.y` 형식의 예입니다. Claude Code 2.1.340에서 이 규칙이 `git push --tags`, `--follow-tags`, `origin release/1.5`, `origin +release/1.5`, `HEAD:release/1.5`를 막고 작업 브랜치의 push를 막지 않는 것을 확인했습니다(2026-12-10, 로컬 실행).
@@ -446,18 +446,20 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 **2. cherry-pick PR을 Claude가 만들 때**
 
-`pr-work` skill(`templates/skills/pr-work.md`)의 `gh pr create`에는 `--base`가 없습니다. 그래서 PR이 default branch로 열립니다. "push 전 절차"도 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
+`pr-work` skill(`templates/skills/pr-work.md`)은 `gh pr create --base <base 브랜치>`로 PR을 엽니다. 출시 브랜치로 가는 PR은 프로젝트 `CLAUDE.md`의 "cherry-pick PR" 절을 따릅니다. 그 절이 없으면 "push 전 절차"가 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
 
-두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다.
+두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다. 이 절을 넣은 프로젝트에서 리뷰가 두 가지를 더 지적했습니다. 이 절이 `CLAUDE.md`의 다른 규칙(브랜치를 default branch에서 만든다, push마다 push 전 절차를 한다)과 충돌한다는 것과, 출시 브랜치에서 자른 브랜치에는 `scripts/cherry-pick.sh`가 없거나 옛 파일이라는 것입니다. 아래 절의 첫 줄과 verify 줄이 그 지적을 반영합니다.
 
 ```markdown
 ## cherry-pick PR
 
-- 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
-- push 전에 `scripts/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
+- 이 절은 출시 브랜치로 가는 브랜치에서 이 파일의 다른 규칙보다 먼저 적용한다. 브랜치를 만드는 규칙과 "push 전 절차"가 해당한다.
+- 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `origin/release/<x.y>`에서 만들고, `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
+- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. `git show origin/<default branch>:scripts/cherry-pick.sh > <임시 폴더>/cherry-pick.sh`를 실행하고, `sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
 - 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
-- verify가 통과한 cherry-pick PR의 merge 확인은 `scripts/merge-gate.sh <번호> --cherry-pick`으로 한다. `scripts/merge-pr.sh`가 verify를 다시 실행한다.
-- `cp: rc`와 `cp: live` 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 어느 라벨인지 모르면 사용자에게 묻는다.
+- merge 확인은 `pr-work` skill대로 `scripts/merge-gate.sh <번호> --cherry-pick`으로 한다. 스크립트가 verify를 직접 실행한다.
+- 원격에 출시 브랜치(`release/*`)가 생긴 뒤부터 `cp: rc`와 `cp: live` 라벨을 쓴다. 그 전에는 붙이지 않고 묻지 않는다.
+- 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 어느 라벨인지 모르면 사용자에게 묻는다.
 - 출시 브랜치와 태그에 push하지 않는다.
 ```
 
@@ -470,7 +472,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - **`ci.yml`이 없는 출시 브랜치:** 플레이북을 설정하기 전에 자른 출시 브랜치에는 `ci.yml`도 `scripts/merge-pr.sh`도 없습니다. `.githooks/`도 없어서 그 브랜치의 checkout에서는 pre-push hook과 commit gate가 실행되지 않습니다(로컬 실행으로 확인, git 2.54, 2026-12-10). 필수 CI가 실행되지 않아서 merge gate가 막습니다. `--reviewed-by-me`도 필수 CI를 요구합니다(`scripts/merge-pr.sh`가 `merge-gate.sh --no-ai-review`를 부름). 설정 커밋을 출시 브랜치에 cherry-pick하는 PR을 먼저 넣습니다. 그 PR의 merge commit에는 `ci.yml`이 있어서 CI가 실행될 것으로 봅니다(추정, 실행하지 않음).
 
 **5. cherry-pick PR의 merge**
-- `scripts/merge-pr.sh <번호>`는 base가 default branch가 아니면 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 아래를 채우면 cherry-pick PR로 판정합니다.
+- `scripts/merge-gate.sh <번호> --cherry-pick`은 base가 default branch가 아니면 default branch의 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 아래를 채우면 cherry-pick PR로 판정합니다. `scripts/merge-pr.sh`는 base가 default branch가 아니면 이 옵션을 줍니다. Claude도 `pr-work` skill에 따라 같은 옵션으로 확인합니다.
   - `(cherry picked from commit <SHA>)` 줄이 있습니다.
   - 그 SHA가 default branch에 있습니다.
   - 원본이 출시 브랜치에 아직 없습니다. 이미 있으면 넣은 뒤 되돌린 변경을 다시 넣는 경우입니다.
@@ -478,11 +480,12 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
   - 원본의 변경을 그 커밋의 부모 위에 다시 적용한 tree가 그 커밋의 tree와 정확히 같습니다(`git merge-tree`). 공백, 파일 mode, binary도 비교합니다. 충돌을 풀었거나 손으로 고친 커밋은 다릅니다. git 2.40 미만에서는 이 확인이 실패해서 일반 PR로 판정합니다.
   - 1.7.0은 `git patch-id --stable`로 비교했습니다. patch-id는 줄 안의 공백을 지우고 해시합니다. 그래서 문자열 안의 공백이나 YAML 들여쓰기만 바꾼 커밋을 원본과 같다고 봤습니다. 리뷰를 받지 않은 변경이 이 경로로 들어갈 수 있었습니다. 두 프로젝트의 보안 리뷰가 찾았습니다(2026-12-18). `scripts/cherry-pick-test.sh`에 이 경우를 넣었습니다.
   - merge 커밋이 아닙니다.
-- cherry-pick PR이면 AI 리뷰의 check, 위험 등급, 봇이 연 리뷰 스레드를 보지 않습니다(`merge-gate.sh --cherry-pick`). CI와 사람이 연 스레드는 봅니다. 확인 질문은 "이 수정을 이번 출시에 넣는 것이 맞는가"입니다. 조건을 채우지 못하면 일반 PR과 같은 조건으로 판정합니다.
+- cherry-pick PR이면 AI 리뷰의 check, 위험 등급, 봇이 연 리뷰 스레드를 보지 않습니다. 위험 등급 자리에 `risk: cherry-pick`을 출력합니다. CI와 사람이 연 스레드는 봅니다. 확인 질문은 "이 수정을 이번 출시에 넣는 것이 맞는가"입니다. 조건을 채우지 못하면 일반 PR과 같은 조건으로 판정합니다.
 - 이유: 실제 프로젝트에서 변경이 같은 cherry-pick PR에 AI 리뷰가 스레드 5개를 열었습니다. 4개는 원래 PR에서 이미 답한 지적이었습니다. 열린 스레드 때문에 merge gate가 막았습니다(2026-12-18). Rust는 backport에서 크게 바꾸지 않았으면 작성자가 스스로 승인하게 합니다. Kubernetes는 원래 PR과 `.patch`를 비교해서 리뷰하라고 권합니다(9절의 근거).
 - `cherry-pick.sh`와 `merge-gate.sh`는 default branch의 파일을 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다. default branch에 `cherry-pick.sh`가 없으면 이 판정을 하지 않습니다.
 - 하지 않은 것: AI 리뷰 workflow는 cherry-pick PR에서도 실행되고 스레드를 엽니다. 실행을 막지 않았습니다. 출시 브랜치로 가는 PR은 출시 브랜치의 workflow 파일로 실행되어서(4번), 고쳐도 이미 자른 브랜치에는 적용되지 않습니다. Merge Gate workflow는 `--cherry-pick` 없이 판정해서 `merge:blocked`를 붙입니다. `scripts/merge-pr.sh`가 다시 판정하고 라벨을 맞춥니다.
 - `--reviewed-by-me`를 주면 이 판정을 하지 않습니다.
+- 1.7.3까지는 `scripts/merge-pr.sh`가 verify하고, `merge-gate.sh --cherry-pick`은 옵션을 확인 없이 믿었습니다. 그래서 Claude가 이 옵션으로 확인하면 cherry-pick이 아닌 PR도 `ready`가 될 수 있었고, `pr-work`는 이 옵션을 쓰지 않아서 cherry-pick PR을 항상 `blocked`로 보고했습니다. 실제 프로젝트의 리뷰가 찾았습니다(2026-12-18). 1.7.4부터 `merge-gate.sh`가 직접 verify합니다. `merge-pr.sh`는 default branch의 `merge-gate.sh`가 직접 verify하는 파일일 때만 이 옵션을 줍니다.
 
 ## 14. 결정
 
@@ -511,7 +514,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 - 두 프로젝트가 6절의 라벨을 적용했습니다(2026-12-18). 9절의 출시 흐름 전체는 실제 출시에서 실행하지 않았습니다.
 - `scripts/cherry-pick.sh`의 `filter`와 `verify`는 `scripts/cherry-pick-test.sh`가 임시 저장소에서 확인합니다. GitHub의 squash merge는 `git merge --squash`로 흉내 냈습니다. `pending`과 `verify`는 실제 저장소 하나에서 읽기만 해서 확인했습니다(2026-12-18). `pending`은 아직 넣지 않은 PR 하나를 찾았고, `verify`는 그 PR의 cherry-pick PR을 통과시켰습니다.
-- `scripts/merge-pr.sh`의 cherry-pick 판정으로 GitHub에서 merge한 적은 없습니다. 봇이 연 스레드의 `author.__typename`이 `Bot`인 것은 GitHub GraphQL로 확인했습니다.
+- cherry-pick 판정으로 GitHub에서 merge한 적은 없습니다. 1.7.4의 `merge-gate.sh --cherry-pick`은 실제 프로젝트의 cherry-pick PR에서 `risk: cherry-pick`, `result: ready`를 출력했습니다(2026-12-18, `--label` 없이 실행). 봇이 연 스레드의 `author.__typename`이 `Bot`인 것은 GitHub GraphQL로 확인했습니다.
 - cherry-pick PR을 GitHub에서 squash merge한 커밋에 `(cherry picked from commit …)` 줄이 남는지는 확인하지 않았습니다. `main`으로 가는 PR에서, 기본 메시지가 `Pull request title and commit details`이면 squash 커밋의 본문에 커밋 메시지가 들어가는 것은 확인했습니다.
 - `scripts/merge-pr.sh`는 `gh pr merge`로 merge합니다. gh는 `--subject`가 없으면 제목을 보내지 않습니다. 그때 API merge는 저장소의 기본 메시지 설정(5절)을 따릅니다([GitHub changelog](https://github.blog/changelog/2022-08-23-new-options-for-controlling-the-default-commit-message-when-merging-a-pull-request/)). 실행하지 않았습니다. 처음 merge한 뒤 `git log -1 origin/main`으로 확인하세요. 다르면 `scripts/merge-pr.sh <번호> --squash --delete-branch --subject "<PR 제목> (#<번호>)"`를 씁니다.
 - 출시 브랜치를 대상으로 한 PR은 GitHub에서 실행하지 않았습니다. base가 default branch가 아닌 다른 PR에서는 CI와 리뷰가 실행됐습니다(플레이북 2.1). workflow 파일과 스크립트를 읽어서 확인했습니다. 네 workflow에는 브랜치 필터가 없어서 이 PR에서도 실행됩니다. `ci`, `risk` job, 보안 리뷰는 base 브랜치(`github.base_ref`)와 비교합니다. `.github/risk-paths`도 base 브랜치의 것을 읽습니다. `review` job은 default branch의 `REVIEW.md`를 읽습니다. `merge-gate.yml`은 default branch의 스크립트로 판정합니다. 13절의 4번은 추정입니다.

@@ -138,7 +138,10 @@ rm -rf release
 git switch -q -c fix/1.5-crash
 change
 REF=fix/1.5-crash
-try "cherry-pick 브랜치(fix/1.5-...)의 push 는 막지 않는다" 통과 git push -u origin fix/1.5-crash
+try "cherry-pick 브랜치(fix/1.5-...)를 새로 만드는 push 는 막지 않는다" 통과 git push -u origin fix/1.5-crash
+# 위의 push 는 새 브랜치라서 패턴을 보지 않고 통과한다. 이미 원격에 있는 브랜치에 더하는 push 로 패턴이 맞지 않는 것을 확인한다.
+change
+try "패턴에 맞지 않는 브랜치(fix/1.5-...)에 커밋을 더하는 push 는 막지 않는다" 통과 git push origin fix/1.5-crash
 REF=release/1.6
 git push -q --no-verify origin HEAD:release/1.6
 try "출시 브랜치를 지우는 push 는 막지 않는다 (4절의 삭제)" 통과 git push origin :release/1.6

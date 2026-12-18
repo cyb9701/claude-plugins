@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Claude Code plugin marketplace named `choiyubin` (`.claude-plugin/marketplace.json`). Each top-level folder with a `.claude-plugin/plugin.json` is one plugin:
 
-- `choiyubin-skills/` — personal workflow skills (`prompt-refine`, `skill-tree`, `git-tidy`, `impl-check`, `setup-code-review-layers`) plus the `impl-check-runner` agent.
+- `choiyubin-skills/` — personal workflow skills (`prompt-refine`, `skill-tree`, `git-tidy`, `impl-check`, `setup-code-review-layers`, `maintain-code-review-layers`) plus the `impl-check-runner` agent.
 - `crashlytics-flow/` — `crashlytics-to-issue` and `crashlytics-issue-to-fix`.
 
 There is no build step. Skills are Markdown instructions (`SKILL.md`, `references/`) with helper scripts (Python 3 stdlib, bash, one `.mjs`).
@@ -30,7 +30,7 @@ bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/push-guard-test.sh
 ```
 
-`evals/evals.json` files (`prompt-refine`, `setup-code-review-layers`) are skill-creator eval sets, not runnable tests.
+`evals/evals.json` files (`prompt-refine`, `setup-code-review-layers`, `maintain-code-review-layers`) are skill-creator eval sets, not runnable tests.
 
 ## Conventions that span files
 

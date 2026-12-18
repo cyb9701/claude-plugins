@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-orange)](https://github.com/anthropics/claude-code)
 
-> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup.
+> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup and maintenance.
 > **This is a personal project, not an official Anthropic product.**
 
 ## Skills
@@ -17,8 +17,9 @@
 | `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <repo path>] [dry-run] [no-fetch]`   | Finds git worktrees and branches (local and remote) of finished work, shows them in a table, and deletes only the ones you pick. Handles worktrees made by the CLI, paseo, orca, and Claude desktop. |
 | `impl-check`    | `/choiyubin-skills:impl-check [doc paths…] [scope] [requirements]`       | Checks and fixes a finished change in order: simplify → code-review (plus a requirements check when you pass docs) → lint·typecheck·test → runtime verification. A separate subagent runs the checks. |
 | `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [scope or request]` | Sets up layers 1–5 of the code review layer playbook in the current project: pre-PR checks, required CI and PR template, AI review on every PR, security review, and risk tiers with human approval. It can resume a partial setup or only check the current state. |
+| `maintain-code-review-layers` | `/choiyubin-skills:maintain-code-review-layers [target or request]` | Keeps those layers in step with the project after setup: finds the files setup wrote from the project (`scripts/check.sh`, the `verify` skill, `REVIEW.md` paths, `.github/risk-paths`, the risk prompt examples, the setup action and CI runner) that went stale as packages, run commands, folders, or tool versions changed, collects review rule candidates through the project's `review-rules` procedure, and fixes only the items you pick in a PR. It can also only report. |
 
-All five skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
+All six skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
 
 ## Installation
 
@@ -50,6 +51,7 @@ Run `/reload-plugins` to apply changes without restarting.
 | `git-tidy`      | `python3`, `git`. It uses `gh`, `paseo`, `orca`, and `lsof` when present. Worktrees of a tool that does not answer are marked "leave alone".                            |
 | `impl-check`    | `git`. Runtime verification uses ego-browser for web targets and `adb` / `xcrun simctl` for mobile targets. The runner agent `choiyubin-skills:impl-check-runner` ships with the plugin. |
 | `setup-code-review-layers` | `git`, `jq`, authenticated `gh`, git 2.31+ (commit gate). Layers 2–5 need a GitHub remote. Its first step, `preflight.sh`, checks these conditions and changes nothing. |
+| `maintain-code-review-layers` | A project already set up with `setup-code-review-layers` (it reuses that skill's playbook and scripts from the same plugin). `git`; authenticated `gh` for PR labels, CI times, and review threads. Its diagnosis script, `drift.sh`, only reads. |
 
 ## Permissions
 
@@ -81,6 +83,11 @@ The other skills follow Claude Code's standard permission flow.
 /choiyubin-skills:setup-code-review-layers
 /choiyubin-skills:setup-code-review-layers 계층 1까지
 /choiyubin-skills:setup-code-review-layers 점검만
+
+# Re-align the layers after the project changed (report only, or one target)
+/choiyubin-skills:maintain-code-review-layers
+/choiyubin-skills:maintain-code-review-layers 점검만
+/choiyubin-skills:maintain-code-review-layers verify만
 ```
 
 `skill-tree` scans three locations and merges them into one table. When a language code is the first argument, only the **Description** column is translated; plugin and skill names stay as-is.
@@ -113,6 +120,10 @@ choiyubin-skills/
     │   ├── SKILL.md
     │   ├── references/        # pipeline.md and per-stage docs
     │   └── scripts/
+    ├── maintain-code-review-layers/
+    │   ├── SKILL.md
+    │   ├── evals/
+    │   └── scripts/           # drift.sh (read-only diagnosis)
     ├── prompt-refine/
     │   ├── SKILL.md
     │   └── evals/

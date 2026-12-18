@@ -1,5 +1,6 @@
 #!/bin/sh
 # 사람이 PR 을 merge 하는 명령이다. 계층 5 의 승인은 이 명령을 실행하는 것이다.
+# 주석의 "N절" 은 setup-code-review-layers 플레이북의 trunk-based-rules.md 기준이다. 프로젝트 문서의 절 번호와 다를 수 있다.
 #
 # GitHub Free 의 비공개 저장소에서는 ruleset 과 branch protection 을 쓸 수 없다.
 # GitHub 는 check 가 실패했거나 리뷰 지적이 열려 있는 PR 의 merge 를 막지 않는다. 그래서 merge 를 이 명령으로만 한다.

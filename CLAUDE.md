@@ -29,7 +29,7 @@ bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts
 # push guard (pre-push hook) template test (temporary repo, last line "결과: PASS 32, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/push-guard-test.sh
 
-# cherry-pick.sh (release branch filter/verify) template test (temporary repo, last line "결과: PASS 19, FAIL 0")
+# cherry-pick.sh (release branch filter/verify) template test (temporary repo, last line "결과: PASS 23, FAIL 0")
 bash choiyubin-skills/skills/setup-code-review-layers/playbook/templates/scripts/cherry-pick-test.sh
 ```
 

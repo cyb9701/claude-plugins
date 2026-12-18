@@ -1,5 +1,6 @@
 #!/bin/sh
 # PR 을 merge 해도 되는지 판정한다. 계층 2–5 의 조건을 한 곳에서 본다.
+# 주석의 "N절" 은 setup-code-review-layers 플레이북의 trunk-based-rules.md 기준이다. 프로젝트 문서의 절 번호와 다를 수 있다.
 #
 # 부르는 곳이 둘이다.
 #   1. scripts/merge-pr.sh: 사람이 merge 하기 직전에 판정한다.

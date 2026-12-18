@@ -441,7 +441,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
   ```
 
   태그 이름(예: `v1.5.0`)을 직접 쓰는 push는 형식이 프로젝트마다 다릅니다. 태그 형식에 맞는 규칙을 더합니다.
-- 사람의 push도 막으려면 pre-push hook(`.githooks/pre-push`)의 `RELEASE_BRANCHES`에 패턴을 넣습니다. 예: `RELEASE_BRANCHES='release/*'`. 이미 있는 출시 브랜치에 커밋을 더하거나 바꾸는 push를 막습니다. 브랜치를 새로 자르는 push와 지우는 push는 막지 않습니다(4절). `scripts/push-guard-test.sh`가 이 경우를 확인합니다. `git push --no-verify`와 `core.hooksPath`를 설정하지 않은 clone은 막지 못합니다(플레이북 5.6). 스킬의 preflight는 출시 브랜치가 있는데 이 값이 비어 있으면 알립니다.
+- 사람의 push도 막으려면 pre-push hook(`.githooks/pre-push`)의 `RELEASE_BRANCHES`에 패턴을 넣습니다. 예: `RELEASE_BRANCHES='release/*'`. 이미 있는 출시 브랜치에 커밋을 더하거나 바꾸는 push를 막습니다. 브랜치를 새로 자르는 push와 지우는 push는 막지 않습니다(4절). 그래서 지운 뒤 같은 이름으로 다시 만드는 두 번의 push는 막지 못합니다. 이 hook은 실수를 막는 장치입니다. `scripts/push-guard-test.sh`가 이 경우를 확인합니다. `git push --no-verify`와 `core.hooksPath`를 설정하지 않은 clone은 막지 못합니다(플레이북 5.6). 스킬의 preflight는 출시 브랜치가 있는데 이 값이 비어 있으면 알립니다.
 - 다른 도구의 push와 `--no-verify`는 deny 규칙과 hook이 막지 못합니다. ruleset을 쓸 수 있는 저장소는 `refs/heads/release/*`와 태그에 ruleset을 둡니다. 플레이북의 ruleset JSON(`templates/reference/`)은 default branch만 대상입니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
 
 **2. cherry-pick PR을 Claude가 만들 때**
@@ -473,6 +473,8 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - `scripts/merge-pr.sh <번호>`는 base가 default branch가 아니면 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 아래를 채우면 cherry-pick PR로 판정합니다.
   - `(cherry picked from commit <SHA>)` 줄이 있습니다.
   - 그 SHA가 default branch에 있습니다.
+  - 원본이 출시 브랜치에 아직 없습니다. 이미 있으면 넣은 뒤 되돌린 변경을 다시 넣는 경우입니다.
+  - default branch에서 원본을 되돌리지 않았습니다(`This reverts commit <SHA>`).
   - 원본의 변경을 그 커밋의 부모 위에 다시 적용한 tree가 그 커밋의 tree와 정확히 같습니다(`git merge-tree`). 공백, 파일 mode, binary도 비교합니다. 충돌을 풀었거나 손으로 고친 커밋은 다릅니다. git 2.40 미만에서는 이 확인이 실패해서 일반 PR로 판정합니다.
   - 1.7.0은 `git patch-id --stable`로 비교했습니다. patch-id는 줄 안의 공백을 지우고 해시합니다. 그래서 문자열 안의 공백이나 YAML 들여쓰기만 바꾼 커밋을 원본과 같다고 봤습니다. 리뷰를 받지 않은 변경이 이 경로로 들어갈 수 있었습니다. 두 프로젝트의 보안 리뷰가 찾았습니다(2026-12-18). `scripts/cherry-pick-test.sh`에 이 경우를 넣었습니다.
   - merge 커밋이 아닙니다.

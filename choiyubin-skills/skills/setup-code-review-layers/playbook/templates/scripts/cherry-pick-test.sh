@@ -147,10 +147,29 @@ commit_file extra.txt extra "손으로 더한 커밋"
 msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
 ok "verify: cherry-pick 뒤에 더한 커밋이 하나라도 있으면 막는다" "$code/$(printf '%s' "$msg" | grep -c '^같음:')" "1/1"
 
+# merge 커밋 앞의 커밋은 올바른 cherry-pick 이다. 그래야 merge 커밋의 판정까지 간다.
+git switch -q --no-track -c cp-h origin/release/1.5
+git cherry-pick -x "$H" >/dev/null
 git switch -q --no-track -c fix/1.5-merge origin/release/1.5
-git merge -q --no-ff -m "merge side" side
+git merge -q --no-ff -m "merge cp-h" cp-h
 msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
-ok "verify: merge 커밋은 막는다" "$code" "1"
+ok "verify: merge 커밋은 막는다" "$code/$(printf '%s' "$msg" | grep -c 'merge 커밋입니다')" "1/1"
+
+# 출시 브랜치의 커밋을 다른 출시 브랜치로 다시 cherry-pick 하면 줄이 두 개다. 마지막 줄(출시 브랜치의 커밋)이 원본이다.
+git switch -q --no-track -c fix/1.5-twice origin/release/1.5
+git cherry-pick -x "$(git rev-parse cp-h)" >/dev/null
+ok "줄이 두 개인 커밋을 만들었다" "$(git log -1 --format=%B | grep -c '^(cherry picked from commit ')" "2"
+msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
+ok "verify: 줄이 두 개면 마지막 줄을 원본으로 보고, 그 커밋이 default branch 에 없어서 막는다" "$code/$(printf '%s' "$msg" | grep -c 'default branch 에 없습니다')" "1/1"
+
+# 이미 출시 브랜치에 넣은 원본을 다시 넣는 PR (보통 넣은 뒤 되돌린 변경). F 는 #21 로 release/1.5 에 들어 있다.
+git switch -q --no-track -c fix/1.5-again origin/release/1.5
+git revert --no-edit HEAD~1 >/dev/null
+git push -q origin HEAD:refs/heads/tmp-reverted
+git cherry-pick -x "$F" >/dev/null
+msg=$(sh "$CP" verify origin/tmp-reverted HEAD origin/main); code=$?
+ok "verify: 원본이 이미 출시 브랜치에 들어 있으면 막는다" "$code/$(printf '%s' "$msg" | grep -c '이미')" "1/1"
+
 
 code=$(sh "$CP" verify origin/release/1.5 origin/release/1.5 origin/main >/dev/null; echo $?)
 ok "verify: 커밋이 없는 범위는 막는다" "$code" "1"
@@ -159,6 +178,16 @@ ok "verify: 커밋이 없는 범위는 막는다" "$code" "1"
 git switch -q --no-track -c fix/1.5-pair origin/release/1.5
 git cherry-pick -x "$X" "$H" >/dev/null
 ok "verify: 여러 커밋을 모두 그대로 옮겼으면 통과한다" "$(sh "$CP" verify origin/release/1.5 HEAD origin/main >/dev/null; echo $?)" "0"
+
+# 이 경우는 main 을 바꾸므로 맨 뒤에 둔다.
+# default branch 에서 원본을 되돌린 경우
+git switch -q main
+git revert --no-edit "$X" >/dev/null
+git push -q origin main
+git switch -q --no-track -c fix/1.5-reverted origin/release/1.5
+git cherry-pick -x "$X" >/dev/null
+msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
+ok "verify: default branch 에서 되돌린 원본이면 막는다" "$code/$(printf '%s' "$msg" | grep -c '되돌렸습니다')" "1/1"
 
 code=$(sh "$CP" nope >/dev/null 2>&1; echo $?)
 ok "모르는 하위 명령은 exit 64" "$code" "64"

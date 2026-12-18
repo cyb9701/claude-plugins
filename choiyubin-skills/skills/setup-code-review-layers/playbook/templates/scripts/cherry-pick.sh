@@ -26,6 +26,8 @@
 #   "(cherry picked from commit <SHA>)" 로도 찾는다. 이 줄은 squash merge 뒤에도 남아야 한다.
 #   저장소의 squash 기본 메시지가 "Pull request title and commit details" 여야 한다(5절).
 #
+# 주석의 "N절" 은 setup-code-review-layers 플레이북의 trunk-based-rules.md 기준이다. 프로젝트 문서의 절 번호와 다를 수 있다.
+#
 # 종료 코드: 0 정상(pending 과 filter 는 출력이 없으면 넣을 PR 이 없다), 1 verify 의 조건을 채우지 못함,
 #            2 판정하지 못함(가져오지 않은 커밋, gh 오류), 64 사용법 오류
 set -u
@@ -42,8 +44,10 @@ usage() {
 }
 
 # default branch 는 origin/HEAD 에서 읽는다. 플레이북 6.4 의 1번(git remote set-head origin -a)이 만든다.
+# 전체 이름(refs/remotes/origin/main)을 돌려준다. --short 는 origin/main 이라는 태그나 브랜치가 있으면
+# 그쪽을 가리킬 수 있다. 그러면 pending 이 다른 커밋을 기준으로 계산한다. .githooks/pre-push 도 같은 이유로 --short 를 쓰지 않는다.
 default_ref() {
-  git symbolic-ref -q --short refs/remotes/origin/HEAD || {
+  git symbolic-ref -q refs/remotes/origin/HEAD || {
     echo "cherry-pick.sh: origin/HEAD 가 없습니다. 'git remote set-head origin -a' 를 실행하세요." >&2
     return 2
   }
@@ -105,10 +109,11 @@ $LABEL_LIVE" ;;
   # 출시 브랜치를 자른 날보다 먼저 merge 한 PR 은 모두 대상에 들어 있다. 검색을 그날부터로 좁힌다.
   # 라벨을 지우지 않으므로, 좁히지 않으면 지난 출시의 후보가 계속 쌓여서 LIMIT 를 넘는다.
   # 날짜만 비교하므로 자른 날에 merge 한 PR 도 나온다. 그 PR 은 아래 filter 가 거른다.
-  cut=$(git merge-base "$target" "$def") || { echo "cherry-pick.sh: '$target' 과 $def 의 공통 커밋이 없습니다." >&2; exit 2; }
-  since=$(git log -1 --format=%cs "$cut")
+  # GitHub 검색은 날짜를 UTC 로 읽는다. %cs 는 커밋의 시간대(예: +09:00) 날짜라서, 자른 날 오전(KST)에 merge 한 PR 이 빠졌다.
+  cut=$(git merge-base "$target" "$def") || { echo "cherry-pick.sh: '$target' 과 ${def#refs/remotes/} 의 공통 커밋이 없습니다." >&2; exit 2; }
+  since=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$cut")
   list=$(printf '%s\n' "$labels" | while IFS= read -r label; do
-    out=$(gh pr list --state merged --base "${def#origin/}" --label "$label" --search "merged:>=$since" --limit "$LIMIT" \
+    out=$(gh pr list --state merged --base "${def#refs/remotes/origin/}" --label "$label" --search "merged:>=$since" --limit "$LIMIT" \
       --json number,title,mergedAt,mergeCommit \
       --jq '.[] | [.mergedAt, .mergeCommit.oid, "#\(.number) \(.title)"] | @tsv') || exit 2
     n=$(printf '%s' "$out" | grep -c . || true)
@@ -136,8 +141,21 @@ cmd_verify() {
       echo "cherry-pick 아님: $short 에 '(cherry picked from commit …)' 줄이 없습니다. $subject"
       exit 1
     fi
+    o=$(printf '%s' "$orig" | cut -c1-7)
     if ! git merge-base --is-ancestor "$orig" "$def" 2>/dev/null; then
-      echo "cherry-pick 아님: $short 의 원본 $(printf '%s' "$orig" | cut -c1-7) 이 default branch 에 없습니다. $subject"
+      echo "cherry-pick 아님: $short 의 원본 $o 이 default branch 에 없습니다. $subject"
+      exit 1
+    fi
+    # 원본이 이미 출시 브랜치에 있으면 같은 변경을 두 번 넣는 것이다. 보통은 한 번 넣은 뒤 되돌린 변경을 다시 넣는 경우다.
+    # 되돌린 데는 이유가 있다. 그래서 리뷰를 받게 일반 PR 로 판정한다.
+    if git merge-base --is-ancestor "$orig" "$base" 2>/dev/null ||
+      [ -n "$(git log -1 --format=%H --fixed-strings --grep="(cherry picked from commit $orig)" "$base")" ]; then
+      echo "cherry-pick 아님: $short 의 원본 $o 은 이미 $base 에 들어 있습니다. 다시 넣는 변경은 리뷰를 받습니다. $subject"
+      exit 1
+    fi
+    # default branch 에서 원본을 되돌렸으면 리뷰한 변경이 지금은 맞지 않다는 뜻이다. git revert 가 쓰는 문장으로 찾는다.
+    if [ -n "$(git log -1 --format=%H --fixed-strings --grep="This reverts commit $orig" "$orig..$def")" ]; then
+      echo "cherry-pick 아님: $short 의 원본 $o 을 default branch 에서 되돌렸습니다. $subject"
       exit 1
     fi
     # 원본의 변경을 이 커밋의 부모 위에 다시 적용한 tree 가 이 커밋의 tree 와 정확히 같은지 본다.

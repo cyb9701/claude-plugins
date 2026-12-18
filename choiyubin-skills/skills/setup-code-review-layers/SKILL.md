@@ -190,7 +190,7 @@ preflight가 다른 git hook(husky, lefthook, pre-commit 프레임워크, `.git/
 2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
 3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 26, FAIL 0`인지 확인한다.
 4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
-   - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 20, FAIL 0`이다.
+   - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 32, FAIL 0`이다.
    - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
@@ -359,11 +359,11 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
 | merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
-| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 이 스킬은 템플릿에 넣지 않는다. 프로젝트와 사용자가 정한다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-pr.sh`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
 | Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소
 
 - **이어서 설정**: preflight가 끝나지 않은 번호를 알려 준다. 그 번호부터 한다.
-- **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`, `scripts/commit-gate-test.sh`, 있으면 `scripts/push-guard-test.sh`를 실행한다. 고치지 않고 보고한다.
-- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목과, 옛 절차가 남아 있는지만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 1.3까지의 템플릿은 "push 전 절차"와 "PR 작성"의 절차를 `CLAUDE.md`에 뒀다. preflight가 옛 절차를 알리면 `install.sh procedures`로 skill을 넣고, 두 절을 템플릿의 짧은 절로 바꾼다. 두 가지를 같은 PR에 넣는다. 하나만 하면 절차가 두 벌이 되거나 없어진다(D1-28). 프로젝트가 두 절에 더한 줄은 지우지 않고 승인을 받아 그 skill로 옮긴다. 1.4까지의 PR 템플릿은 영어 네 항목(Summary, Testing, Risk, How to revert)이다. `pr-work` skill을 새 판으로 바꿀 때 PR 템플릿(`pr-template`)과 `scripts/merge-pr.sh`(`merge-scripts`)도 같은 PR에서 바꾼다. 하나만 바꾸면 본문의 항목과 확인 문구가 맞지 않는다. 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`. 바꾼 파일은 새 작업 브랜치에서 PR 하나로 넣는다. default branch에 직접 commit하지 않는다. 이 PR의 commit과 push는 위 "commit과 push"를 따른다. 승인받은 파일만 stage하고, "push 전 절차"는 실행하지 않는다. 리뷰 workflow 파일을 바꾼 PR은 AI 리뷰를 받지 못한다. 사용자가 `--reviewed-by-me`로 merge한다(5.3). 그 밖의 PR은 계층 2–5를 그대로 거치고, 사용자가 `scripts/merge-pr.sh <번호>`로 merge한다.
+- **점검만**: preflight를 실행한다. "다름"인 파일은 템플릿과의 diff를 읽고, 프로젝트가 고친 것인지 옛 템플릿인지 나눈다. `scripts/check-contract-test.sh`, `scripts/commit-gate-test.sh`, 있으면 `scripts/push-guard-test.sh`와 `scripts/cherry-pick-test.sh`를 실행한다. 고치지 않고 보고한다.
+- **템플릿을 새 판으로 바꾸기**: `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙")은 `install.sh`의 묶음이 아니다. preflight는 절의 제목과, 옛 절차가 남아 있는지만 본다. 그래서 `templates/CLAUDE.md`의 절과 프로젝트의 절을 직접 비교한다. 다른 줄은 diff로 보여 주고 승인받은 뒤에 바꾼다. 1.3까지의 템플릿은 "push 전 절차"와 "PR 작성"의 절차를 `CLAUDE.md`에 뒀다. preflight가 옛 절차를 알리면 `install.sh procedures`로 skill을 넣고, 두 절을 템플릿의 짧은 절로 바꾼다. 두 가지를 같은 PR에 넣는다. 하나만 하면 절차가 두 벌이 되거나 없어진다(D1-28). 프로젝트가 두 절에 더한 줄은 지우지 않고 승인을 받아 그 skill로 옮긴다. 1.4까지의 PR 템플릿은 영어 네 항목(Summary, Testing, Risk, How to revert)이다. `pr-work` skill을 새 판으로 바꿀 때 PR 템플릿(`pr-template`)과 `scripts/merge-pr.sh`(`merge-scripts`)도 같은 PR에서 바꾼다. 하나만 바꾸면 본문의 항목과 확인 문구가 맞지 않는다. 그 밖의 파일은 파일마다 diff를 보여 주고 승인을 받은 뒤에 `install.sh --force <묶음>`을 쓴다. 덮어쓰기 전에 diff에서 프로젝트가 고친 줄을 모두 적어 둔다. 덮어쓴 뒤에 다시 넣는다. 예: `REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `RELEASE_BRANCHES`, `runs-on`, `risk` job의 prompt, `REVIEW.md`, `.github/risk-paths`. 바꾼 파일은 새 작업 브랜치에서 PR 하나로 넣는다. default branch에 직접 commit하지 않는다. 이 PR의 commit과 push는 위 "commit과 push"를 따른다. 승인받은 파일만 stage하고, "push 전 절차"는 실행하지 않는다. 리뷰 workflow 파일을 바꾼 PR은 AI 리뷰를 받지 못한다. 사용자가 `--reviewed-by-me`로 merge한다(5.3). 그 밖의 PR은 계층 2–5를 그대로 거치고, 사용자가 `scripts/merge-pr.sh <번호>`로 merge한다.

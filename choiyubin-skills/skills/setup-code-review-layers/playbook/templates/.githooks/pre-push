@@ -1,5 +1,6 @@
 #!/bin/bash
 # pre-push: default branch 로 가는 push 를 막는다(push guard, 플레이북 D5-13).
+#           RELEASE_BRANCHES 를 정하면 출시 브랜치에 커밋을 더하는 push 도 막는다(trunk-based-rules.md 13절 1번).
 #
 # 설치 (clone 마다 한 번. commit gate 와 같은 설정이다):
 #   git config core.hooksPath .githooks
@@ -23,6 +24,14 @@
 # Git LFS 를 쓰는 저장소: 맨 끝에 아래 줄을 더한다. 표준 입력은 INPUT 에 담아 두었다(1.6 의 예외).
 #   printf '%s\n' "$INPUT" | git lfs pre-push "$@"
 set -u
+
+# 출시 브랜치의 이름 패턴. 공백으로 나눠 여러 개를 쓴다. 빈 값이면 출시 브랜치를 막지 않는다.
+# 출시 브랜치를 쓰는 프로젝트만 값을 넣는다. 예: RELEASE_BRANCHES='release/*'
+# 출시 브랜치는 trunk 에서 cherry-pick 한 커밋만 PR 로 받는다(trunk-based-rules.md 4절, 9절). 직접 push 한 커밋은
+# CI 와 리뷰를 거치지 않고, trunk 에 없어서 다음 출시 브랜치에서 빠진다. 실제 프로젝트에서 이 일이 있었다(2026-12-18).
+# 이미 있는 브랜치에 커밋을 더하거나 바꾸는 push 만 막는다. 브랜치를 새로 자르는 push 와 지우는 push 는 막지 않는다(4절).
+RELEASE_BRANCHES=''
+
 REMOTE=${1:-origin}
 # 원격 이름 대신 URL 로 push 하면 git 은 두 인자에 같은 값을 준다. 그때는 origin 의 default branch 로 본다.
 [ "$REMOTE" != "${2:-}" ] || REMOTE=origin
@@ -36,13 +45,29 @@ DEF=${HEAD_REF#"refs/remotes/$REMOTE/"}
 if [ -z "$DEF" ]; then
   # 여기서 exit 하지 않는다. 맨 끝에 더한 LFS 줄이 실행되지 않으면 LFS 객체가 원격에 올라가지 않는다.
   echo "pre-push: $REMOTE/HEAD 가 없어서 default branch 를 알 수 없습니다. 확인하지 않고 push 합니다. 'git remote set-head $REMOTE -a' 를 실행하세요." >&2
-else
-  # 한 줄의 형식: <로컬 ref> <로컬 oid> <원격 ref> <원격 oid>. 로컬 ref 에는 공백이 있을 수 있어서 뒤에서부터 자른다.
-  while IFS= read -r line; do
-    rest=${line% *}
-    if [ "${rest##* }" = "refs/heads/$DEF" ]; then
-      echo "pre-push: default branch '$DEF' 로 직접 push 하지 않습니다. 작업 브랜치를 push 하고 PR 로 merge 하세요(플레이북 D5-13)." >&2
+fi
+# 패턴의 * 가 이 폴더의 파일 이름으로 바뀌지 않게 한다.
+set -f
+# 한 줄의 형식: <로컬 ref> <로컬 oid> <원격 ref> <원격 oid>. 로컬 ref 에는 공백이 있을 수 있어서 뒤에서부터 자른다.
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  remote_oid=${line##* }
+  rest=${line% *}
+  ref=${rest##* }
+  rest=${rest% *}
+  local_oid=${rest##* }
+  if [ -n "$DEF" ] && [ "$ref" = "refs/heads/$DEF" ]; then
+    echo "pre-push: default branch '$DEF' 로 직접 push 하지 않습니다. 작업 브랜치를 push 하고 PR 로 merge 하세요(플레이북 D5-13)." >&2
+    exit 1
+  fi
+  # oid 가 모두 0 이면 원격에 브랜치가 없거나(새로 자름) 로컬 쪽이 없다(지움).
+  [[ $local_oid =~ ^0+$ || $remote_oid =~ ^0+$ ]] && continue
+  for pat in $RELEASE_BRANCHES; do
+    # [[ ]] 의 오른쪽을 따옴표 없이 쓰면 패턴으로 비교한다. * 는 / 도 맞춘다.
+    if [[ $ref == refs/heads/$pat ]]; then
+      echo "pre-push: 출시 브랜치 '${ref#refs/heads/}' 에 직접 push 하지 않습니다. trunk 에서 고치고 cherry-pick PR 로 넣으세요(trunk-based-rules.md 9절)." >&2
       exit 1
     fi
-  done <<< "$INPUT"
-fi
+  done
+done <<< "$INPUT"
+set +f

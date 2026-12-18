@@ -17,6 +17,13 @@
 #   옵션이 없으면 --squash --delete-branch 로 merge 한다.
 #   --reviewed-by-me  AI 리뷰를 받을 수 없는 PR 을 사람의 리뷰로 merge 한다. 예: workflow 파일을 고친 PR.
 #                     CI 와 열린 스레드는 그대로 본다. 등급은 high 로 다룬다. 이유를 PR 에 댓글로 남긴다.
+#
+# 출시 브랜치로 가는 cherry-pick PR (trunk-based-rules.md 13절 5번):
+#   base 가 default branch 가 아니면 scripts/cherry-pick.sh verify 로 PR 의 커밋을 확인한다.
+#   모든 커밋이 default branch 의 커밋을 변경 그대로 옮긴 것이면 AI 리뷰의 check, 위험 등급, 봇이 연 스레드를 보지 않는다.
+#   그 변경은 원래 PR 에서 리뷰를 받았다. 다시 받은 리뷰는 같은 지적을 열어서 merge 를 막았다(2026-12-18, 실제 프로젝트).
+#   CI 와 사람이 연 스레드는 그대로 본다. 출시 브랜치 위에서 빌드와 테스트가 통과하는지는 원래 PR 이 확인하지 않았다.
+#   충돌을 풀었거나 고친 커밋이 있으면 일반 PR 과 같은 조건으로 판정한다.
 set -u
 
 # check 가 끝나기를 기다리는 시간(초). 리뷰는 보통 몇 분 안에 끝난다.
@@ -69,7 +76,12 @@ trap 'rm -f "$gate"' EXIT
 trap 'exit 130' INT TERM
 def=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name) || exit 1
 git fetch -q origin "$def" || { echo "merge 하지 않음: origin 에서 $def 를 가져오지 못했습니다." >&2; exit 1; }
-if ! git show "FETCH_HEAD:scripts/merge-gate.sh" > "$gate" 2>/dev/null; then
+def_sha=$(git rev-parse FETCH_HEAD) || exit 1
+cp_check=$(mktemp) || exit 1
+trap 'rm -f "$gate" "$cp_check"' EXIT
+# cherry-pick.sh 도 default branch 의 파일을 쓴다. PR 이 자기를 판정하는 기준을 고치지 못하게 한다. 없으면 확인하지 않는다.
+git show "$def_sha:scripts/cherry-pick.sh" > "$cp_check" 2>/dev/null || : > "$cp_check"
+if ! git show "$def_sha:scripts/merge-gate.sh" > "$gate" 2>/dev/null; then
   if [ -z "$reason" ]; then
     echo "merge 하지 않음: $def 브랜치에 scripts/merge-gate.sh 가 없습니다. 이 파일을 처음 넣는 PR 이면 --reviewed-by-me 를 쓰세요." >&2
     exit 1
@@ -79,11 +91,31 @@ fi
 
 # 판정한 commit 과 merge 하는 commit 이 같아야 한다. 기다리는 동안 새 commit 이 오면 merge 를 거부하게 한다.
 head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || exit 1
+base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || exit 1
+
+cherry_pick=0
+if [ -z "$reason" ] && [ "$base" != "$def" ] && [ -s "$cp_check" ]; then
+  echo "base 가 $base 입니다. cherry-pick PR 인지 확인합니다."
+  # fork 의 PR 도 refs/pull/<번호>/head 로 가져올 수 있다.
+  if git fetch -q origin "refs/heads/$base" && base_sha=$(git rev-parse FETCH_HEAD) &&
+    git fetch -q origin "refs/pull/$pr/head" && [ "$(git rev-parse FETCH_HEAD)" = "$head" ]; then
+    if sh "$cp_check" verify "$base_sha" "$head" "$def_sha"; then
+      cherry_pick=1
+      echo "모든 커밋이 $def 의 커밋과 변경이 같습니다. AI 리뷰와 봇의 스레드는 보지 않고, CI 와 사람의 스레드만 봅니다."
+    else
+      echo "일반 PR 과 같은 조건으로 판정합니다."
+    fi
+  else
+    echo "PR 의 커밋을 가져오지 못했습니다. 일반 PR 과 같은 조건으로 판정합니다."
+  fi
+fi
 
 # --reviewed-by-me 는 정해진 조건 밖의 merge 다. 그 판정을 라벨로 붙이지 않는다.
 run_gate() {
   if [ -n "$reason" ]; then
     sh "$gate" "$pr" --no-ai-review
+  elif [ "$cherry_pick" -eq 1 ]; then
+    sh "$gate" "$pr" --cherry-pick "$@"
   else
     sh "$gate" "$pr" "$@"
   fi
@@ -121,6 +153,7 @@ fi
 tier=$(printf '%s\n' "$out" | awk '$1 == "risk:" { print $2 }')
 # AI 리뷰를 받지 않은 변경은 가장 엄격하게 다룬다.
 [ -z "$reason" ] || tier=high
+[ "$cherry_pick" -eq 0 ] || tier=cherry-pick
 
 gh pr view "$pr" --json title,url --jq '"\(.title)\n\(.url)"'
 case "$tier" in
@@ -139,6 +172,12 @@ case "$tier" in
     printf 'merge 하려면 이 문구를 입력하세요. merge %s: ' "$pr"
     read -r answer
     [ "$answer" = "merge $pr" ] || { echo "merge 하지 않음." >&2; exit 1; }
+    ;;
+  cherry-pick)
+    echo "cherry-pick: $base 에 넣습니다. 원래 PR 에서 리뷰한 변경과 같습니다. 이 수정을 이번 출시에 넣는 것이 맞습니까?"
+    printf 'merge 하려면 y 를 입력하세요: '
+    read -r answer
+    [ "$answer" = y ] || { echo "merge 하지 않음." >&2; exit 1; }
     ;;
   *)
     # 위험 분류를 설정하지 않은 저장소다. 등급이 없으므로 사람이 읽었는지를 항상 묻는다.

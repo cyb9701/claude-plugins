@@ -1353,7 +1353,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 | 템플릿 | 프로젝트에 둘 곳 | 쓰는 조건 |
 |---|---|---|
-| [templates/scripts/merge-pr.sh](templates/scripts/merge-pr.sh), [templates/scripts/merge-gate.sh](templates/scripts/merge-gate.sh) | `scripts/merge-pr.sh`, `scripts/merge-gate.sh` | 비공개 + GitHub Free. 두 파일을 함께 복사합니다. 계층 3–5를 설정하지 않았으면 `merge-gate.sh`의 `REQUIRED_REVIEW`를 비웁니다. |
+| [templates/scripts/merge-pr.sh](templates/scripts/merge-pr.sh), [templates/scripts/merge-gate.sh](templates/scripts/merge-gate.sh), [templates/scripts/cherry-pick.sh](templates/scripts/cherry-pick.sh), [templates/scripts/cherry-pick-test.sh](templates/scripts/cherry-pick-test.sh) | `scripts/merge-pr.sh`, `scripts/merge-gate.sh`, `scripts/cherry-pick.sh`, `scripts/cherry-pick-test.sh` | 비공개 + GitHub Free. 네 파일을 함께 복사합니다. 계층 3–5를 설정하지 않았으면 `merge-gate.sh`의 `REQUIRED_REVIEW`를 비웁니다. `cherry-pick.sh`는 출시 브랜치가 있을 때만 씁니다([trunk-based-rules.md](trunk-based-rules.md) 9절). |
 | [templates/reference/ruleset-required-ci.json](templates/reference/ruleset-required-ci.json) | 복사하지 않습니다. API에 한 번 보냅니다. | ruleset을 쓸 수 있는 저장소 |
 | [templates/reference/ruleset-required-all.json](templates/reference/ruleset-required-all.json) | 복사하지 않습니다. API에 한 번 보냅니다. | ruleset을 쓸 수 있는 저장소에서 계층 2–5를 모두 강제할 때([5.6](#56-merge를-실제로-막을-수-있는-조건)) |
 
@@ -2195,6 +2195,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 **예외**
 
 - **기다리는 동안 새 commit이 올 때**: merge가 거부됩니다. 명령을 다시 실행하세요.
+- **출시 브랜치로 가는 cherry-pick PR**: base가 default branch가 아니면 `scripts/merge-pr.sh`가 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 default branch의 커밋을 변경 그대로 옮긴 것이면 AI 리뷰의 check, 위험 등급, 봇이 연 스레드를 보지 않습니다(`merge-gate.sh --cherry-pick`). CI와 사람이 연 스레드는 봅니다. 그 변경은 원래 PR에서 리뷰를 받았기 때문입니다. 충돌을 풀었거나 고친 커밋이 있으면 일반 PR과 같습니다. 규칙과 이유는 [trunk-based-rules.md](trunk-based-rules.md)의 13절 5번에 있습니다.
 - **GitHub의 merge 버튼**: 조건을 보지 않습니다. 쓰지 마세요.
 - **Claude에게 merge를 시킬 때**: [templates/CLAUDE.md](templates/CLAUDE.md)의 "PR 작성" 절이 `scripts/merge-pr.sh`, `gh pr merge`, `gh api`의 merge 호출을 금지합니다. 사용자가 merge를 요청하면 Claude는 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하라고 안내합니다. Claude는 `scripts/merge-gate.sh <번호>`로 상태만 보고합니다. [templates/.claude/settings.json](templates/.claude/settings.json)의 deny 규칙 `Bash(gh pr merge *)`와 `Bash(gh api *pulls/*/merge*)`가 Claude의 `gh pr merge`와 REST API의 merge 호출을 막습니다(D5-11, 5.7). 이 규칙은 Claude의 Bash 도구에만 적용됩니다. 내가 터미널에서 실행하는 `scripts/merge-pr.sh`에는 적용되지 않습니다.
 
@@ -2250,7 +2251,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 1. 스킬의 `install.sh push-guard`로 `.githooks/pre-push`와 `scripts/push-guard-test.sh`를 복사하세요.
 2. `git config core.hooksPath .githooks`를 실행하세요. 1.6의 설정 절차 3번과 같은 설정입니다.
-3. `scripts/push-guard-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 20, FAIL 0`인지 확인하세요. 이 테스트는 임시 저장소에서 실행합니다. 이 clone의 연결은 4번이 확인합니다.
+3. `scripts/push-guard-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 32, FAIL 0`인지 확인하세요. 이 테스트는 임시 저장소에서 실행합니다. 이 clone의 연결은 4번이 확인합니다.
 4. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`을 실행하세요. 출력에 "직접 push 하지 않습니다"가 있어야 합니다. 아무것도 push하지 않습니다. 연결되지 않았을 때도 종료 코드는 1입니다. 그래서 출력을 보세요.
 
 **설정 절차: 최소 ruleset**
@@ -2262,7 +2263,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 
 - 최소 ruleset (공개 테스트 저장소, 확인한 뒤 지움): `git push origin main`, 대상 없는 `git push`, `git push --force origin main`이 모두 `GH013`과 "Changes must be made through a pull request"로 거부됐습니다. 작업 브랜치의 PR은 `mergeStateStatus`가 `CLEAN`이었고 `gh pr merge --squash --delete-branch`로 merge됐습니다.
 - 같은 저장소에서 linked worktree의 `gh pr merge --squash --delete-branch`(gh 2.106.1)는 merge와 원격 브랜치 삭제를 끝내고 exit 0으로 끝났습니다. 로컬 브랜치는 "skipping local delete"를 출력하고 지우지 않았습니다.
-- pre-push hook (로컬 실행, git 2.54): `scripts/push-guard-test.sh`가 D5-12의 deny 규칙이 놓치는 형식을 모두 거부했습니다. 작업 브랜치의 push는 통과했습니다. 작업 브랜치와 default branch를 한 번에 push하면 git이 둘 다 보내지 않았습니다. 원격 이름 대신 URL로 한 push도 거부했습니다. hook의 비교를 망가뜨리면 테스트가 실패했습니다.
+- pre-push hook (로컬 실행, git 2.54): `scripts/push-guard-test.sh`가 D5-12의 deny 규칙이 놓치는 형식을 모두 거부했습니다. 작업 브랜치의 push는 통과했습니다. 작업 브랜치와 default branch를 한 번에 push하면 git이 둘 다 보내지 않았습니다. 원격 이름 대신 URL로 한 push도 거부했습니다. hook의 비교를 망가뜨리면 테스트가 실패했습니다. 2026-12-18에 `RELEASE_BRANCHES`의 경우 12개를 더했습니다. 출시 브랜치에 커밋을 더하는 push는 거부했고, 브랜치를 새로 자르거나 지우는 push와 `fix/1.5-*` 브랜치의 push는 통과했습니다. 32개가 모두 통과했습니다(git 2.54).
 
 **ruleset의 내용** ([templates/reference/ruleset-required-all.json](templates/reference/ruleset-required-all.json))
 
@@ -2467,7 +2468,7 @@ scripts/merge-pr.sh 29 --reviewed-by-me "리뷰 workflow 의 주석만 고쳤고
 | 6 | 나 | 1.3의 설정 절차로 `verify` skill을 만들고 commit하세요. | 새 세션의 commit 전에 Claude가 `verify` skill을 호출합니다(1.3의 설정 절차 8번). | [1.3](#13-앱-실행-확인-verify) |
 | 7 | 나 | 1.4의 설정 절차로 push 전 절차를 한 번 실행하세요. | Claude의 보고에 세 명령의 결과, 발견 사항마다의 답, `verify`의 결과가 있습니다. | [1.4](#14-push-전-리뷰-simplify-code-review-security-review) |
 | 8 | 나 | 1.5의 설정 절차로 `REVIEW.md`를 넣으세요. | `/code-review medium`의 출력에 `Followed REVIEW.md from the default branch at <commit>` 줄이 있습니다. | [1.5](#15-리뷰-규칙을-둘-곳-claudemd와-reviewmd) |
-| 9 | 나 | 1.6의 설정 절차로 commit gate를 넣으세요. push를 막는 방법으로 hook을 고른 저장소는 5.6의 "설정 절차: pre-push hook"도 함께 하세요(D5-13). | 새 세션의 commit에 `Verification: verify`가 붙습니다(1.6의 설정 절차 6번). `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 20, FAIL 0`입니다. | [1.6](#16-commit-gate와-commit-표시) |
+| 9 | 나 | 1.6의 설정 절차로 commit gate를 넣으세요. push를 막는 방법으로 hook을 고른 저장소는 5.6의 "설정 절차: pre-push hook"도 함께 하세요(D5-13). | 새 세션의 commit에 `Verification: verify`가 붙습니다(1.6의 설정 절차 6번). `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 32, FAIL 0`입니다. | [1.6](#16-commit-gate와-commit-표시) |
 
 **계층 2–5: GitHub**
 

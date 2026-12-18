@@ -44,7 +44,7 @@ files_of() {
     pr-template) echo ".github/pull_request_template.md" ;;
     code-review) echo ".github/workflows/claude-code-review.yml" ;;
     security-review) echo ".github/workflows/claude-security-review.yml" ;;
-    merge-scripts) echo "scripts/merge-pr.sh scripts/merge-gate.sh" ;;
+    merge-scripts) echo "scripts/merge-pr.sh scripts/merge-gate.sh scripts/cherry-pick.sh scripts/cherry-pick-test.sh" ;;
     risk) echo ".github/risk-paths .github/workflows/merge-gate.yml" ;;
     *) return 1 ;;
   esac

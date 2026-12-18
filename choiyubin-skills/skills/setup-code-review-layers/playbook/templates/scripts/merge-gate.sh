@@ -9,9 +9,12 @@
 # GitHub Free 의 비공개 저장소는 조건을 어긴 PR 의 merge 를 막지 못한다. 라벨은 표시다.
 # merge 버튼은 merge:blocked 인 PR 에서도 눌린다. 그래서 merge 는 scripts/merge-pr.sh 로만 한다.
 #
-# 사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review]
+# 사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review | --cherry-pick]
 #   --label         판정을 라벨로 붙인다.
 #   --no-ai-review  AI 리뷰의 check 와 위험 등급을 보지 않는다. merge-pr.sh 의 --reviewed-by-me 가 쓴다.
+#   --cherry-pick   --no-ai-review 에 더해 봇이 연 리뷰 스레드도 보지 않는다. 사람이 연 스레드는 본다.
+#                   merge-pr.sh 가 출시 브랜치로 가는 PR 의 커밋이 default branch 의 커밋과 변경이 같다고 확인한 뒤에만 쓴다.
+#                   그 변경은 원래 PR 에서 리뷰를 받았다. 같은 지적이 다시 열려서 merge 를 막는 것을 피한다(trunk-based-rules.md 13절 5번).
 # 종료 코드: 0 merge 할 수 있음, 1 막음, 2 판정하지 못함, 3 check 가 아직 끝나지 않음, 64 사용법 오류
 # 출력의 마지막 두 줄은 "risk: <등급>" 과 "result: <ready|blocked|pending>" 이다. merge-pr.sh 가 읽는다.
 set -u
@@ -33,17 +36,19 @@ Security Review/security-review
 Security Review/comments'
 
 usage() {
-  echo "사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review]" >&2
+  echo "사용법: scripts/merge-gate.sh <PR 번호> [--label] [--no-ai-review | --cherry-pick]" >&2
   exit 64
 }
 
 pr=""
 label=0
 ai_review=1
+bot_threads=1
 for arg in "$@"; do
   case "$arg" in
     --label) label=1 ;;
     --no-ai-review) ai_review=0 ;;
+    --cherry-pick) ai_review=0; bot_threads=0 ;;
     -*) usage ;;
     *) [ -z "$pr" ] || usage; pr=$arg ;;
   esac
@@ -100,12 +105,18 @@ threads=$(gh api graphql --paginate \
       pullRequest(number: $number) {
         reviewThreads(first: 100, after: $endCursor) {
           pageInfo { hasNextPage endCursor }
-          nodes { id isResolved }
+          nodes { id isResolved comments(first: 1) { nodes { author { __typename } } } }
         }
       }
     }
   }' \
-  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | .id') || exit 2
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "\(.comments.nodes[0].author.__typename // "") \(.id)"') || exit 2
+# 스레드를 연 쪽이 GitHub App(AI 리뷰, 보안 리뷰)이면 __typename 이 Bot 이다. 지운 계정은 빈 값이라 사람으로 센다.
+if [ "$bot_threads" -eq 0 ]; then
+  skipped=$(printf '%s\n' "$threads" | grep -c '^Bot ' || true)
+  [ "$skipped" -eq 0 ] || echo "  보지 않음: 봇이 연 리뷰 스레드 $skipped 개 (--cherry-pick)"
+  threads=$(printf '%s\n' "$threads" | grep -v '^Bot ' || true)
+fi
 open_threads=$(printf '%s\n' "$threads" | grep -c . || true)
 
 # 등급은 Code Review workflow 의 risk-label job 이 라벨로 붙인다.

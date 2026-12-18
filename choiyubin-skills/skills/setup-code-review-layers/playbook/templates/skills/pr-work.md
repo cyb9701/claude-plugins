@@ -21,14 +21,14 @@ PR 본문은 이 대화를 모르는 새 서브에이전트가 쓴다. 코드를
    - 테스트: 실행한 명령과 출력의 결과 부분, `verify` skill의 보고. 실행하지 않은 검사는 "실행하지 않음"이라고 쓴다.
    - 스크린샷: 임시 폴더로 복사한 파일의 이름과 설명. 없으면 "없음".
    - 요청, 이슈, commit 어디에도 왜 바꾸는지가 없으면 사용자에게 먼저 묻는다.
-2. Agent 도구를 `subagent_type: "general-purpose"`, `run_in_background: false`로 부른다. `fork`는 쓰지 않는다. `fork`는 이 대화를 물려받는다. 프롬프트에 아래 글을 쓰고 `<...>`만 채운다. 다른 설명을 더하지 않는다.
+2. Agent 도구를 `subagent_type: "general-purpose"`, `run_in_background: false`로 부른다. `fork`는 쓰지 않는다. `fork`는 이 대화를 물려받는다. 프롬프트에 아래 글을 쓰고 `<...>`만 채운다. 다른 설명을 더하지 않는다. `<base 브랜치>`는 PR을 넣을 브랜치다. 보통 default branch이고, 출시 브랜치로 가는 cherry-pick PR이면 그 출시 브랜치다. default branch와 비교하면 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 본문에 들어간다.
 
    ```text
    PR 본문을 써서 <임시 폴더>/body.md 에 저장해. 너는 이 변경을 만들지 않았다. 사용자의 요청과 실제 코드를 직접 비교해서 써.
 
    읽을 것:
    - <임시 폴더>/material.md: 사용자의 요청 원문, 테스트 결과, 스크린샷 목록
-   - git diff origin/<default branch>...HEAD 와 git log origin/<default branch>..HEAD. 변경이 닿는 코드는 파일을 열어서 확인한다.
+   - git diff origin/<base 브랜치>...HEAD 와 git log origin/<base 브랜치>..HEAD. 변경이 닿는 코드는 파일을 열어서 확인한다.
    - .github/pull_request_template.md: 제목과 항목마다 쓸 내용. 제목은 그대로 둔다.
 
    지킬 것:

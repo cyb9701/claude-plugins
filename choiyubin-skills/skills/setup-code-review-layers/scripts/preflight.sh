@@ -86,6 +86,16 @@ else
 fi
 # 설정 전에 자른 release 브랜치에는 ci.yml 이 없다. 그 브랜치로 가는 cherry-pick PR 은 필수 CI 가 없어서 merge-pr.sh 가 막는다.
 # 급한 hotfix 때 처음 알게 되지 않도록 여기서 알린다.
+HAS_RELEASE=$(git for-each-ref --count=1 --format=x 'refs/remotes/origin/release' 'refs/remotes/origin/releases' 2>/dev/null)
+if [ -n "$HAS_RELEASE" ]; then
+  # 출시 브랜치를 쓰는데 pre-push hook 이 출시 브랜치를 막지 않으면, PR 없이 들어간 커밋이 trunk 에 없는 채로 남는다(trunk-based-rules.md 13절 1번).
+  RB=$(sed -n "s/^RELEASE_BRANCHES='\(.*\)'$/\1/p" .githooks/pre-push 2>/dev/null | head -n 1)
+  if [ -f .githooks/pre-push ]; then
+    echo "출시 브랜치: 있음. pre-push 의 RELEASE_BRANCHES: ${RB:-빈 값}$([ -n "$RB" ] || echo "  → 출시 브랜치로의 직접 push 를 막지 않습니다. trunk-based-rules.md 13절 1번을 사용자에게 알리세요.")"
+  else
+    echo "출시 브랜치: 있음. .githooks/pre-push 없음"
+  fi
+fi
 git for-each-ref --format='%(refname)' 'refs/remotes/origin/release' 'refs/remotes/origin/releases' 2>/dev/null | while IFS= read -r ref; do
   git cat-file -e "$ref:.github/workflows/ci.yml" 2>/dev/null ||
     echo "release 브랜치: ${ref#refs/remotes/} 에 ci.yml 이 없습니다.  → 그 브랜치로 가는 PR 은 merge-pr.sh 가 막습니다. trunk-based-rules.md 의 13절 4번을 사용자에게 알리세요."
@@ -191,6 +201,16 @@ if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
         *) echo "ruleset: 확인하지 못함" ;;
       esac
     fi
+    # 출시 브랜치를 쓰면 cherry-pick.sh 가 squash 커밋의 "(cherry picked from commit …)" 줄로 넣은 수정을 찾는다.
+    # 기본 메시지가 commit details 를 넣지 않으면 그 줄이 사라져서, 넣은 수정을 넣지 않았다고 판정한다(trunk-based-rules.md 5절).
+    if [ -n "$HAS_RELEASE" ]; then
+      SQ=$(gh api "repos/$REPO" --jq '"\(.squash_merge_commit_title // "?") \(.squash_merge_commit_message // "?")"' 2>/dev/null || echo "? ?")
+      case "$SQ" in
+        *" COMMIT_MESSAGES") echo "squash 기본 메시지: $SQ" ;;
+        *"?"*) echo "squash 기본 메시지: 확인하지 못함 (admin 권한이 없으면 값이 보이지 않을 수 있습니다)" ;;
+        *) echo "squash 기본 메시지: $SQ  → 출시 브랜치를 씁니다. 'Pull request title and commit details'(PR_TITLE, COMMIT_MESSAGES)가 아니면 cherry-pick.sh 가 넣은 수정을 찾지 못합니다. trunk-based-rules.md 5절을 사용자에게 알리세요." ;;
+      esac
+    fi
     if SECRETS=$(gh secret list --repo "$REPO" 2>/dev/null); then
       # 이름이 같은 secret 만 본다. CLAUDE_CODE_OAUTH_TOKEN_OLD 같은 이름은 맞지 않게 한다.
       if printf '%s\n' "$SECRETS" | grep -qE '^CLAUDE_CODE_OAUTH_TOKEN([[:space:]]|$)'; then
@@ -275,7 +295,7 @@ echo "[11] .github/pull_request_template.md: $(cmp_tpl .github/pull_request_temp
 echo "[12] PR 을 여는 절차의 실행: 파일로 알 수 없습니다. PR 의 본문으로 확인합니다(2.4 의 설정 절차)."
 echo "[13] .github/workflows/claude-code-review.yml: $(cmp_tpl .github/workflows/claude-code-review.yml) ($(on_remote .github/workflows/claude-code-review.yml))"
 echo "[14] .github/workflows/claude-security-review.yml: $(cmp_tpl .github/workflows/claude-security-review.yml) ($(on_remote .github/workflows/claude-security-review.yml))"
-echo "[15] scripts/merge-pr.sh: $(cmp_tpl scripts/merge-pr.sh)$(exec_bit scripts/merge-pr.sh) | scripts/merge-gate.sh: $(cmp_tpl scripts/merge-gate.sh)$(exec_bit scripts/merge-gate.sh) ($(on_remote scripts/merge-gate.sh))"
+echo "[15] scripts/merge-pr.sh: $(cmp_tpl scripts/merge-pr.sh)$(exec_bit scripts/merge-pr.sh) | scripts/merge-gate.sh: $(cmp_tpl scripts/merge-gate.sh)$(exec_bit scripts/merge-gate.sh) ($(on_remote scripts/merge-gate.sh)) | scripts/cherry-pick.sh: $(cmp_tpl scripts/cherry-pick.sh)$(exec_bit scripts/cherry-pick.sh) ($(on_remote scripts/cherry-pick.sh)) | scripts/cherry-pick-test.sh: $(cmp_tpl scripts/cherry-pick-test.sh)"
 if [ -f .github/risk-paths ]; then
   R="$(cmp_tpl .github/risk-paths), high $(grep -c '^high ' .github/risk-paths)줄, medium $(grep -c '^medium ' .github/risk-paths)줄 ($(on_remote .github/risk-paths))"
 else

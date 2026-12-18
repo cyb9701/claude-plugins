@@ -101,7 +101,7 @@ setup 스킬은 그때의 프로젝트를 읽고 몇몇 파일을 썼다. `scrip
 파일을 고치지 않고 지금 상태로 실행한다. 작업 트리가 깨끗하고 HEAD가 `origin/<default branch>`와 같을 때 실행한다. 아니면 `git switch --detach origin/<default branch>`로 맞춘다. 끝나면 원래 브랜치로 돌아간다.
 
 - `scripts/check-contract-test.sh`. 마지막 줄의 `FAIL`과 `SKIP`을 기록한다.
-- `scripts/commit-gate-test.sh`. 있으면 `scripts/push-guard-test.sh`도 실행한다. 템플릿의 파일이므로 실패하면 보고의 "이 스킬이 다루지 않는 것"에 쓴다.
+- `scripts/commit-gate-test.sh`. 있으면 `scripts/push-guard-test.sh`와 `scripts/cherry-pick-test.sh`도 실행한다. 템플릿의 파일이므로 실패하면 보고의 "이 스킬이 다루지 않는 것"에 쓴다.
 - `verify`: skill 파일의 절차대로 앱을 시작하고, 준비됐는지 확인하고, 종료한다. 한 번 실행한다. 결과(PASS, BLOCKED)와 걸린 시간을 기록한다. 시작한 프로세스가 남지 않았는지 확인한다.
 - 실행하지 못한 것은 이유와 함께 기록한다. 예: 비밀 파일이 없어서 BLOCKED.
 

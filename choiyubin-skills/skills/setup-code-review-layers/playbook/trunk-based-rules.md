@@ -93,6 +93,12 @@ TBD 사이트는 출시 빈도로 두 방법을 나눕니다.
 - 출시하기 며칠 전에 자릅니다. trunk의 최신 커밋에 넣고 싶지 않은 작업이 있으면 그 전의 known-good 커밋에서 자릅니다.
 - trunk에서 cherry-pick한 커밋만 넣습니다. 출시 브랜치는 trunk로 merge하지 않습니다.
 - 같은 출시 브랜치에서 point release(예: `1.5.1`)를 낼 수 있습니다.
+- 이름의 형식에 따라 hotfix를 넣는 브랜치가 다릅니다. 6절의 라벨과 9절의 명령은 두 형식을 모두 다룹니다.
+
+  | 형식 | 정규 출시 | hotfix |
+  |---|---|---|
+  | `release/x.y` | `main`에서 `release/1.5`를 자릅니다. | 출시한 `release/1.5`에 넣고 `v1.5.1` 태그를 붙입니다. |
+  | `release/x.y.z` | `main`에서 `release/1.5.0`을 자릅니다. | 출시 태그 `v1.5.0`에서 `release/1.5.1`을 자릅니다. |
 - 다음 출시 브랜치의 출시가 끝난 뒤에 삭제합니다. 삭제하기 전에 출시한 커밋에 태그를 만듭니다.
 
 근거:
@@ -131,6 +137,8 @@ gh api -X PATCH repos/<owner>/<repo> \
   -f squash_merge_commit_message=COMMIT_MESSAGES
 ```
 
+출시 브랜치를 쓰면 `Default commit message`(squash)는 권장이 아니라 필수입니다. `Pull request title and commit details`에서는 squash 커밋의 본문에 커밋 메시지가 들어갑니다. 그래서 cherry-pick PR의 커밋이 가진 `(cherry picked from commit …)` 줄이 출시 브랜치에 남습니다. `scripts/cherry-pick.sh`는 이 줄로 이미 넣은 수정을 찾습니다(9절). 다른 값이면 이 줄이 사라져서, 넣은 수정을 넣지 않았다고 판정합니다(`scripts/cherry-pick-test.sh`로 확인). 같은 이유로 `scripts/merge-pr.sh`에 `--body`나 `--body-file`을 주지 않습니다. 스킬의 preflight는 출시 브랜치가 있으면 이 값을 출력합니다.
+
 함께 하는 설정:
 
 - `Automatically delete head branches`를 켭니다.
@@ -146,22 +154,26 @@ gh api -X PATCH repos/<owner>/<repo> \
 
 - 형식: `<형식>`. squash merge에서는 PR 제목이 `main`의 커밋 제목이 됩니다(5절의 설정).
 - PR 제목에 버전을 쓰지 않습니다(사용자 결정).
-- 출시 브랜치에 넣을 PR은 라벨로 표시합니다(사용자 결정). 라벨은 버전이 아니라 역할로 부르는 두 개로 고정합니다. 버전마다 라벨을 만들면 출시할 때마다 라벨이 늘어납니다.
+- 출시 브랜치에 넣을 PR은 라벨로 표시합니다(사용자 결정). 라벨은 버전이 아니라 출시의 종류로 부르는 두 개로 고정합니다. 버전마다 라벨을 만들면 출시할 때마다 라벨이 늘어납니다.
 
-| 라벨 | 대상 출시 브랜치 |
-|---|---|
-| `cp: rc` | QA나 심사 중인 출시 브랜치 |
-| `cp: live` | 마지막으로 출시한 출시 브랜치 (hotfix) |
+| 라벨 | 뜻 | 넣을 브랜치 (4절의 형식) |
+|---|---|---|
+| `cp: rc` | 다음 정규 출시에 넣을 수정 | `main`에서 자른 출시 브랜치 가운데 정식 태그가 아직 없는 것 |
+| `cp: live` | 이미 출시한 버전의 hotfix | `release/x.y`: 마지막으로 출시한 출시 브랜치. `release/x.y.z`: 마지막 출시 태그에서 자른 hotfix 브랜치 |
 
-- 라벨은 수정 PR을 만들 때 붙입니다. 그 PR을 만든 사람이 출시에 넣을지 가장 잘 압니다. 두 브랜치에 모두 넣을 수정에는 두 라벨을 붙입니다.
-- 라벨이 붙은 PR의 목록이 "아직 cherry-pick하지 않은 PR"의 목록이 되게 합니다. 그래서 cherry-pick PR을 merge하면 원래 PR의 라벨을 지웁니다(9절).
+- 라벨은 브랜치의 지금 상태(QA 중, 심사 중)가 아니라 출시의 종류로 고릅니다. hotfix 브랜치는 심사 중이어도 `cp: live`입니다. 상태로 정의하면 심사 중인 hotfix가 두 라벨에 모두 맞습니다. 실제 프로젝트에서 hotfix에 넣을 PR에 `cp: rc`를 붙여서, hotfix의 목록에 그 PR이 나오지 않았습니다(2026-12-18).
+- 라벨은 수정 PR(base가 `main`)을 만들 때 붙입니다. 그 PR을 만든 사람이 출시에 넣을지 가장 잘 압니다. cherry-pick PR(base가 출시 브랜치)에는 붙이지 않습니다. 두 출시에 모두 넣을 수정에는 두 라벨을 붙입니다.
+- 라벨은 "출시에 넣을 후보"의 표시입니다. cherry-pick한 뒤에도 지우지 않습니다(사용자 결정, 2026-12-18). 이미 넣었는지는 `scripts/cherry-pick.sh pending`이 git으로 계산합니다(9절). 넣지 않기로 정한 PR만 라벨을 지웁니다.
+  - 전에는 cherry-pick PR을 merge할 때 사람이 원래 PR의 라벨을 지워서, 라벨 목록을 할 일 목록으로 썼습니다. 두 프로젝트에 적용하자 두 가지 문제가 나왔습니다. 지우기를 잊으면 넣은 PR이 목록에 남습니다. 심사 중에 넣은 수정은 라벨이 지워졌는데 출시한 빌드에 없어서 어느 목록에도 나오지 않습니다(9절의 "심사에 제출한 뒤").
+  - 그래서 GitHub 화면의 라벨 필터는 할 일 목록이 아닙니다. 지난 출시의 후보도 나옵니다. 할 일 목록은 `pending`의 출력입니다.
+- 다음 정규 출시의 목록(`pending <브랜치> rc`)은 `cp: live`가 붙은 PR도 봅니다. 출시 브랜치를 자른 뒤에 merge한 hotfix는 그 출시 브랜치에도 없기 때문입니다. hotfix를 고친 사람이 QA 중인 브랜치를 기억하지 않아도 됩니다.
 - 역할 라벨은 동시에 살아 있는 출시 브랜치가 두 개 이하일 때 맞습니다. 4절은 다음 출시가 끝난 뒤에 이전 출시 브랜치를 지웁니다. QA 중인 출시 브랜치가 동시에 둘이면 이 방식을 쓸 수 없습니다.
 - 다른 프로젝트의 예: Flutter는 역할 라벨 `cp: beta`, `cp: stable`을 씁니다. CPython은 여러 버전을 오래 지원해서 버전 라벨 `needs backport to X.Y`를 씁니다. milestone은 PR 하나에 하나만 붙어서 두 브랜치에 넣을 수정을 표시하지 못합니다.
-- 라벨은 저장소에 한 번 만듭니다.
+- 라벨은 저장소에 한 번 만듭니다. 이름을 바꾸면 `scripts/cherry-pick.sh`의 `LABEL_RC`, `LABEL_LIVE`도 바꿉니다.
 
 ```bash
-gh label create "cp: rc"   --description "QA·심사 중인 출시 브랜치로 cherry-pick"
-gh label create "cp: live" --description "출시한 출시 브랜치로 cherry-pick (hotfix)"
+gh label create "cp: rc"   --description "다음 정규 출시에 넣을 후보 (cherry-pick 뒤에도 지우지 않음)"
+gh label create "cp: live" --description "출시한 버전의 hotfix에 넣을 후보 (cherry-pick 뒤에도 지우지 않음)"
 ```
 
 Conventional Commits를 쓸 때:
@@ -235,20 +247,42 @@ flutter build appbundle --build-name="$NAME" --build-number=408
 
 ## 9. 출시와 hotfix (Branch for release)
 
-수정은 trunk에서 먼저 하고, 출시 브랜치로 cherry-pick합니다. cherry-pick은 출시 브랜치를 대상으로 한 PR로 넣습니다(사용자 결정). Rust, Kubernetes, Flutter도 출시 브랜치로 PR을 엽니다.
+수정은 trunk에서 먼저 하고, 출시 브랜치로 cherry-pick합니다.
 
-**cherry-pick할 커밋 찾기**
+**cherry-pick과 cherry-pick PR**
+
+`git cherry-pick`은 git의 동작입니다. 다른 브랜치의 커밋 하나를 지금 브랜치 위에 새 커밋으로 다시 만듭니다. 그 커밋을 출시 브랜치에 넣는 방법은 따로 고릅니다.
+
+| 방법 | 순서 |
+|---|---|
+| 직접 push | 출시 브랜치 위에서 cherry-pick하고 `git push origin release/1.5`를 실행합니다. |
+| cherry-pick PR (이 문서) | 출시 브랜치에서 자른 브랜치 위에서 cherry-pick합니다. 출시 브랜치를 base로 PR을 열고 `scripts/merge-pr.sh`로 merge합니다. |
+
+cherry-pick은 PR로 넣습니다(사용자 결정). 이유는 아래와 같습니다.
+
+- 플레이북의 CI와 AI 리뷰는 PR에서만 실행됩니다(플레이북 6.2의 표). 같은 변경도 더 오래된 base 위에서는 빌드나 테스트가 깨질 수 있습니다. 직접 push하면 출시 브랜치의 결과를 검사하는 곳이 없습니다.
+- commit gate는 cherry-pick 중에 막지 않습니다. 충돌을 손으로 푼 코드는 PR의 리뷰가 본다는 전제입니다(플레이북 1.6).
+- 직접 push가 정상 경로이면, trunk에 없는 커밋이 출시 브랜치에 들어가도 정상 cherry-pick과 구별되지 않습니다. 실제 프로젝트에서 PR 없이 출시 브랜치에 push한 커밋이 trunk에 없었습니다. 그대로 두면 다음 출시 브랜치에서 빠집니다(2026-12-18).
+- Microsoft, Kubernetes, Rust, Flutter는 출시 브랜치로 PR을 엽니다. Go는 Gerrit CL로 받습니다.
+
+변경 그대로 옮긴 cherry-pick PR은 원래 PR에서 리뷰를 받은 변경입니다. 그래서 `scripts/merge-pr.sh`는 이 PR에서 AI 리뷰를 다시 요구하지 않고 CI만 요구합니다(13절 5번).
+
+**넣을 PR 찾기**
 
 squash merge에서는 PR 하나가 `main`의 커밋 하나입니다(5절). 그래서 라벨이 붙은 PR을 찾으면 cherry-pick할 커밋이 정해집니다. 그 커밋에는 같은 기간에 merge된 다른 기능의 변경이 들어 있지 않습니다. 수정 PR에 기능 변경을 섞으면 이 성질이 깨집니다.
 
 ```bash
-# 첫 열이 main의 squash 커밋입니다. 오래된 PR부터 cherry-pick합니다.
-gh pr list --state merged --base main --label "cp: rc" --limit 100 \
-  --json number,title,mergedAt,mergeCommit \
-  --jq 'sort_by(.mergedAt) | .[] | "\(.mergeCommit.oid) #\(.number) \(.title)"'
+scripts/cherry-pick.sh pending origin/release/1.5 rc      # 다음 정규 출시 (cp: rc 와 cp: live)
+scripts/cherry-pick.sh pending origin/release/1.5 live    # release/x.y 형식의 hotfix
+scripts/cherry-pick.sh pending origin/release/1.5.1 live  # release/x.y.z 형식의 hotfix
 ```
 
-`cp: live`도 같은 명령으로 찾습니다. 라벨을 붙이지 않은 수정이 있는지는 출시 브랜치를 자른 뒤의 `main` 커밋으로 확인합니다. Conventional Commits를 쓰면 아래 명령이 `fix`만 보여 줍니다. 여기에는 출시 브랜치에 없는 새 기능의 수정도 나옵니다. 그래서 이 목록은 라벨을 대신하지 않습니다.
+- 한 줄의 형식은 `<main의 squash 커밋> #<번호> <제목>`이고, merge한 순서입니다. 이 순서대로 cherry-pick합니다.
+- 스크립트는 라벨이 붙은 PR 가운데 대상에 이미 들어간 PR을 거릅니다. 출시 브랜치를 자르기 전에 merge한 PR은 `git merge-base --is-ancestor`로 찾습니다. cherry-pick한 PR은 `(cherry picked from commit <SHA>)` 줄로 찾습니다. cherry-pick한 커밋은 SHA가 새로 생겨서 `merge-base`로는 찾지 못합니다.
+- 검색은 출시 브랜치를 자른 날부터 merge한 PR로 좁힙니다. 라벨을 지우지 않아서, 좁히지 않으면 지난 출시의 후보가 계속 쌓입니다. PR이 1000개 이상이면 오래된 PR이 빠질 수 있어서 스크립트가 멈춥니다(exit 2).
+- "판정하지 못함"이 나오면 `git fetch origin`을 실행하고 다시 실행합니다.
+
+라벨을 붙이지 않은 수정이 있는지는 출시 브랜치를 자른 뒤의 `main` 커밋으로 확인합니다. Conventional Commits를 쓰면 아래 명령이 `fix`만 보여 줍니다. 여기에는 출시 브랜치에 없는 새 기능의 수정도 나옵니다. 그래서 이 목록은 라벨을 대신하지 않습니다.
 
 ```bash
 git log --oneline --reverse origin/release/1.5..origin/main --grep='^fix'
@@ -264,24 +298,40 @@ git log -1 --format=%B                       # "(cherry picked from commit …)"
 git push -u origin fix/1.5-<설명>
 gh pr create --base release/1.5 --title "<원래 PR 제목>" --body-file <파일>
 scripts/merge-pr.sh <번호>
-gh pr edit <원래 PR 번호> --remove-label "cp: rc"   # cp: live면 그 라벨을 지웁니다.
 ```
 
-라벨을 지워도 기록은 남습니다. 출시 브랜치의 커밋에 `(cherry picked from commit …)` 줄이 있고, cherry-pick PR도 남습니다.
+- 원래 PR의 라벨은 지우지 않습니다(6절). merge한 뒤에 `pending`을 다시 실행하면 그 PR이 목록에서 빠집니다.
+- `scripts/merge-pr.sh`에 `--body`나 `--body-file`을 주지 않습니다. squash 커밋의 본문에서 `(cherry picked from commit …)` 줄이 사라집니다(5절).
+- 기록은 두 곳에 남습니다. 출시 브랜치의 커밋에 `(cherry picked from commit …)` 줄이 있고, cherry-pick PR도 남습니다.
 
-**출시가 승인될 때 라벨 목록 비우기**
+**심사에 제출한 뒤**
 
-출시가 승인되면 두 라벨의 대상이 바뀝니다. `cp: live`는 방금 출시한 브랜치를 가리킵니다. `cp: rc`는 다음 출시 브랜치를 자를 때까지 대상이 없습니다. 그래서 승인할 때 두 목록에 남은 PR을 하나씩 정리합니다.
+정식 태그는 심사에 제출한 RC의 커밋에 붙습니다(8절). 그래서 제출한 뒤에 출시 브랜치에 넣은 커밋은 승인된 빌드에 없습니다.
 
-1. 남은 PR의 squash 커밋이 방금 출시한 브랜치에 이미 있는지 확인합니다. 라벨 목록에는 cherry-pick하지 않은 PR만 있으므로 이 명령으로 충분합니다.
+- 제출한 뒤에는 cherry-pick PR을 merge하지 않습니다. 이번 출시에 꼭 넣을 수정이면 merge한 뒤에 rc 번호를 올려 다시 제출합니다.
+- 거절되면 수정을 넣고 rc 번호를 올려 다시 제출합니다.
+
+**출시가 승인될 때**
+
+1. 승인된 RC와 같은 커밋에 정식 태그(`v1.5.0`)를 붙입니다.
+2. 출시 브랜치에 태그 뒤의 커밋이 있는지 봅니다. 출력이 있으면 그 커밋은 이번 출시에 없습니다.
 
    ```bash
-   git merge-base --is-ancestor <main의 SHA> origin/release/1.5 && echo "들어 있음"
+   git log --oneline v1.5.0..origin/release/1.5
    ```
 
-2. 들어 있으면 라벨을 지웁니다. 출시 브랜치를 자르기 전에 merge된 PR이 여기에 해당합니다.
-3. 들어 있지 않고 hotfix로 넣을 PR이면 라벨을 `cp: live`로 둡니다. `cp: rc`였으면 `cp: live`로 바꿉니다.
-4. 넣지 않을 PR이면 라벨을 지웁니다.
+3. 출시한 빌드에 들어가지 않은 후보를 봅니다. 대상으로 브랜치가 아니라 태그를 줍니다.
+
+   ```bash
+   scripts/cherry-pick.sh pending v1.5.0 rc
+   ```
+
+   - hotfix로 넣을 PR에는 `cp: live`를 더합니다.
+   - 다음 정규 출시로 넘길 PR은 그대로 둡니다. `main`에 있으므로 다음 출시 브랜치를 자르면 들어갑니다.
+
+라벨을 정리하는 단계는 없습니다. 출시가 승인되면 `cp: rc`의 대상이 다음 출시 브랜치로 바뀝니다. `pending`은 그 브랜치를 자른 날부터 찾고, 그 브랜치에 이미 있는 커밋을 거릅니다.
+
+**어느 출시에 들어갔는지 찾기**
 
 cherry-pick한 커밋은 새 SHA를 가집니다. 어느 출시에 들어갔는지는 아래 순서로 찾습니다.
 
@@ -292,23 +342,33 @@ git tag --contains <새 SHA>                                                    
 
 **출시** (그림의 ①–④)
 1. 작업 브랜치를 PR로 `main`에 merge합니다.
-2. 출시 며칠 전에 known-good 커밋에서 `release/1.5`를 자르고 `v1.5.0-rc.1` 태그를 붙입니다.
-3. QA 버그는 `main`에서 고칩니다. 수정 PR에 `cp: rc` 라벨을 붙이고, merge한 뒤 cherry-pick PR로 넣습니다. rc 번호를 올린 태그를 붙입니다.
-4. QA를 통과한 RC 빌드를 심사에 제출합니다. 거절되면 3번을 반복합니다.
-5. 승인되면 그 RC와 같은 커밋에 `v1.5.0` 태그를 붙입니다. 위의 "출시가 승인될 때 라벨 목록 비우기"를 합니다.
+2. 출시 며칠 전에 known-good 커밋에서 출시 브랜치(`release/1.5` 또는 `release/1.5.0`)를 자르고 `v1.5.0-rc.1` 태그를 붙입니다.
+3. QA 버그는 `main`에서 고칩니다. 수정 PR에 `cp: rc` 라벨을 붙이고 merge합니다. `pending`으로 찾아서 cherry-pick PR로 넣습니다. rc 번호를 올린 태그를 붙입니다.
+4. QA를 통과한 RC 빌드를 심사에 제출합니다. 위의 "심사에 제출한 뒤"를 따릅니다. 거절되면 3번을 반복합니다.
+5. 승인되면 위의 "출시가 승인될 때"를 합니다.
 
 **hotfix** (그림의 ⑤)
 1. `main`에서 고칩니다. 수정 PR에 `cp: live` 라벨을 붙이고 merge합니다.
-2. cherry-pick PR로 출시 브랜치에 넣습니다. `release/x.y.z` 형식이면 이전 출시 태그에서 `release/1.5.1`을 자릅니다.
-3. `v1.5.1-rc.1` 태그를 붙이고 바로 심사에 제출합니다.
-4. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙입니다. hotfix의 승인에서는 라벨의 대상이 바뀌지 않습니다.
+2. hotfix를 넣을 브랜치를 정합니다(4절의 표). `release/x.y` 형식이면 출시한 `release/1.5`입니다. `release/x.y.z` 형식이면 이전 출시 태그에서 `release/1.5.1`을 자릅니다.
+3. `pending <그 브랜치> live`로 찾아서 cherry-pick PR로 넣습니다.
+4. `v1.5.1-rc.1` 태그를 붙이고 바로 심사에 제출합니다. 위의 "심사에 제출한 뒤"를 따릅니다.
+5. 승인되면 같은 커밋에 `v1.5.1` 태그를 붙입니다. `pending v1.5.1 live`로 빠진 hotfix가 있는지 봅니다.
+
+다음 정규 출시 브랜치가 QA 중이면 hotfix도 그 브랜치에 넣습니다. 그 브랜치의 `pending ... rc` 목록에 `cp: live` PR이 나옵니다(6절).
 
 **예외:** trunk에서 버그를 재현할 수 없으면 반대로 합니다. 출시 브랜치에서 먼저 고칩니다. Microsoft는 변경이 master에 맞지 않을 때(예: 리팩터링으로 그 버그가 master에 없을 때)를 유일한 예외로 둡니다.
+- 이때도 출시 브랜치를 base로 한 PR로 넣습니다. 그 커밋에는 `(cherry picked from commit …)` 줄이 없습니다. 그래서 `scripts/merge-pr.sh`는 일반 PR과 같은 조건(AI 리뷰 포함)으로 판정합니다.
+- `main`에도 맞는 수정이면 같은 수정을 `main`에도 PR로 넣습니다. 넣지 않으면 다음 출시 브랜치에서 빠집니다. 출시 전에 `git cherry -v origin/main origin/release/1.5`의 `+` 줄로 `main`에 없는 커밋을 확인할 수 있습니다. 충돌을 푼 cherry-pick도 `+`로 나옵니다.
 
 근거:
 - TBD 사이트 Branch for release: "reproduce the bug on the trunk, fix it there with a test … then cherry-pick that to the release branch" / "sometimes you absolutely cannot reproduce the bug on trunk. In that case you have to do it the other way round"
 - Microsoft Release Flow: "we first make the change against the master branch" / "The only exception … is when the change doesn't make sense to bring into master"
-- [Rust Forge: Backporting](https://forge.rust-lang.org/release/backporting.html): "Open a PR against the beta branch" / [Kubernetes: Cherry picks](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-release/cherry-picks.md) / [Flutter: Cherrypick Process](https://github.com/flutter/flutter/blob/master/docs/releases/Flutter-Cherrypick-Process.md)
+- [Microsoft Learn: How Microsoft develops with DevOps](https://learn.microsoft.com/en-us/devops/develop/how-microsoft-develops-devops): "This process creates a new pull request that targets the release branch" / "the team code review it again"
+- [Rust Forge: Backporting](https://forge.rust-lang.org/release/backporting.html): "Open a PR against the beta branch" / "verify that the backport looks correct" / "has not made significant changes while backporting, they can also self-approve the PR"
+- [Kubernetes: Cherry picks](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-release/cherry-picks.md): `hack/cherry_pick_pull.sh`로 PR을 엶 / "As with any other PR, code OWNERS review" / "compare PRs `.patch` files"
+- [Flutter: Cherrypick Process](https://github.com/flutter/flutter/blob/master/docs/releases/Flutter-Cherrypick-Process.md): "Create a cherry-pick pull request to the intended branch"
+- [Go Wiki: MinorReleases](https://go.dev/wiki/MinorReleases): Gerrit CL로만 받음 / "The code review process is otherwise the same as regular CLs"
+- [git patch-id](https://git-scm.com/docs/git-patch-id): 줄 번호와 공백을 무시한 변경의 ID. `scripts/cherry-pick.sh verify`가 원본과 비교합니다.
 - [git cherry-pick](https://git-scm.com/docs/git-cherry-pick): `-x`는 "(cherry picked from commit …)" 줄을 붙임. 문서는 "This is done only for cherry picks without conflicts."라고 씁니다. git 2.54에서는 충돌을 풀고 `--continue`한 커밋에도 이 줄이 붙었습니다(2026-12-09, 로컬 실행). 그래서 줄을 직접 쓰기 전에 메시지를 확인합니다. 직접 쓰면 줄이 두 번 들어갈 수 있습니다.
 - push는 대상 브랜치를 이름으로 씁니다. `git push -u origin HEAD`를 `main`에서 실행하면 `main`에 push합니다. 플레이북의 deny 규칙은 이 형식을 막지 못합니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(pre-push hook이나 최소 ruleset, D5-13)가 막습니다.
 - [git log](https://git-scm.com/docs/git-log), [git tag](https://git-scm.com/docs/git-tag): `--contains` "Only list tags which contain <commit>"
@@ -365,7 +425,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 ## 13. 프로젝트가 정할 설정
 
-코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 아래는 출시 방식에 따라 달라지는 설정입니다. 플레이북의 템플릿과 `setup-code-review-layers` 스킬은 넣지 않습니다. 프로젝트가 정해서 넣습니다. 3절에서 Release from trunk를 고르면 1, 2, 4번은 필요 없습니다.
+코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-pr.sh`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
 
 **1. 출시 브랜치와 태그 보호**
 - 플레이북의 deny 규칙은 Claude가 default branch로 push하는 것만 막습니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(D5-13)도 default branch만 막습니다. 출시 브랜치에 PR로만 넣으려면(4절, 9절) 프로젝트의 `.claude/settings.json`의 `permissions.deny`에 규칙을 더합니다. 아래는 `release/x.y` 형식의 예입니다. Claude Code 2.1.340에서 이 규칙이 `git push --tags`, `--follow-tags`, `origin release/1.5`, `origin +release/1.5`, `HEAD:release/1.5`를 막고 작업 브랜치의 push를 막지 않는 것을 확인했습니다(2026-12-10, 로컬 실행).
@@ -381,18 +441,23 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
   ```
 
   태그 이름(예: `v1.5.0`)을 직접 쓰는 push는 형식이 프로젝트마다 다릅니다. 태그 형식에 맞는 규칙을 더합니다.
-- 사람과 다른 도구의 push는 deny 규칙이 막지 못합니다. ruleset을 쓸 수 있는 저장소는 `refs/heads/release/*`와 태그에 ruleset을 둡니다. 플레이북의 ruleset JSON(`templates/reference/`)은 default branch만 대상입니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
+- 사람의 push도 막으려면 pre-push hook(`.githooks/pre-push`)의 `RELEASE_BRANCHES`에 패턴을 넣습니다. 예: `RELEASE_BRANCHES='release/*'`. 이미 있는 출시 브랜치에 커밋을 더하거나 바꾸는 push를 막습니다. 브랜치를 새로 자르는 push와 지우는 push는 막지 않습니다(4절). `scripts/push-guard-test.sh`가 이 경우를 확인합니다. `git push --no-verify`와 `core.hooksPath`를 설정하지 않은 clone은 막지 못합니다(플레이북 5.6). 스킬의 preflight는 출시 브랜치가 있는데 이 값이 비어 있으면 알립니다.
+- 다른 도구의 push와 `--no-verify`는 deny 규칙과 hook이 막지 못합니다. ruleset을 쓸 수 있는 저장소는 `refs/heads/release/*`와 태그에 ruleset을 둡니다. 플레이북의 ruleset JSON(`templates/reference/`)은 default branch만 대상입니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
 
 **2. cherry-pick PR을 Claude가 만들 때**
 
-`pr-work` skill(`templates/skills/pr-work.md`)의 `gh pr create`에는 `--base`가 없습니다. 그래서 PR이 default branch로 열립니다. "push 전 절차"도 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
+`pr-work` skill(`templates/skills/pr-work.md`)의 `gh pr create`에는 `--base`가 없습니다. 그래서 PR이 default branch로 열립니다. "push 전 절차"도 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
+
+두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다.
 
 ```markdown
 ## cherry-pick PR
 
-- 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `gh pr create --base release/<x.y>`로 연다.
-- 이 브랜치에서는 push 전 절차의 `/simplify`를 실행하지 않는다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
-- 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행한다. 대상을 쓰지 않으면 trunk와 비교해서 관계없는 변경까지 본다.
+- 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
+- push 전에 `scripts/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
+- 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
+- verify가 통과한 cherry-pick PR의 merge 확인은 `scripts/merge-gate.sh <번호> --cherry-pick`으로 한다. `scripts/merge-pr.sh`가 verify를 다시 실행한다.
+- `cp: rc`와 `cp: live` 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 어느 라벨인지 모르면 사용자에게 묻는다.
 - 출시 브랜치와 태그에 push하지 않는다.
 ```
 
@@ -404,32 +469,47 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - **리뷰 workflow가 default branch와 다름 (추정, 실행하지 않음):** PR의 workflow는 PR의 merge commit에 든 파일로 실행됩니다. 출시 브랜치로 가는 PR의 merge commit에는 출시 브랜치의 workflow가 들어갑니다. 출시 브랜치를 자른 뒤 trunk에서 리뷰 workflow를 고치면 두 파일이 달라집니다. 출시 브랜치는 trunk로 merge하지 않아서 다시 같아지지 않습니다. Action은 workflow 파일이 default branch의 것과 같아야 토큰을 받습니다(플레이북 3.1의 예외 "default branch의 workflow를 고친 직후의 열린 PR"). 그러면 리뷰가 실패하고 merge gate가 막습니다. 방법은 두 가지입니다. workflow를 고친 trunk의 커밋을 출시 브랜치에도 cherry-pick합니다. 또는 그 PR을 `scripts/merge-pr.sh <번호> --reviewed-by-me "<이유>"`로 merge합니다(플레이북 5.3).
 - **`ci.yml`이 없는 출시 브랜치:** 플레이북을 설정하기 전에 자른 출시 브랜치에는 `ci.yml`도 `scripts/merge-pr.sh`도 없습니다. `.githooks/`도 없어서 그 브랜치의 checkout에서는 pre-push hook과 commit gate가 실행되지 않습니다(로컬 실행으로 확인, git 2.54, 2026-12-10). 필수 CI가 실행되지 않아서 merge gate가 막습니다. `--reviewed-by-me`도 필수 CI를 요구합니다(`scripts/merge-pr.sh`가 `merge-gate.sh --no-ai-review`를 부름). 설정 커밋을 출시 브랜치에 cherry-pick하는 PR을 먼저 넣습니다. 그 PR의 merge commit에는 `ci.yml`이 있어서 CI가 실행될 것으로 봅니다(추정, 실행하지 않음).
 
+**5. cherry-pick PR의 merge**
+- `scripts/merge-pr.sh <번호>`는 base가 default branch가 아니면 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 아래를 채우면 cherry-pick PR로 판정합니다.
+  - `(cherry picked from commit <SHA>)` 줄이 있습니다.
+  - 그 SHA가 default branch에 있습니다.
+  - 원본 커밋과 `git patch-id --stable`이 같습니다. 충돌을 풀었거나 손으로 고친 커밋은 값이 다릅니다.
+  - merge 커밋이 아닙니다.
+- cherry-pick PR이면 AI 리뷰의 check, 위험 등급, 봇이 연 리뷰 스레드를 보지 않습니다(`merge-gate.sh --cherry-pick`). CI와 사람이 연 스레드는 봅니다. 확인 질문은 "이 수정을 이번 출시에 넣는 것이 맞는가"입니다. 조건을 채우지 못하면 일반 PR과 같은 조건으로 판정합니다.
+- 이유: 실제 프로젝트에서 변경이 같은 cherry-pick PR에 AI 리뷰가 스레드 5개를 열었습니다. 4개는 원래 PR에서 이미 답한 지적이었습니다. 열린 스레드 때문에 merge gate가 막았습니다(2026-12-18). Rust는 backport에서 크게 바꾸지 않았으면 작성자가 스스로 승인하게 합니다. Kubernetes는 원래 PR과 `.patch`를 비교해서 리뷰하라고 권합니다(9절의 근거).
+- `cherry-pick.sh`와 `merge-gate.sh`는 default branch의 파일을 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다. default branch에 `cherry-pick.sh`가 없으면 이 판정을 하지 않습니다.
+- 하지 않은 것: AI 리뷰 workflow는 cherry-pick PR에서도 실행되고 스레드를 엽니다. 실행을 막지 않았습니다. 출시 브랜치로 가는 PR은 출시 브랜치의 workflow 파일로 실행되어서(4번), 고쳐도 이미 자른 브랜치에는 적용되지 않습니다. Merge Gate workflow는 `--cherry-pick` 없이 판정해서 `merge:blocked`를 붙입니다. `scripts/merge-pr.sh`가 다시 판정하고 라벨을 맞춥니다.
+- `--reviewed-by-me`를 주면 이 판정을 하지 않습니다.
+
 ## 14. 결정
 
 | 항목 | 값 | 정한 쪽 |
 |---|---|---|
 | trunk에 넣는 방법 (2절) | 짧은 feature 브랜치 + PR | 플레이북 (계층 2–5가 PR에서 실행) |
 | 출시 방법 (3절) | `<Release from trunk / Branch for release>` | 미정 |
-| 출시 브랜치 이름 (4절) | `release/x.y` 또는 `release/x.y.z` | 사용자 결정 |
+| 출시 브랜치 이름 (4절) | `release/x.y`(hotfix는 같은 브랜치) 또는 `release/x.y.z`(hotfix는 출시 태그에서 자름). 두 형식을 모두 다룸 | 사용자 결정 |
 | merge 방식 (5절) | squash | 사용자 결정 |
-| GitHub 저장소의 PR 설정 (5절) | squash merge만 허용, 기본 메시지는 `Pull request title and commit details` | 사용자 결정 |
+| GitHub 저장소의 PR 설정 (5절) | squash merge만 허용, 기본 메시지는 `Pull request title and commit details`. 출시 브랜치를 쓰면 필수 | 사용자 결정 |
 | PR 제목 형식 (6절) | `<형식>` | 미정 |
 | PR 제목의 버전 (6절) | 쓰지 않음 | 사용자 결정 |
-| 넣을 출시의 표시 (6절) | 역할 라벨 두 개(`cp: rc`, `cp: live`). cherry-pick PR을 merge하면 원래 PR의 라벨을 지움 | 사용자 결정 |
+| 넣을 출시의 표시 (6절) | 출시 종류 라벨 두 개(`cp: rc` 다음 정규 출시, `cp: live` hotfix). 후보 표시만 하고 지우지 않음. 넣었는지는 `scripts/cherry-pick.sh`가 계산 | 사용자 결정 (2026-12-18) |
 | feature flag (7절) | 쓰지 않음 | 사용자 결정 |
 | flag 삭제 기한 (7절, flag를 쓸 때) | `<기간>` | 미정 |
 | 채널과 태그, 빌드 번호 (8절) | 내부·베타·스토어, RC 태그, 승인 후 정식 태그, CI 전역 빌드 번호 | 사용자 결정 (그림) |
 | `main` 내부 빌드의 버전 (8절) | `<규칙>` | 미정 |
 | hotfix의 베타·QA (8절) | 생략 | 사용자 결정 |
-| cherry-pick을 넣는 방법 (9절) | 출시 브랜치를 대상으로 한 PR | 사용자 결정 |
+| cherry-pick을 넣는 방법 (9절) | 출시 브랜치를 대상으로 한 PR. 변경이 같으면 AI 리뷰를 다시 요구하지 않음(13절 5번) | 사용자 결정 (2026-12-18) |
 | `main`이 깨졌을 때의 revert PR (10절) | AI 리뷰를 기다린다 | 사용자 결정 |
-| 출시 브랜치와 태그 보호 (13절) | `<deny 규칙 / ruleset / 둘 다 / 안 함>` | 미정 |
+| 출시 브랜치와 태그 보호 (13절) | `<deny 규칙 / pre-push hook의 RELEASE_BRANCHES / ruleset / 조합 / 안 함>` | 미정 |
 | cherry-pick PR을 만드는 쪽 (13절) | `<사람 / Claude>` | 미정 |
 | merge 뒤 trunk의 CI (13절) | `<쓴다 / 쓰지 않는다>` | 미정 |
 
 ## 15. 확인하지 못한 것
 
-- 이 규칙을 실제 프로젝트에 적용해서 실행하지 않았습니다.
+- 두 프로젝트가 6절의 라벨을 적용했습니다(2026-12-18). 9절의 출시 흐름 전체는 실제 출시에서 실행하지 않았습니다.
+- `scripts/cherry-pick.sh`의 `filter`와 `verify`는 `scripts/cherry-pick-test.sh`가 임시 저장소에서 확인합니다. GitHub의 squash merge는 `git merge --squash`로 흉내 냈습니다. `pending`과 `verify`는 실제 저장소 하나에서 읽기만 해서 확인했습니다(2026-12-18). `pending`은 아직 넣지 않은 PR 하나를 찾았고, `verify`는 그 PR의 cherry-pick PR을 통과시켰습니다.
+- `scripts/merge-pr.sh`의 cherry-pick 판정으로 GitHub에서 merge한 적은 없습니다. 봇이 연 스레드의 `author.__typename`이 `Bot`인 것은 GitHub GraphQL로 확인했습니다.
+- cherry-pick PR을 GitHub에서 squash merge한 커밋에 `(cherry picked from commit …)` 줄이 남는지는 확인하지 않았습니다. `main`으로 가는 PR에서, 기본 메시지가 `Pull request title and commit details`이면 squash 커밋의 본문에 커밋 메시지가 들어가는 것은 확인했습니다.
 - `scripts/merge-pr.sh`는 `gh pr merge`로 merge합니다. gh는 `--subject`가 없으면 제목을 보내지 않습니다. 그때 API merge는 저장소의 기본 메시지 설정(5절)을 따릅니다([GitHub changelog](https://github.blog/changelog/2022-08-23-new-options-for-controlling-the-default-commit-message-when-merging-a-pull-request/)). 실행하지 않았습니다. 처음 merge한 뒤 `git log -1 origin/main`으로 확인하세요. 다르면 `scripts/merge-pr.sh <번호> --squash --delete-branch --subject "<PR 제목> (#<번호>)"`를 씁니다.
 - 출시 브랜치를 대상으로 한 PR은 GitHub에서 실행하지 않았습니다. base가 default branch가 아닌 다른 PR에서는 CI와 리뷰가 실행됐습니다(플레이북 2.1). workflow 파일과 스크립트를 읽어서 확인했습니다. 네 workflow에는 브랜치 필터가 없어서 이 PR에서도 실행됩니다. `ci`, `risk` job, 보안 리뷰는 base 브랜치(`github.base_ref`)와 비교합니다. `.github/risk-paths`도 base 브랜치의 것을 읽습니다. `review` job은 default branch의 `REVIEW.md`를 읽습니다. `merge-gate.yml`은 default branch의 스크립트로 판정합니다. 13절의 4번은 추정입니다.
 - `flutter build`의 옵션은 문서로만 확인했습니다.

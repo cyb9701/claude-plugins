@@ -1,5 +1,6 @@
 #!/bin/bash
 # push-guard-test.sh: .githooks/pre-push 가 default branch 로 가는 push 만 막는지 확인한다.
+#   RELEASE_BRANCHES 를 정했을 때 출시 브랜치에 커밋을 더하는 push 를 막는지도 확인한다.
 #
 # 사용법:
 #   scripts/push-guard-test.sh
@@ -38,7 +39,9 @@ echo 0 >f.txt && git add f.txt && git commit -q -m init
 git push -q --no-verify -u origin main
 git remote set-head origin main >/dev/null
 
-remote_main() { git --git-dir="$T/remote.git" rev-parse -q --verify refs/heads/main || echo 없음; }
+# try 가 보는 원격 브랜치. 출시 브랜치를 확인할 때만 바꾼다.
+REF=main
+remote_main() { git --git-dir="$T/remote.git" rev-parse -q --verify "refs/heads/$REF" || echo 없음; }
 change() { echo "$RANDOM$RANDOM" >>f.txt && git commit -q -am "change"; }
 # try <설명> <기대: 막음|통과> <명령...>: 종료 코드와 원격 main 의 변화로 판정한다.
 # 보낼 commit 이 없으면 git 은 hook 을 부르지 않는다. 그래서 막음을 기대하는 경우 앞에는 change 로 새 commit 을 만든다.
@@ -101,6 +104,42 @@ git remote set-head origin main >/dev/null
 # 지금 원격 main 은 feat 의 앞선 commit 이다(develop 경우). 그래서 feat 에서 fast-forward 로 보낸다.
 change
 try "git push --no-verify origin HEAD:main 은 막지 못한다 (deny 규칙이 Claude 를 막는다)" 통과 git push --no-verify origin HEAD:main
+
+# 출시 브랜치 (RELEASE_BRANCHES). 템플릿의 기본값은 빈 값이다.
+git switch -q -c release/1.5
+git push -q --no-verify origin release/1.5
+REF=release/1.5
+change
+try "RELEASE_BRANCHES 가 비어 있으면 출시 브랜치로의 push 를 막지 않는다" 통과 git push origin release/1.5
+sed -i.bak "s#^RELEASE_BRANCHES=''#RELEASE_BRANCHES='release/* hotfix/*'#" .githooks/pre-push
+ok "테스트용 hook 에 RELEASE_BRANCHES 를 넣었다" "$(grep -c "^RELEASE_BRANCHES='release/\* hotfix/\*'" .githooks/pre-push)" "1"
+change
+try "출시 브랜치에 커밋을 더하는 push 를 막는다" 막음 git push origin release/1.5
+git branch -q -u origin/release/1.5
+msg=$(git push 2>&1); code=$?
+ok "대상 없는 git push 도 hook 이 막는다 (upstream 이 origin/release/1.5)" "$code/$(printf '%s' "$msg" | grep -c '출시 브랜치')" "1/1"
+try "force push 도 막는다" 막음 git push origin +release/1.5
+try "다른 브랜치에서 HEAD:refs/heads/release/1.5 로 보내도 막는다" 막음 git push origin HEAD:refs/heads/release/1.5
+REF=release/1.6
+try "출시 브랜치를 새로 자르는 push 는 막지 않는다" 통과 git push origin HEAD:refs/heads/release/1.6
+git --git-dir="$T/remote.git" update-ref refs/heads/release/1.5.1 "$(git rev-parse HEAD~1)"
+REF=release/1.5.1
+try "release/x.y.z 형식에도 맞는다" 막음 git push origin HEAD:release/1.5.1
+REF=hotfix/2
+git --git-dir="$T/remote.git" update-ref refs/heads/hotfix/2 "$(git rev-parse HEAD~1)"
+try "공백으로 나눈 두 번째 패턴에도 맞는다" 막음 git push origin HEAD:hotfix/2
+mkdir -p release && echo x >release/note.txt
+REF=release/1.5
+try "패턴과 이름이 맞는 폴더가 있어도 패턴으로 비교한다" 막음 git push origin HEAD:release/1.5
+rm -rf release
+git switch -q -c fix/1.5-crash
+change
+REF=fix/1.5-crash
+try "cherry-pick 브랜치(fix/1.5-...)의 push 는 막지 않는다" 통과 git push -u origin fix/1.5-crash
+REF=release/1.6
+git push -q --no-verify origin HEAD:release/1.6
+try "출시 브랜치를 지우는 push 는 막지 않는다 (4절의 삭제)" 통과 git push origin :release/1.6
+cp .githooks/pre-push.bak .githooks/pre-push && rm -f .githooks/pre-push.bak
 
 echo "결과: PASS $PASS, FAIL $FAIL"
 [ "$FAIL" -eq 0 ]

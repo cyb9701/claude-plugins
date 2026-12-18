@@ -19,7 +19,8 @@
 #   `git push --no-verify`. Claude 의 이 명령은 deny 규칙이 막지만 `git -C <경로> push --no-verify` 같은 형식은 놓친다.
 #   core.hooksPath 를 설정하지 않은 clone, .githooks/ 가 없는 옛 브랜치, /ship 과 /steward 의 watch 중의 push.
 #   GitHub API 로 하는 쓰기(`gh api` 의 git/refs, contents, merges). git push 를 거치지 않는다.
-#   origin 이 아닌 이름의 원격. `git push heroku main` 같은 배포를 막지 않기 위해서다(그 원격의 HEAD 를 설정했으면 막는다).
+#   origin 이 아닌 이름의 원격으로 default branch 를 push 하는 것. `git push heroku main` 같은 배포를 막지 않기 위해서다(그 원격의 HEAD 를 설정했으면 막는다).
+#   RELEASE_BRANCHES 의 검사는 원격 이름을 보지 않는다. 출시 브랜치를 배포용 원격으로 push 하는 프로젝트는 이 hook 을 고친다.
 #
 # Git LFS 를 쓰는 저장소: 맨 끝에 아래 줄을 더한다. 표준 입력은 INPUT 에 담아 두었다(1.6 의 예외).
 #   printf '%s\n' "$INPUT" | git lfs pre-push "$@"

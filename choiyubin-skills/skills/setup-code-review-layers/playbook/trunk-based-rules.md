@@ -455,9 +455,9 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 - 이 절은 출시 브랜치로 가는 브랜치에서 이 파일의 다른 규칙보다 먼저 적용한다. 브랜치를 만드는 규칙과 "push 전 절차"가 해당한다.
 - 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `origin/release/<x.y>`에서 만들고, `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
-- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. `git show origin/<default branch>:scripts/cherry-pick.sh > <임시 폴더>/cherry-pick.sh`를 실행하고, `sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
+- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. `git fetch -q origin`과 `git show origin/<default branch>:scripts/cherry-pick.sh > <임시 폴더>/cherry-pick.sh`를 실행하고, `sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
 - 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
-- merge 확인은 `pr-work` skill대로 `scripts/merge-gate.sh <번호> --cherry-pick`으로 한다. 스크립트가 verify를 직접 실행한다.
+- merge 확인은 `pr-work` skill대로 `<default branch>`의 `scripts/merge-gate.sh`에 `--cherry-pick`을 붙여 실행한다. 스크립트가 verify를 직접 실행한다.
 - 원격에 출시 브랜치(`release/*`)가 생긴 뒤부터 `cp: rc`와 `cp: live` 라벨을 쓴다. 그 전에는 붙이지 않고 묻지 않는다.
 - 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 어느 라벨인지 모르면 사용자에게 묻는다.
 - 출시 브랜치와 태그에 push하지 않는다.
@@ -485,6 +485,10 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - `cherry-pick.sh`와 `merge-gate.sh`는 default branch의 파일을 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다. default branch에 `cherry-pick.sh`가 없으면 이 판정을 하지 않습니다.
 - 하지 않은 것: AI 리뷰 workflow는 cherry-pick PR에서도 실행되고 스레드를 엽니다. 실행을 막지 않았습니다. 출시 브랜치로 가는 PR은 출시 브랜치의 workflow 파일로 실행되어서(4번), 고쳐도 이미 자른 브랜치에는 적용되지 않습니다. Merge Gate workflow는 `--cherry-pick` 없이 판정해서 `merge:blocked`를 붙입니다. `scripts/merge-pr.sh`가 다시 판정하고 라벨을 맞춥니다.
 - `--reviewed-by-me`를 주면 이 판정을 하지 않습니다.
+- 알려진 한계(실제 프로젝트의 리뷰가 찾았고, 고치지 않았습니다. 2026-12-18):
+  - verify는 원본이 default branch에 있는지만 봅니다. rebase나 merge commit으로 merge한 PR의 중간 커밋도 원본이 됩니다. 5절은 squash merge만 쓰라고 합니다.
+  - `pending`은 default branch에서 되돌린 PR도 출력합니다. 그 PR을 cherry-pick하면 verify가 막습니다.
+  - `pending`과 `filter`는 출시 브랜치에 `(cherry picked from commit <SHA>)` 줄이 있으면 들어간 것으로 봅니다. 같은 PR 안에서 cherry-pick한 뒤 되돌린 경우는 들어간 것으로 잘못 봅니다.
 - 1.7.3까지는 `scripts/merge-pr.sh`가 verify하고, `merge-gate.sh --cherry-pick`은 옵션을 확인 없이 믿었습니다. 그래서 Claude가 이 옵션으로 확인하면 cherry-pick이 아닌 PR도 `ready`가 될 수 있었고, `pr-work`는 이 옵션을 쓰지 않아서 cherry-pick PR을 항상 `blocked`로 보고했습니다. 실제 프로젝트의 리뷰가 찾았습니다(2026-12-18). 1.7.4부터 `merge-gate.sh`가 직접 verify합니다. `merge-pr.sh`는 default branch의 `merge-gate.sh`가 직접 verify하는 파일일 때만 이 옵션을 줍니다.
 
 ## 14. 결정

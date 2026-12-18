@@ -67,17 +67,17 @@ PR 본문은 이 대화를 모르는 새 서브에이전트가 쓴다. 코드를
 - 열린 지적이 `Nit`뿐이면 고치지 않고 닫자고 먼저 제안한다. 지적마다 내용과 닫는 이유를 한 번에 보여 주고 승인받는다. 고쳐서 push하면 새 리뷰가 고친 줄에 새 `Nit`을 단다. 그러면 commit과 리뷰가 하나씩 늘어난다. 사용자가 고르는 `Nit`만 고친다.
 - 리뷰 스레드를 닫아도 `merge:*` 라벨은 바뀌지 않는다. GitHub Actions에는 스레드를 닫을 때 시작하는 이벤트가 없다. 그래서 스레드를 닫은 뒤에는 Merge Gate workflow를 실행해서 라벨을 맞춘다. 사용자가 merge 명령을 받기 전에 라벨이 `merge:ready`여야 한다.
   - 라벨 맞추기: `gh workflow run merge-gate.yml -f pr=<번호>`를 실행한다. 출력은 실행의 URL이다. URL의 마지막 숫자가 실행 번호다. `gh run watch <실행 번호> --exit-status`로 실행이 끝나기를 기다린다. 그다음 `gh pr view <번호> --json labels --jq '[.labels[].name] | join(",")'`의 출력에 `merge:ready`가 있는지 확인한다.
-  - 열린 스레드 가운데 마지막 것을 직접 닫았으면 바로 "라벨 맞추기"를 한다. 라벨과 `scripts/merge-gate.sh <번호>`의 결과를 보고한다.
+  - 열린 스레드 가운데 마지막 것을 직접 닫았으면 바로 "라벨 맞추기"를 한다. cherry-pick PR이면 하지 않는다(아래). 라벨과 `scripts/merge-gate.sh <번호>`의 결과를 보고한다.
   - cherry-pick PR(base가 default branch가 아닌 PR)에서는 이 절의 `scripts/merge-gate.sh <번호>`를 default branch의 파일로 실행하고 `--cherry-pick`을 붙인다. 작업 폴더의 파일은 출시 브랜치의 옛 파일이거나 없을 수 있기 때문이다.
     1. `git fetch -q origin <default branch>`를 실행한다.
-    2. `git show origin/<default branch>:scripts/merge-gate.sh > <임시 폴더>/merge-gate.sh`를 실행한다.
+    2. `git show FETCH_HEAD:scripts/merge-gate.sh > <임시 폴더>/merge-gate.sh`를 실행한다. `origin/<default branch>`를 쓰지 않는다. `--single-branch` clone이나 이름이 같은 ref가 있으면 옛 파일을 읽는다. `scripts/merge-pr.sh`도 `FETCH_HEAD`를 쓴다.
     3. `sh <임시 폴더>/merge-gate.sh <번호> --cherry-pick`을 실행한다. 스크립트가 cherry-pick PR인지 직접 확인하고, 확인하지 못하면 일반 PR과 같은 조건으로 판정한다.
     - Merge Gate workflow는 이 옵션을 쓰지 않아서, 그 PR의 라벨은 `merge:blocked`로 남는다. 그래서 "라벨 맞추기"를 하지 않는다. 라벨이 `merge:blocked`여도 `scripts/merge-pr.sh`가 다시 판정한다고 알린다.
   - merge 요청을 받았을 때: 사용자가 스레드를 직접 닫고 "전부 닫았어"나 "머지하자"처럼 말하면 아래 순서대로 한다.
     1. `scripts/merge-gate.sh <번호>`를 실행한다. cherry-pick PR이면 위의 방법으로 실행한다.
     2. 출력이 `result: ready`가 아니면 merge 명령을 알려 주지 않는다. 막은 이유를 그대로 보고하고 멈춘다.
     3. `result: ready`이면 "라벨 맞추기"를 한다. cherry-pick PR이면 하지 않는다.
-    4. 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하라고 알린다.
+    4. 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하라고 알린다. cherry-pick PR이면 "default branch를 checkout한 폴더에서 `git pull`을 실행한 뒤"를 함께 쓴다. 출시 브랜치나 옛 작업 브랜치의 폴더에서는 옛 `merge-pr.sh`가 실행된다.
   - workflow 실행이 성공으로 끝난 것을 확인하지 못했거나(예: 취소, 실패, URL 없음) 라벨이 `merge:ready`로 바뀌지 않았을 때: `scripts/merge-gate.sh <번호>`를 다시 실행한다. 기다리는 동안 새 commit이 왔을 수 있기 때문이다. 라벨을 직접 바꾸지 않는다.
     - `result: ready`이면 라벨이 아직 `merge:blocked`일 수 있다는 것과, `scripts/merge-pr.sh`가 조건을 다시 판정한다는 것을 알린다. merge 요청을 받았으면 4번을 그대로 한다.
     - `result: ready`가 아니면 merge 명령을 알려 주지 않는다. 막은 이유를 그대로 보고한다.

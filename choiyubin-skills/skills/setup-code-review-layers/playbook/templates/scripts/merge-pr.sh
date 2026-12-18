@@ -87,8 +87,9 @@ if ! git show "$def_sha:scripts/merge-gate.sh" > "$gate" 2>/dev/null; then
 fi
 
 # 판정한 commit 과 merge 하는 commit 이 같아야 한다. 기다리는 동안 새 commit 이 오면 merge 를 거부하게 한다.
-head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || exit 1
-base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || exit 1
+pr_refs=$(gh pr view "$pr" --json headRefOid,baseRefName --jq '"\(.headRefOid) \(.baseRefName)"') || exit 1
+head=${pr_refs%% *}
+base=${pr_refs#* }
 
 # 출시 브랜치로 가는 PR 은 cherry-pick PR 인지 merge-gate.sh 가 확인한다. 확인하지 못하면 일반 PR 과 같은 조건으로 판정한다.
 # 1.7.3 까지의 merge-gate.sh 는 --cherry-pick 을 확인 없이 믿었다. default branch 에 그 파일이 남아 있으면 옵션을 주지 않는다.
@@ -139,6 +140,13 @@ if [ "$status" -ne 0 ]; then
 fi
 
 tier=$(printf '%s\n' "$out" | awk '$1 == "risk:" { print $2 }')
+# 판정한 base 가 처음 읽은 base 와 같아야 한다. 기다리는 동안 base 를 바꿨다가 되돌리면 다른 base 로 판정한 결과로 merge 하게 된다.
+# 1.7.6 까지의 merge-gate.sh 는 이 줄을 출력하지 않는다. 그때는 아래의 마지막 확인만 한다.
+gate_base=$(printf '%s\n' "$out" | awk '$1 == "base:" { print $2 }')
+if [ -n "$gate_base" ] && [ "$gate_base" != "$base" ]; then
+  echo "merge 하지 않음: 판정한 base($gate_base)가 처음 읽은 base($base)와 다릅니다. 다시 실행하세요." >&2
+  exit 1
+fi
 # AI 리뷰를 받지 않은 변경은 가장 엄격하게 다룬다.
 [ -z "$reason" ] || tier=high
 
@@ -177,7 +185,11 @@ esac
 
 # 판정은 base 에 따라 다르다(cherry-pick PR 은 AI 리뷰를 보지 않는다). --match-head-commit 은 head 만 확인한다.
 # 확인을 받는 동안 base 가 바뀌었으면 merge 하지 않는다. 예: 출시 브랜치로 판정한 PR 의 base 를 default branch 로 바꿈.
-now_base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || exit 1
+# 다시 읽은 뒤 gh pr merge 까지의 틈은 남는다. gh pr merge 에는 base 를 고정하는 옵션이 없다.
+now_base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || {
+  echo "merge 하지 않음: PR 의 base 를 다시 읽지 못했습니다. 다시 실행하세요." >&2
+  exit 1
+}
 if [ "$now_base" != "$base" ]; then
   echo "merge 하지 않음: 판정하는 동안 PR 의 base 가 $base 에서 $now_base 로 바뀌었습니다. 다시 실행하세요." >&2
   exit 1

@@ -20,7 +20,6 @@
 #   core.hooksPath 를 설정하지 않은 clone, .githooks/ 가 없는 옛 브랜치, /ship 과 /steward 의 watch 중의 push.
 #   GitHub API 로 하는 쓰기(`gh api` 의 git/refs, contents, merges). git push 를 거치지 않는다.
 #   origin 이 아닌 이름의 원격으로 default branch 를 push 하는 것. `git push heroku main` 같은 배포를 막지 않기 위해서다(그 원격의 HEAD 를 설정했으면 막는다).
-#   RELEASE_BRANCHES 의 검사는 원격 이름을 보지 않는다. 출시 브랜치를 배포용 원격으로 push 하는 프로젝트는 이 hook 을 고친다.
 #
 # Git LFS 를 쓰는 저장소: 맨 끝에 아래 줄을 더한다. 표준 입력은 INPUT 에 담아 두었다(1.6 의 예외).
 #   printf '%s\n' "$INPUT" | git lfs pre-push "$@"
@@ -32,6 +31,7 @@ set -u
 # CI 와 리뷰를 거치지 않고, trunk 에 없어서 다음 출시 브랜치에서 빠진다. 실제 프로젝트에서 이 일이 있었다(2026-12-18).
 # 이미 있는 브랜치에 커밋을 더하거나 바꾸는 push 만 막는다. 브랜치를 새로 자르는 push 와 지우는 push 는 막지 않는다(4절).
 # 그래서 지운 뒤 같은 이름으로 다시 만드는 두 번의 push 는 막지 못한다. 실수를 막는 장치이고, 일부러 하는 push 는 ruleset 이 막는다(13절 1번).
+# 이 검사는 원격 이름을 보지 않는다. origin 이 아닌 원격으로 보내는 출시 브랜치도 막는다. 출시 브랜치를 배포용 원격으로 push 하는 프로젝트는 이 hook 을 고친다.
 # 주석의 "N절" 은 setup-code-review-layers 플레이북의 trunk-based-rules.md 기준이다. 프로젝트 문서의 절 번호와 다를 수 있다.
 RELEASE_BRANCHES=''
 
@@ -47,7 +47,7 @@ DEF=${HEAD_REF#"refs/remotes/$REMOTE/"}
 
 if [ -z "$DEF" ]; then
   # 여기서 exit 하지 않는다. 맨 끝에 더한 LFS 줄이 실행되지 않으면 LFS 객체가 원격에 올라가지 않는다.
-  echo "pre-push: $REMOTE/HEAD 가 없어서 default branch 를 알 수 없습니다. 확인하지 않고 push 합니다. 'git remote set-head $REMOTE -a' 를 실행하세요." >&2
+  echo "pre-push: $REMOTE/HEAD 가 없어서 default branch 를 알 수 없습니다. default branch 확인은 건너뜁니다(출시 브랜치 확인은 합니다). 'git remote set-head $REMOTE -a' 를 실행하세요." >&2
 fi
 # 패턴의 * 가 이 폴더의 파일 이름으로 바뀌지 않게 한다.
 set -f

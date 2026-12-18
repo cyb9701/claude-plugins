@@ -20,7 +20,7 @@
 #                   확인하지 못하면 일반 PR 과 같은 조건으로 판정한다. 부른 쪽(merge-pr.sh, Claude)을 믿지 않기 위해서다.
 #                   git 저장소 안에서 실행해야 한다. Merge Gate workflow 는 이 옵션을 쓰지 않는다.
 # 종료 코드: 0 merge 할 수 있음, 1 막음, 2 판정하지 못함, 3 check 가 아직 끝나지 않음, 64 사용법 오류
-# 출력의 마지막 두 줄은 "risk: <등급>" 과 "result: <ready|blocked|pending>" 이다. merge-pr.sh 가 읽는다.
+# 출력의 마지막 세 줄은 "base: <브랜치>", "risk: <등급>", "result: <ready|blocked|pending>" 이다. merge-pr.sh 가 읽는다.
 set -u
 
 # "<workflow 이름>/<check 이름>" 을 한 줄에 하나씩 쓴다. check 이름은 job 의 name 이고, name 이 없으면 job 의 키다.
@@ -72,6 +72,7 @@ EOF
 echo "PR #$pr (commit $(printf '%s' "$head" | cut -c1-7))"
 if [ "$state" != OPEN ]; then
   echo "  열려 있는 PR 이 아닙니다: $state"
+  echo "base: $base"
   echo "risk: none"
   echo "result: blocked"
   exit 1
@@ -243,6 +244,7 @@ if [ "$label" -eq 1 ]; then
   echo "  라벨: $want"
 fi
 
+echo "base: $base"
 echo "risk: $tier"
 echo "result: $result"
 case "$result" in

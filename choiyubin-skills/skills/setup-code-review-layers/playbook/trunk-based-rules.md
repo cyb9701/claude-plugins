@@ -455,7 +455,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 - 이 절은 출시 브랜치로 가는 브랜치에서 이 파일의 다른 규칙보다 먼저 적용한다. 브랜치를 만드는 규칙과 "push 전 절차"가 해당한다.
 - 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `origin/release/<x.y>`에서 만들고, `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
-- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. `git fetch -q origin`과 `git show origin/<default branch>:scripts/cherry-pick.sh > <임시 폴더>/cherry-pick.sh`를 실행하고, `sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD origin/<default branch>`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
+- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. `git fetch -q origin <default branch>`와 `git show FETCH_HEAD:scripts/cherry-pick.sh > <임시 폴더>/cherry-pick.sh`를 실행하고, `sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD FETCH_HEAD`를 실행한다. 통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
 - 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
 - merge 확인은 `pr-work` skill대로 `<default branch>`의 `scripts/merge-gate.sh`에 `--cherry-pick`을 붙여 실행한다. 스크립트가 verify를 직접 실행한다.
 - 원격에 출시 브랜치(`release/*`)가 생긴 뒤부터 `cp: rc`와 `cp: live` 라벨을 쓴다. 그 전에는 붙이지 않고 묻지 않는다.
@@ -485,7 +485,11 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - `cherry-pick.sh`와 `merge-gate.sh`는 default branch의 파일을 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다. default branch에 `cherry-pick.sh`가 없으면 이 판정을 하지 않습니다.
 - 하지 않은 것: AI 리뷰 workflow는 cherry-pick PR에서도 실행되고 스레드를 엽니다. 실행을 막지 않았습니다. 출시 브랜치로 가는 PR은 출시 브랜치의 workflow 파일로 실행되어서(4번), 고쳐도 이미 자른 브랜치에는 적용되지 않습니다. Merge Gate workflow는 `--cherry-pick` 없이 판정해서 `merge:blocked`를 붙입니다. `scripts/merge-pr.sh`가 다시 판정하고 라벨을 맞춥니다.
 - `--reviewed-by-me`를 주면 이 판정을 하지 않습니다.
-- 판정은 base에 따라 다릅니다. `scripts/merge-pr.sh`는 확인을 받은 뒤 `gh pr merge` 직전에 base를 다시 읽습니다. 처음과 다르면 merge하지 않습니다. `--match-head-commit`은 head만 확인하기 때문입니다(1.7.6, 실제 프로젝트의 리뷰가 찾음).
+- 판정은 base에 따라 다릅니다. `--match-head-commit`은 head만 확인합니다. 그래서 `scripts/merge-pr.sh`는 base를 두 번 비교합니다(1.7.6, 1.7.7, 실제 프로젝트의 리뷰가 찾음).
+  - `merge-gate.sh`가 출력한 `base:`가 처음 읽은 base와 같아야 합니다. 기다리는 동안 base를 바꿨다가 되돌린 경우를 찾습니다.
+  - 확인을 받은 뒤 `gh pr merge` 직전에 base를 다시 읽습니다.
+  - 이 확인은 틈을 줄이지만 없애지 못합니다. 다시 읽은 뒤 merge까지의 사이에 base를 바꾸면 막지 못합니다. `gh pr merge`에는 base를 고정하는 옵션이 없습니다.
+  - base를 바꾼 뒤 다시 실행해도 CI와 리뷰 workflow는 다시 실행되지 않습니다. base를 바꾸면 GitHub는 `pull_request`의 `edited` 이벤트를 보내는데, 템플릿의 workflow는 이 이벤트에서 실행하지 않습니다. 그래서 옛 base에서 받은 결과로 판정합니다. base를 바꿨으면 빈 commit을 push해서 다시 실행합니다(실제 프로젝트의 리뷰가 찾음, 고치지 않음).
 - 알려진 한계(실제 프로젝트의 리뷰가 찾았고, 고치지 않았습니다. 2026-12-18):
   - verify는 원본이 default branch에 있는지만 봅니다. rebase나 merge commit으로 merge한 PR의 중간 커밋도 원본이 됩니다. 5절은 squash merge만 쓰라고 합니다.
   - `pending`은 default branch에서 되돌린 PR도 출력합니다. 그 PR을 cherry-pick하면 verify가 막습니다.

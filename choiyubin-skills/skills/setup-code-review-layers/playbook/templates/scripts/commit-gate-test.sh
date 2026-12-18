@@ -111,8 +111,12 @@ change
 CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "verified" 2>/dev/null
 ok "enforce 는 검증한 세션의 commit 을 통과시킨다" "$?/$(stamp)" "0/code-review, verify"
 change
+N=$(lines)
 CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "template" -m "Skipped-Verification: 템플릿만 바꿈" 2>/dev/null
-ok "검증한 세션이라도 이유가 있는 commit 은 none 으로 표시한다" "$?/$(stamp)/$(tail -n 1 "$LOG" | cut -f3)" "0/none/skipped-with-reason"
+ok "검증한 세션이라도 이유가 있는 commit 은 none 으로 표시한다" "$?/$(stamp)/$(($(lines) - N))/$(tail -n 1 "$LOG" | cut -f3)" "0/none/1/skipped-with-reason"
+change
+git commit -q -m "manual" -m "Skipped-Verification: 문서만 바꿈" -m "Verification: verify"
+ok "세션 밖의 commit 도 이유가 있으면 none 으로 바꾼다" "$(stamp)" "none"
 
 # 편집기로 쓰는 메시지
 HEAD_BEFORE=$(git rev-parse HEAD)

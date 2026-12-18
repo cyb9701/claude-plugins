@@ -76,7 +76,8 @@ gate=$(mktemp) || exit 1
 trap 'rm -f "$gate"' EXIT
 trap 'exit 130' INT TERM
 def=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name) || exit 1
-git fetch -q origin "$def" || { echo "merge 하지 않음: origin 에서 $def 를 가져오지 못했습니다." >&2; exit 1; }
+# refs/heads 로 쓴다. 원격에 이름이 같은 태그가 있으면 짧은 이름은 태그를 가져온다.
+git fetch -q origin "refs/heads/$def" || { echo "merge 하지 않음: origin 에서 $def 를 가져오지 못했습니다." >&2; exit 1; }
 def_sha=$(git rev-parse FETCH_HEAD) || exit 1
 if ! git show "$def_sha:scripts/merge-gate.sh" > "$gate" 2>/dev/null; then
   if [ -z "$reason" ]; then
@@ -139,12 +140,20 @@ if [ "$status" -ne 0 ]; then
   exit 1
 fi
 
-tier=$(printf '%s\n' "$out" | awk '$1 == "risk:" { print $2 }')
+# 줄 맨 앞에서만 찾는다. 판정 과정의 출력은 두 칸 들여쓴다.
+tier=$(printf '%s\n' "$out" | sed -n 's/^risk: //p')
 # 판정한 base 가 처음 읽은 base 와 같아야 한다. 기다리는 동안 base 를 바꿨다가 되돌리면 다른 base 로 판정한 결과로 merge 하게 된다.
 # 1.7.6 까지의 merge-gate.sh 는 이 줄을 출력하지 않는다. 그때는 아래의 마지막 확인만 한다.
-gate_base=$(printf '%s\n' "$out" | awk '$1 == "base:" { print $2 }')
+gate_base=$(printf '%s\n' "$out" | sed -n 's/^base: //p')
 if [ -n "$gate_base" ] && [ "$gate_base" != "$base" ]; then
   echo "merge 하지 않음: 판정한 base($gate_base)가 처음 읽은 base($base)와 다릅니다. 다시 실행하세요." >&2
+  exit 1
+fi
+# head 도 같다. 기다리는 동안 force-push 로 바꿨다가 되돌리면, 마지막 판정은 다른 commit 을 본 것이다.
+# --match-head-commit 은 merge 하는 순간의 head 만 확인한다. 1.7.8 까지의 merge-gate.sh 는 이 줄을 출력하지 않는다.
+gate_head=$(printf '%s\n' "$out" | sed -n 's/^head: //p')
+if [ -n "$gate_head" ] && [ "$gate_head" != "$head" ]; then
+  echo "merge 하지 않음: 판정한 commit($(printf '%s' "$gate_head" | cut -c1-7))이 처음 읽은 commit($(printf '%s' "$head" | cut -c1-7))과 다릅니다. 다시 실행하세요." >&2
   exit 1
 fi
 # AI 리뷰를 받지 않은 변경은 가장 엄격하게 다룬다.
@@ -183,9 +192,17 @@ case "$tier" in
     ;;
 esac
 
+# 조건 밖의 merge 는 기록을 남긴다. 나중에 왜 AI 리뷰 없이 merge 했는지 알 수 있어야 한다.
+if [ -n "$reason" ]; then
+  gh pr comment "$pr" --body "<!-- merge-override -->
+AI 리뷰 없이 사람의 리뷰로 merge 합니다. commit $(printf '%s' "$head" | cut -c1-7).
+
+이유: $reason" > /dev/null || exit 1
+fi
+
 # 판정은 base 에 따라 다르다(cherry-pick PR 은 AI 리뷰를 보지 않는다). --match-head-commit 은 head 만 확인한다.
 # 확인을 받는 동안 base 가 바뀌었으면 merge 하지 않는다. 예: 출시 브랜치로 판정한 PR 의 base 를 default branch 로 바꿈.
-# 다시 읽은 뒤 gh pr merge 까지의 틈은 남는다. gh pr merge 에는 base 를 고정하는 옵션이 없다.
+# 다시 읽은 뒤 gh pr merge 까지의 틈은 남는다. 그래서 이 확인을 merge 바로 앞에 둔다. gh pr merge 에는 base 를 고정하는 옵션이 없다.
 now_base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || {
   echo "merge 하지 않음: PR 의 base 를 다시 읽지 못했습니다. 다시 실행하세요." >&2
   exit 1
@@ -193,14 +210,6 @@ now_base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || {
 if [ "$now_base" != "$base" ]; then
   echo "merge 하지 않음: 판정하는 동안 PR 의 base 가 $base 에서 $now_base 로 바뀌었습니다. 다시 실행하세요." >&2
   exit 1
-fi
-
-# 조건 밖의 merge 는 기록을 남긴다. 나중에 왜 AI 리뷰 없이 merge 했는지 알 수 있어야 한다.
-if [ -n "$reason" ]; then
-  gh pr comment "$pr" --body "<!-- merge-override -->
-AI 리뷰 없이 사람의 리뷰로 merge 합니다. commit $(printf '%s' "$head" | cut -c1-7).
-
-이유: $reason" > /dev/null || exit 1
 fi
 
 gh pr merge "$pr" --match-head-commit "$head" "$@"

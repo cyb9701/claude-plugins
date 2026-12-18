@@ -110,10 +110,12 @@ fi
 
 # 메시지 전체에서 찾는다. git interpret-trailers --parse 는 마지막 문단만 본다.
 # Claude Code 는 Co-Authored-By 를 별도 문단으로 맨 끝에 붙인다. 그래서 --parse 로는 그 앞 문단에 쓴 이유를 읽지 못한다.
+# 줄 맨 앞에 쓴 것만 읽는다. 본문에서 이 줄을 줄 맨 앞에 그대로 인용하면 이유로 읽는다(알려진 한계).
 REASON=$(printf '%s\n' "$CLEAN" | sed -n 's/^Skipped-Verification:[[:space:]]*//p' | head -n 1)
 [ -z "$REASON" ] || CHECKS=""
 
-if [ -n "$SESSION" ]; then
+# 이유를 쓴 commit 은 세션과 관계없이 none 으로 쓴다. 메시지에 다른 Verification 줄이 있으면 바꾼다.
+if [ -n "$SESSION" ] || [ -n "$REASON" ]; then
   git interpret-trailers --in-place --if-exists replace --trailer "Verification: ${CHECKS:-none}" "$HEAD_PART"
 else
   git interpret-trailers --in-place --if-exists doNothing --trailer "Verification: none" "$HEAD_PART"

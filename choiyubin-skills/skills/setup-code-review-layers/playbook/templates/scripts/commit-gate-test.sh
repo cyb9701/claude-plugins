@@ -110,6 +110,9 @@ ok "enforce 는 이유가 있는 commit 을 통과시킨다" "$?" "0"
 change
 CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "verified" 2>/dev/null
 ok "enforce 는 검증한 세션의 commit 을 통과시킨다" "$?/$(stamp)" "0/code-review, verify"
+change
+CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "template" -m "Skipped-Verification: 템플릿만 바꿈" 2>/dev/null
+ok "검증한 세션이라도 이유가 있는 commit 은 none 으로 표시한다" "$?/$(stamp)/$(tail -n 1 "$LOG" | cut -f3)" "0/none/skipped-with-reason"
 
 # 편집기로 쓰는 메시지
 HEAD_BEFORE=$(git rev-parse HEAD)

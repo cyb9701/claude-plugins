@@ -1092,7 +1092,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 1. `record-check.sh`, `commit-msg`, `commit-gate-test.sh`를 위 표의 위치에 복사하세요.
 2. `chmod +x .claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh`를 실행하세요.
 3. `git config core.hooksPath .githooks`를 실행하세요(D1-10). 이 설정은 commit되지 않습니다. clone마다 한 번 실행하세요.
-4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 26, FAIL 0`인지 확인하세요.
+4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 27, FAIL 0`인지 확인하세요.
 5. 파일을 commit하세요. 이 commit의 메시지 끝에 `Verification: none`이 붙었는지 `git log -1`로 확인하세요.
 6. 새 Claude 세션에서 작은 코드 변경을 시키고 commit하게 하세요. `git log -1`에 `Verification: verify`가 있는지 확인하세요.
 

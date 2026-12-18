@@ -105,6 +105,29 @@ printf 'a2 고침\n' >a.txt && git commit -q -a --amend --no-edit
 msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
 ok "verify: 옮기면서 고친 커밋은 막는다" "$code/$(printf '%s' "$msg" | grep -c '변경이 다름')" "1/1"
 
+# 공백만 바꾼 커밋. 전의 patch-id 비교는 이 세 경우를 같다고 봤다(2026-12-18, 보안 리뷰).
+# whitespace_case <브랜치> <원본의 줄> <고친 줄>: 원본을 cherry-pick 한 뒤 내용을 고쳐 amend 한다.
+git switch -q main
+commit_file url.txt 'url = "a b"' "fix: URL (#15)"; U=$(git rev-parse HEAD)
+git push -q origin main
+git switch -q --no-track -c fix/1.5-ws origin/release/1.5
+git cherry-pick -x "$U" >/dev/null
+printf 'url = "ab"\n' >url.txt && git commit -q -a --amend --no-edit
+msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?
+ok "verify: 문자열 안의 공백만 바꾼 커밋은 막는다" "$code/$(printf '%s' "$msg" | grep -c '변경이 다름')" "1/1"
+
+git switch -q --no-track -c fix/1.5-indent origin/release/1.5
+git cherry-pick -x "$U" >/dev/null
+printf '  url = "a b"\n' >url.txt && git commit -q -a --amend --no-edit
+code=$(sh "$CP" verify origin/release/1.5 HEAD origin/main >/dev/null; echo $?)
+ok "verify: 들여쓰기만 바꾼 커밋은 막는다 (YAML 의 키를 옮기는 경우)" "$code" "1"
+
+git switch -q --no-track -c fix/1.5-mode origin/release/1.5
+git cherry-pick -x "$U" >/dev/null
+chmod +x url.txt && git add url.txt && git commit -q --amend --no-edit
+code=$(sh "$CP" verify origin/release/1.5 HEAD origin/main >/dev/null; echo $?)
+ok "verify: 파일 mode 만 바꾼 커밋은 막는다" "$code" "1"
+
 git switch -q --no-track -c fix/1.5-nox origin/release/1.5
 git cherry-pick "$H" >/dev/null
 msg=$(sh "$CP" verify origin/release/1.5 HEAD origin/main); code=$?

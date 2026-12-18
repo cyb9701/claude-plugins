@@ -368,7 +368,7 @@ git tag --contains <새 SHA>                                                    
 - [Kubernetes: Cherry picks](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-release/cherry-picks.md): `hack/cherry_pick_pull.sh`로 PR을 엶 / "As with any other PR, code OWNERS review" / "compare PRs `.patch` files"
 - [Flutter: Cherrypick Process](https://github.com/flutter/flutter/blob/master/docs/releases/Flutter-Cherrypick-Process.md): "Create a cherry-pick pull request to the intended branch"
 - [Go Wiki: MinorReleases](https://go.dev/wiki/MinorReleases): Gerrit CL로만 받음 / "The code review process is otherwise the same as regular CLs"
-- [git patch-id](https://git-scm.com/docs/git-patch-id): 줄 번호와 공백을 무시한 변경의 ID. `scripts/cherry-pick.sh verify`가 원본과 비교합니다.
+- [git merge-tree](https://git-scm.com/docs/git-merge-tree): `--write-tree --merge-base=<커밋>`은 작업 트리를 바꾸지 않고 3-way merge의 tree를 만듭니다(git 2.40부터). `scripts/cherry-pick.sh verify`가 원본을 다시 적용한 tree와 PR 커밋의 tree를 비교합니다.
 - [git cherry-pick](https://git-scm.com/docs/git-cherry-pick): `-x`는 "(cherry picked from commit …)" 줄을 붙임. 문서는 "This is done only for cherry picks without conflicts."라고 씁니다. git 2.54에서는 충돌을 풀고 `--continue`한 커밋에도 이 줄이 붙었습니다(2026-12-09, 로컬 실행). 그래서 줄을 직접 쓰기 전에 메시지를 확인합니다. 직접 쓰면 줄이 두 번 들어갈 수 있습니다.
 - push는 대상 브랜치를 이름으로 씁니다. `git push -u origin HEAD`를 `main`에서 실행하면 `main`에 push합니다. 플레이북의 deny 규칙은 이 형식을 막지 못합니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(pre-push hook이나 최소 ruleset, D5-13)가 막습니다.
 - [git log](https://git-scm.com/docs/git-log), [git tag](https://git-scm.com/docs/git-tag): `--contains` "Only list tags which contain <commit>"
@@ -473,7 +473,8 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - `scripts/merge-pr.sh <번호>`는 base가 default branch가 아니면 `scripts/cherry-pick.sh verify`로 PR의 커밋을 봅니다. 모든 커밋이 아래를 채우면 cherry-pick PR로 판정합니다.
   - `(cherry picked from commit <SHA>)` 줄이 있습니다.
   - 그 SHA가 default branch에 있습니다.
-  - 원본 커밋과 `git patch-id --stable`이 같습니다. 충돌을 풀었거나 손으로 고친 커밋은 값이 다릅니다.
+  - 원본의 변경을 그 커밋의 부모 위에 다시 적용한 tree가 그 커밋의 tree와 정확히 같습니다(`git merge-tree`). 공백, 파일 mode, binary도 비교합니다. 충돌을 풀었거나 손으로 고친 커밋은 다릅니다. git 2.40 미만에서는 이 확인이 실패해서 일반 PR로 판정합니다.
+  - 1.7.0은 `git patch-id --stable`로 비교했습니다. patch-id는 줄 안의 공백을 지우고 해시합니다. 그래서 문자열 안의 공백이나 YAML 들여쓰기만 바꾼 커밋을 원본과 같다고 봤습니다. 리뷰를 받지 않은 변경이 이 경로로 들어갈 수 있었습니다. 두 프로젝트의 보안 리뷰가 찾았습니다(2026-12-18). `scripts/cherry-pick-test.sh`에 이 경우를 넣었습니다.
   - merge 커밋이 아닙니다.
 - cherry-pick PR이면 AI 리뷰의 check, 위험 등급, 봇이 연 리뷰 스레드를 보지 않습니다(`merge-gate.sh --cherry-pick`). CI와 사람이 연 스레드는 봅니다. 확인 질문은 "이 수정을 이번 출시에 넣는 것이 맞는가"입니다. 조건을 채우지 못하면 일반 PR과 같은 조건으로 판정합니다.
 - 이유: 실제 프로젝트에서 변경이 같은 cherry-pick PR에 AI 리뷰가 스레드 5개를 열었습니다. 4개는 원래 PR에서 이미 답한 지적이었습니다. 열린 스레드 때문에 merge gate가 막았습니다(2026-12-18). Rust는 backport에서 크게 바꾸지 않았으면 작성자가 스스로 승인하게 합니다. Kubernetes는 원래 PR과 `.patch`를 비교해서 리뷰하라고 권합니다(9절의 근거).

@@ -140,11 +140,20 @@ cmd_verify() {
       echo "cherry-pick 아님: $short 의 원본 $(printf '%s' "$orig" | cut -c1-7) 이 default branch 에 없습니다. $subject"
       exit 1
     fi
-    # patch-id 는 줄 번호와 공백 차이를 무시하고 변경 내용만 비교한다. 충돌을 풀었거나 손으로 고친 커밋은 값이 다르다.
-    p1=$(git show "$c" | git patch-id --stable | cut -d' ' -f1)
-    p2=$(git show "$orig" | git patch-id --stable | cut -d' ' -f1)
-    if [ -z "$p1" ] || [ "$p1" != "$p2" ]; then
-      echo "변경이 다름: $short 는 원본 $(printf '%s' "$orig" | cut -c1-7) 과 변경이 같지 않습니다(충돌을 풀었거나 고친 커밋). $subject"
+    # 원본의 변경을 이 커밋의 부모 위에 다시 적용한 tree 가 이 커밋의 tree 와 정확히 같은지 본다.
+    # git cherry-pick 이 하는 3-way merge 와 같은 계산이다. 공백, 파일 mode, binary 까지 모두 비교한다.
+    # 전에는 git patch-id --stable 로 비교했다. patch-id 는 줄 안의 공백을 지우고 해시해서,
+    # url = "a b" 와 url = "ab" 나 YAML 들여쓰기만 바꾼 커밋을 같다고 봤다. 그러면 리뷰하지 않은 변경이 이 경로로 들어간다
+    # (2026-12-18, 두 프로젝트의 보안 리뷰). 충돌을 푼 커밋은 merge-tree 가 충돌로 끝나서 여기서 막힌다.
+    # --merge-base 는 git 2.40 부터 있다. 더 오래된 git 은 실패하고, 그때는 일반 PR 로 판정한다.
+    # 충돌이 나도 merge-tree 는 첫 줄에 충돌 표시가 든 tree 를 출력한다. 그래서 종료 코드로 먼저 거른다.
+    if replayed=$(git merge-tree --write-tree --merge-base="$orig^" "$c^" "$orig" 2>/dev/null); then
+      replayed=$(printf '%s\n' "$replayed" | head -n 1)
+    else
+      replayed=""
+    fi
+    if [ -z "$replayed" ] || [ "$replayed" != "$(git rev-parse "$c^{tree}")" ]; then
+      echo "변경이 다름: $short 는 원본 $(printf '%s' "$orig" | cut -c1-7) 을 그대로 옮긴 커밋이 아닙니다(충돌을 풀었거나, 고쳤거나, git 2.40 미만). $subject"
       exit 1
     fi
     echo "같음: $short = $(printf '%s' "$orig" | cut -c1-7) $subject"

@@ -28,6 +28,9 @@ git init -q --bare "$T/remote.git"
 git init -q -b main "$T/repo"
 mkdir -p "$T/repo/.githooks"
 cp "$ROOT/.githooks/pre-push" "$T/repo/.githooks/" || exit 1
+# 프로젝트는 RELEASE_BRANCHES 에 값을 넣는다(trunk-based-rules.md 13절 1번). 이 테스트는 빈 값에서 시작해서 뒤에서 값을 넣는다.
+# 복사한 hook 만 바꾼다. 맞추지 않으면 값을 넣은 프로젝트에서 테스트가 실패한다(2026-12-18, 실제 프로젝트).
+sed -i.orig "s#^RELEASE_BRANCHES=.*#RELEASE_BRANCHES=''#" "$T/repo/.githooks/pre-push" && rm -f "$T/repo/.githooks/pre-push.orig"
 chmod +x "$T/repo/.githooks/pre-push"
 cd "$T/repo" || exit 1
 git config user.email "test@example.invalid"

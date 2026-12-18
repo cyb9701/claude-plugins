@@ -175,6 +175,14 @@ case "$tier" in
     ;;
 esac
 
+# 판정은 base 에 따라 다르다(cherry-pick PR 은 AI 리뷰를 보지 않는다). --match-head-commit 은 head 만 확인한다.
+# 확인을 받는 동안 base 가 바뀌었으면 merge 하지 않는다. 예: 출시 브랜치로 판정한 PR 의 base 를 default branch 로 바꿈.
+now_base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName) || exit 1
+if [ "$now_base" != "$base" ]; then
+  echo "merge 하지 않음: 판정하는 동안 PR 의 base 가 $base 에서 $now_base 로 바뀌었습니다. 다시 실행하세요." >&2
+  exit 1
+fi
+
 # 조건 밖의 merge 는 기록을 남긴다. 나중에 왜 AI 리뷰 없이 merge 했는지 알 수 있어야 한다.
 if [ -n "$reason" ]; then
   gh pr comment "$pr" --body "<!-- merge-override -->

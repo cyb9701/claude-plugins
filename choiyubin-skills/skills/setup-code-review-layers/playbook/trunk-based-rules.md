@@ -485,6 +485,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - `cherry-pick.sh`와 `merge-gate.sh`는 default branch의 파일을 씁니다. PR이 자기를 판정하는 기준을 고치지 못하게 하기 위해서입니다. default branch에 `cherry-pick.sh`가 없으면 이 판정을 하지 않습니다.
 - 하지 않은 것: AI 리뷰 workflow는 cherry-pick PR에서도 실행되고 스레드를 엽니다. 실행을 막지 않았습니다. 출시 브랜치로 가는 PR은 출시 브랜치의 workflow 파일로 실행되어서(4번), 고쳐도 이미 자른 브랜치에는 적용되지 않습니다. Merge Gate workflow는 `--cherry-pick` 없이 판정해서 `merge:blocked`를 붙입니다. `scripts/merge-pr.sh`가 다시 판정하고 라벨을 맞춥니다.
 - `--reviewed-by-me`를 주면 이 판정을 하지 않습니다.
+- 판정은 base에 따라 다릅니다. `scripts/merge-pr.sh`는 확인을 받은 뒤 `gh pr merge` 직전에 base를 다시 읽습니다. 처음과 다르면 merge하지 않습니다. `--match-head-commit`은 head만 확인하기 때문입니다(1.7.6, 실제 프로젝트의 리뷰가 찾음).
 - 알려진 한계(실제 프로젝트의 리뷰가 찾았고, 고치지 않았습니다. 2026-12-18):
   - verify는 원본이 default branch에 있는지만 봅니다. rebase나 merge commit으로 merge한 PR의 중간 커밋도 원본이 됩니다. 5절은 squash merge만 쓰라고 합니다.
   - `pending`은 default branch에서 되돌린 PR도 출력합니다. 그 PR을 cherry-pick하면 verify가 막습니다.

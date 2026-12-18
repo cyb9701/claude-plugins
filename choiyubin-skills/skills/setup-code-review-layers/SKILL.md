@@ -188,7 +188,7 @@ preflight가 다른 git hook(husky, lefthook, pre-commit 프레임워크, `.git/
 
 1. `install.sh commit-gate`
 2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
-3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 28, FAIL 0`인지 확인한다.
+3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 32, FAIL 0`인지 확인한다.
 4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
    - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 33, FAIL 0`이다.
    - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.

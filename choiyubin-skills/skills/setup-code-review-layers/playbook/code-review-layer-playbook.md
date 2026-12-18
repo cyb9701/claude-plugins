@@ -1092,7 +1092,7 @@ enforce가 통과시키는 두 경우입니다. 2번은 블로그의 규칙입�
 1. `record-check.sh`, `commit-msg`, `commit-gate-test.sh`를 위 표의 위치에 복사하세요.
 2. `chmod +x .claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh`를 실행하세요.
 3. `git config core.hooksPath .githooks`를 실행하세요(D1-10). 이 설정은 commit되지 않습니다. clone마다 한 번 실행하세요.
-4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 28, FAIL 0`인지 확인하세요.
+4. `scripts/commit-gate-test.sh`를 실행하세요. 마지막 줄이 `결과: PASS 32, FAIL 0`인지 확인하세요.
 5. 파일을 commit하세요. 이 commit의 메시지 끝에 `Verification: none`이 붙었는지 `git log -1`로 확인하세요.
 6. 새 Claude 세션에서 작은 코드 변경을 시키고 commit하게 하세요. `git log -1`에 `Verification: verify`가 있는지 확인하세요.
 
@@ -2113,7 +2113,7 @@ high src/billing/*
 - **리뷰 스레드를 닫은 뒤**: 라벨이 `merge:blocked`로 남습니다. 맞추는 방법은 위 "스레드를 닫은 뒤의 라벨"에 있습니다.
 - **workflow의 이름이나 job 이름을 바꿀 때**: `scripts/merge-gate.sh`의 목록과 `merge-gate.yml`의 `workflows`를 함께 고치세요. 판정은 default branch의 목록으로 하므로 PR 두 개로 나눕니다. 첫 PR은 새 이름의 job을 더하고 목록을 고칩니다. 옛 job은 둡니다. 둘째 PR이 옛 job을 지웁니다. 한 PR에서 바꾸면 옛 이름의 check가 없어서 `scripts/merge-pr.sh`가 merge를 거부합니다. `--reviewed-by-me`도 CI의 이름은 봅니다.
 - **`scripts/merge-pr.sh`를 고친 PR**: 이 스크립트는 지금 checkout된 브랜치의 파일입니다. default branch로 바꾼 뒤에 실행하세요.
-- **PR의 base를 바꾼 뒤**: check와 등급은 앞 base의 것입니다. base를 바꾸는 것은 workflow를 시작하지 않습니다. PR을 닫았다가 다시 여세요. (문서와 코드. 실행하지 않았습니다.)
+- **PR의 base를 바꾼 뒤**: check와 등급은 앞 base의 것입니다. base를 바꾸는 것은 workflow를 시작하지 않습니다. PR을 닫았다가 다시 여세요. 다시 연 직후에는 앞 base의 통과 결과가 보여서 `ready`가 나올 수 있습니다. 새 실행이 끝난 뒤에 merge하세요. (문서와 코드. 실행하지 않았습니다.)
 - **계층 3의 리뷰 횟수 상한에 닿은 PR**: `review` job은 리뷰를 건너뛰고 통과합니다. 마지막 리뷰의 스레드는 열려 있습니다. 스레드를 닫아야 merge됩니다.
 
 ### 5.3 merge 명령: scripts/merge-pr.sh

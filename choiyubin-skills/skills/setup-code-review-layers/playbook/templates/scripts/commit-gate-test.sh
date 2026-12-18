@@ -116,7 +116,26 @@ CLAUDE_CODE_SESSION_ID=s1 COMMIT_GATE=enforce git commit -q -m "template" -m "Sk
 ok "검증한 세션이라도 이유가 있는 commit 은 none 으로 표시한다" "$?/$(stamp)/$(($(lines) - N))/$(tail -n 1 "$LOG" | cut -f3)" "0/none/1/skipped-with-reason"
 change
 git commit -q -m "manual" -m "Skipped-Verification: 문서만 바꿈" -m "Verification: verify"
-ok "세션 밖의 commit 도 이유가 있으면 none 으로 바꾼다" "$(stamp)" "none"
+# commit 이 실패하면 앞 commit 의 표시를 읽게 된다. 종료 코드와 제목도 비교한다.
+ok "세션 밖의 commit 도 이유가 있으면 none 으로 바꾼다" "$?/$(git log -1 --format=%s)/$(stamp)" "0/manual/none"
+
+# Verification 줄은 메시지 전체에서 한 줄만 남는다. git interpret-trailers 의 replace 는 마지막 문단만 보고, 한 줄만 바꾸고,
+# key 의 앞부분이 같은 줄(Verification-Steps)도 지웠다(2026-12-19, 실제 프로젝트의 리뷰가 찾음).
+stamps() { git log -1 --format=%B | grep -ci '^verification:'; }
+change
+CLAUDE_CODE_SESSION_ID=s1 git commit -q -m "earlier" -m "Verification: forged" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+ok "앞 문단의 Verification 줄을 지우고 세션의 값을 한 줄로 붙인다" "$?/$(git log -1 --format=%s)/$(stamps)/$(stamp)" "0/earlier/1/code-review, verify"
+change
+CLAUDE_CODE_SESSION_ID=s1 git commit -q -m "many" -m "Verification: a
+verification: b
+Verification-Steps: 화면을 열어 봄"
+ok "여러 Verification 줄을 한 줄로 바꾸고 Verification-Steps 는 둔다" "$?/$(git log -1 --format=%s)/$(stamps)/$(stamp)/$(git log -1 --format=%B | grep -c '^Verification-Steps: 화면을 열어 봄$')" "0/many/1/code-review, verify/1"
+change
+git commit -q -m "human2" -m "Verification: manual" -m "Co-Authored-By: Someone <someone@example.invalid>"
+ok "세션 밖의 commit 은 앞 문단의 값을 마지막 문단으로 옮긴다" "$?/$(git log -1 --format=%s)/$(stamps)/$(stamp)" "0/human2/1/manual"
+change
+git commit -q -m "human3" -m "Verification-Steps: 직접 실행"
+ok "세션 밖의 commit 은 Verification-Steps 만 있으면 none 을 붙인다" "$?/$(git log -1 --format=%s)/$(stamp)" "0/human3/none"
 
 # 편집기로 쓰는 메시지
 HEAD_BEFORE=$(git rev-parse HEAD)

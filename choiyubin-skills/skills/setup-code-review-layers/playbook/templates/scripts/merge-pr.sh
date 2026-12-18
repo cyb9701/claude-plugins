@@ -193,9 +193,11 @@ case "$tier" in
 esac
 
 # 조건 밖의 merge 는 기록을 남긴다. 나중에 왜 AI 리뷰 없이 merge 했는지 알 수 있어야 한다.
+# 댓글은 아래의 base 확인과 gh pr merge 보다 앞에 단다. 댓글을 다는 시간만큼 base 확인과 merge 사이의 틈이 벌어지지 않게 한다.
+# 그래서 merge 가 멈춰도 댓글은 남는다. 문구를 "시도합니다"로 쓰는 이유다. merge 했는지는 PR 의 상태로 확인한다.
 if [ -n "$reason" ]; then
   gh pr comment "$pr" --body "<!-- merge-override -->
-AI 리뷰 없이 사람의 리뷰로 merge 합니다. commit $(printf '%s' "$head" | cut -c1-7).
+AI 리뷰 없이 사람의 리뷰로 merge 를 시도합니다. commit $(printf '%s' "$head" | cut -c1-7).
 
 이유: $reason" > /dev/null || exit 1
 fi

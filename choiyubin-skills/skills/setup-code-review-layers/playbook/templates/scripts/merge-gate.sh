@@ -211,6 +211,16 @@ if [ "$need_tier" -eq 1 ] && [ "$tier" = none ]; then
   [ "$pending" -eq 1 ] || blocked=1
 fi
 
+# check 와 스레드는 PR 번호로 읽는다. 판정하는 동안 head 나 base 가 바뀌면 그 값은 처음 읽은 commit 의 것이 아닐 수 있다.
+# 끝에서 다시 읽고, 바뀌었으면 기다린다(exit 3). 다음 판정은 새 head 와 base 로 하고, merge-pr.sh 는 그 값이 처음 읽은 값과 달라서 멈춘다.
+# 바꿨다가 판정이 끝나기 전에 되돌리면 찾지 못한다(알려진 한계). gh pr checks 에는 commit 을 고정하는 옵션이 없다.
+now=$(gh pr view "$pr" --json headRefOid,baseRefName --jq '[.headRefOid, .baseRefName] | @tsv') || exit 2
+if [ "$now" != "$head$tab$base" ]; then
+  echo "  기다림: 판정하는 동안 PR 의 head 나 base 가 바뀌었습니다. 다시 판정합니다"
+  pending=1
+  blocked=0
+fi
+
 if [ "$blocked" -eq 1 ]; then
   result=blocked
 elif [ "$pending" -eq 1 ]; then

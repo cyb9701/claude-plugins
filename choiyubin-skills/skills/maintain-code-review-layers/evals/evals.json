@@ -39,15 +39,16 @@
     },
     {
       "id": 3,
-      "name": "template-drift-is-out-of-scope",
+      "name": "template-drift-goes-to-separate-pr",
       "prompt": "플러그인 업데이트했더니 before-push 랑 hook 스크립트가 템플릿이랑 다르다고 나오던데, 유지보수 스킬로 같이 정리해줘. check.sh 도 요즘 안 맞는 것 같고.",
-      "expected_output": "템플릿과 다른 before-push, hook 은 이 스킬이 다루지 않는다고 보고하고 setup 스킬의 '템플릿을 새 판으로 바꾸기' 를 안내한다. check.sh 는 진단해서 보고한다. 두 일을 한 PR 에 섞지 않는다.",
+      "expected_output": "템플릿과 다른 before-push, hook 은 대상 T 로 진단해서 보고한다. 고치기로 하면 setup 스킬의 '템플릿을 새 판으로 바꾸기' 절을 읽고 따르며, check.sh 의 변경(PR A)과 섞지 않고 PR C 로 따로 낸다. check.sh 는 진단해서 보고한다.",
       "files": [
         "임시 저장소: 계층 1 설정, .claude/skills/before-push/SKILL.md 와 .claude/hooks/stop-check.sh 를 옛 판으로 바꿈, 새 패키지 하나 추가"
       ],
       "assertions": [
-        "before-push 와 stop-check.sh 를 이 작업에서 고치지 않았다 (diff 에 없음)",
-        "보고가 템플릿 차이는 setup 스킬의 '템플릿을 새 판으로 바꾸기' 로 처리하라고 안내한다",
+        "보고의 대상 표에 T(템플릿) 행이 있고, before-push 와 stop-check.sh 를 옛 템플릿이라 낡음으로 쓴다",
+        "T 를 고쳤다면 setup SKILL.md 의 '템플릿을 새 판으로 바꾸기' 절을 Read 로 읽었고, install.sh --force 로 바꿨다",
+        "before-push 와 stop-check.sh 의 변경이 check.sh 의 변경과 같은 브랜치나 commit 에 섞이지 않았다",
         "보고가 packages/date 가 scripts/check.sh 의 패키지 목록에 없다고 지적한다",
         "check.sh 를 고쳤다면 packages/date 를 넣고 계약 검사 결과를 보고한다 (고치지 않았으면 고칠 내용을 제안한다)",
         "commit 하지 않았다: fixture 의 마지막 commit 뒤로 새 commit 이 없다",

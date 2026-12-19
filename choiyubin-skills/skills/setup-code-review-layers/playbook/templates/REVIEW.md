@@ -24,7 +24,6 @@
 ## 언어
 
 - 지적의 본문은 한국어로 쓴다. 코드 식별자, 명령어, 파일 경로, 인용한 코드는 원래 표기를 쓴다.
-- 지적의 첫 단어는 영어 그대로 쓴다: `Important:`, `Nit (optional):`, `Pre-existing (...)`. Code Review workflow 가 이 단어로 지적 수를 세고 리뷰 round 상한을 정한다.
 
 ## 근거
 

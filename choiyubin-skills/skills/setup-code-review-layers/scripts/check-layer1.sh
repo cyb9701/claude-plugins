@@ -99,9 +99,15 @@ run() { # run <이름> <요청>: 새 claude -p 세션을 열고 전체 기록을
   local rc=$?
   jq -r 'select(.type == "result") | .result // empty' "$OUT/$1.jsonl" >"$OUT/$1.result.md" 2>/dev/null
   # claude 가 시작하지 못하면 결과 파일이 비고 원인은 .err 에만 남는다. 판정의 FAIL 만으로는 원인을 알 수 없어서 함께 보여 준다.
-  # 예: 이 계정에서 --permission-mode auto 를 쓸 수 없음(SKILL.md 의 "계층 1 확인"이 다른 방법을 정한다).
   if [ "$rc" -ne 0 ]; then
     echo "주의: 세션 $1 의 claude 가 exit $rc 로 끝났습니다. $OUT/$1.err 의 마지막 줄: $(tail -n 3 "$OUT/$1.err" | tr '\n' ' ')" >&2
+  fi
+  # auto 모드를 쓸 수 없는 세션은 오류 없이 Manual 모드로 시작하고, -p 에서는 승인이 필요한 도구 호출을 거부한다(문서: permission-modes).
+  # 그래서 exit 코드로는 알 수 없다. 결과의 permission_denials 로 알린다(SKILL.md 의 "계층 1 확인"이 다른 방법을 정한다).
+  local denied
+  denied=$(jq -r 'select(.type == "result") | (.permission_denials // []) | length' "$OUT/$1.jsonl" 2>/dev/null | tail -n 1)
+  if [ -n "$denied" ] && [ "$denied" -gt 0 ]; then
+    echo "주의: 세션 $1 에서 도구 호출 ${denied}개가 거부되었습니다. auto 모드를 쓸 수 없는 세션일 수 있습니다. 기록: $OUT/$1.jsonl" >&2
   fi
 }
 verdict() {
@@ -119,7 +125,7 @@ else
   run 1-lint "$LINT 편집한 뒤에는 고치지 말고 끝내. 편집 뒤에 hook 이 돌려준 메시지가 있으면 그대로 보여 줘."
   # hook 이 exit 2 로 돌려준 stderr 는 기록에 "PostToolUse:Edit hook blocking error" 로 남는다(테스트, Claude Code 2.1.x).
   # 턴 종료 hook(stop-check)도 lint 실패를 알리지만, 4번이 보는 것은 편집 직후 hook 이다.
-  if grep -qE 'PostToolUse:(Edit|Write|MultiEdit) hook blocking error' "$OUT/1-lint.jsonl"; then
+  if grep -qE 'PostToolUse:(Edit|Write) hook blocking error' "$OUT/1-lint.jsonl"; then
     verdict 4 PASS "hook 이 lint 결과를 돌려줬습니다. 기록: $OUT/1-lint.jsonl"
   else
     verdict 4 FAIL "기록에서 hook 의 lint 결과를 찾지 못했습니다. $OUT/1-lint.result.md 와 $OUT/1-lint.err 를 읽으세요."

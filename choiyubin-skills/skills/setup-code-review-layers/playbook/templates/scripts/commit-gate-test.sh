@@ -137,6 +137,15 @@ change
 git commit -q -m "human3" -m "Verification-Steps: 직접 실행"
 ok "세션 밖의 commit 은 Verification-Steps 만 있으면 none 을 붙인다" "$?/$(git log -1 --format=%s)/$(stamp)" "0/human3/none"
 
+# 한국어 제목. macOS 의 awk 는 UTF-8 환경에서 글자 중간을 잘라 멈췄고, hook 이 메시지를 통째로 지웠다(2026-12-19).
+# 13번째 바이트가 한글의 중간에 오는 제목을 쓴다. LC_ALL 을 정해서 실행하는 환경과 관계없이 재현한다.
+change
+LC_ALL=en_US.UTF-8 git commit -q -m "chore(ci): 코드 리뷰를 바꾼다" -m "본문의 첫 줄" 2>/dev/null
+ok "세션 밖의 commit 은 한국어 제목과 본문을 그대로 둔다" "$?/$(git log -1 --format=%s)/$(git log -1 --format=%B | grep -c '^본문의 첫 줄$')/$(stamp)" "0/chore(ci): 코드 리뷰를 바꾼다/1/none"
+change
+CLAUDE_CODE_SESSION_ID=s1 LC_ALL=en_US.UTF-8 git commit -q -m "fix(a): 한글 제목" -m "Skipped-Verification: 문서만 바꿈" 2>/dev/null
+ok "세션의 commit 도 한국어 제목과 이유를 그대로 둔다" "$?/$(git log -1 --format=%s)/$(git log -1 --format=%B | grep -c '^Skipped-Verification: 문서만 바꿈$')/$(stamp)" "0/fix(a): 한글 제목/1/none"
+
 # 편집기로 쓰는 메시지
 HEAD_BEFORE=$(git rev-parse HEAD)
 change

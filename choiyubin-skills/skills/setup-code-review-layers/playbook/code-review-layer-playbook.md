@@ -1662,7 +1662,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 **예외**
 
-- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `review` job은 45–245초였습니다. 큰 PR에서 제한에 닿으면 `review` job의 `runs-on`을 `ubuntu-latest`로 바꾸고 `timeout-minutes: 30`을 더하세요. `ubuntu-latest`의 기본 제한은 6시간입니다.
+- **15분을 넘는 리뷰**: `ubuntu-slim`의 job 제한은 15분입니다. 테스트의 `review` job은 45–245초였습니다. 2026-12-19에 GitHub Actions에서 파일 21개(+795/−672줄)를 바꾼 문서 PR의 `review` job은 세 번 중 두 번 15분에 취소되었습니다. 통과한 한 번은 14분 25초 걸렸습니다. 큰 PR에서 제한에 닿으면 `review` job의 `runs-on`을 `ubuntu-latest`로 바꾸고 `timeout-minutes: 30`을 더하세요. `ubuntu-latest`의 기본 제한은 6시간입니다.
 - **fork의 PR**: Action이 Claude를 시작하지 않아서 리뷰 job이 실패합니다([5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우").
 - **API 키로 인증하는 저장소**: `claude_code_oauth_token` 줄을 `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`로 바꾸세요. 문서의 예제가 이 형태입니다. 실행하지 않았습니다.
 - **이 workflow 파일을 바꾸는 PR**: Action이 Claude를 실행하지 않아서 그 PR은 AI 리뷰를 받지 않습니다. workflow를 처음 넣는 PR도 같습니다. job과 라벨, merge 방법은 [5.3](#53-merge-명령-scriptsmerge-prsh)의 "PR에서 AI 리뷰가 실행되지 않는 경우"에 있습니다. (테스트)
@@ -1796,7 +1796,7 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 **확인하지 못한 것**
 
-- 2026-12-19의 구성에서 실제 Claude의 리뷰와 판정은 GitHub Actions에서 작은 PR 하나로만 실행했습니다. 큰 PR은 로컬에서만 실행했습니다. 로컬의 큰 PR 리뷰(`xhigh`)는 510초 걸렸습니다. `ubuntu-slim`의 15분 제한에 닿을 수 있는지는 확인하지 못했습니다(3.2의 "15분을 넘는 리뷰").
+- 2026-12-19의 구성에서 실제 Claude의 리뷰와 판정은 GitHub Actions에서 작은 PR 하나로만 실행했습니다. 큰 PR은 로컬에서만 실행했습니다. 로컬의 큰 PR 리뷰(`xhigh`)는 510초 걸렸습니다. 이후 GitHub Actions에서 큰 PR(파일 21개, +795/−672줄)의 `review` job이 15분 제한에 닿는 것을 확인했습니다(3.2의 "15분을 넘는 리뷰"). 템플릿의 기본값은 `ubuntu-slim` 그대로 둡니다(사용자 결정, 2026-12-19). 큰 PR이 많은 프로젝트는 설정할 때 바꿉니다.
 - 501줄보다 큰 PR과 monorepo에서의 시간과 결과는 확인하지 못했습니다.
 - 구독 사용량이 실제로 얼마나 줄어드는지 확인하지 못했습니다.
 - `threads` job이 Actions 분을 얼마나 더 쓰는지 확인하지 못했습니다.

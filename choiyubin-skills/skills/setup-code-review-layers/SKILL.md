@@ -250,19 +250,29 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
 ### ② 터미널 명령 한 줄
 
-설정 PR의 CI 4개가 통과하면 사용자에게 아래 명령 한 줄을 준다. 경로, 저장소 이름, PR 번호는 실제 값으로 채운다. 실행하기 전에 네 가지를 알린다. Claude Code 밖의 터미널 창에서 실행한다. Claude Code의 `!` 입력으로 실행하지 않는다. 토큰을 대화에 붙여 넣지 않는다. 설정 PR의 diff는 사용자가 ①과 그 뒤의 다시 승인에서 모두 읽었다.
+설정 PR의 CI 4개가 통과하면 사용자에게 아래 명령 두 개를 준다. 경로, 저장소 이름, PR 번호는 실제 값으로 채운다. 실행하기 전에 네 가지를 알린다. Claude Code 밖의 터미널 창에서 실행한다. Claude Code의 `!` 입력으로 실행하지 않는다. 토큰을 대화에 붙여 넣지 않는다. 설정 PR의 diff는 사용자가 ①과 그 뒤의 다시 승인에서 모두 읽었다.
 
-```bash
-cd <프로젝트 절대 경로> && bash <skill 절대 경로>/scripts/put-token.sh <소유자>/<저장소> && scripts/merge-pr.sh <번호> --reviewed-by-me "설정 PR: 리뷰 workflow를 처음 넣어서 AI 리뷰를 받을 수 없다. ①에서 diff를 읽었다."
-```
+1. 토큰 발급: 브라우저에서 승인하면 토큰(`sk-ant-oat01-...`)이 나온다. 그 토큰을 복사해 둔다.
 
-- `put-token.sh`는 3.2의 1–3번과 "토큰을 넣는 방법"의 1–5번을 한 번에 한다. 순서는 App 설치 링크 → `claude setup-token` → 숨긴 입력 → 앞 13글자 확인 → `claude -p ok`로 동작 확인 → stdin으로 `gh secret set` → 변수 지우기다. 터미널이 아니면 아무것도 하지 않고 멈춘다. `!` 입력에서는 빈 값이 secret에 들어가기 때문이다(3.2). 토큰은 명령줄 인자, 셸 기록, 파일에 남지 않는다. 끝에 macOS 클립보드를 비운다. 클립보드를 비우는 것은 이 스킬이 더한 일이다.
-- 이미 토큰을 만들어 두었으면 `put-token.sh` 끝에 `--have-token`을 붙이라고 알린다. `claude setup-token`을 건너뛴다.
-- preflight가 secret `CLAUDE_CODE_OAUTH_TOKEN`이 이미 있다고 알렸으면 `bash … put-token.sh … &&` 부분을 빼고 준다. App이 설치되어 있는지는 사용자에게 함께 묻는다. Claude의 gh 토큰으로는 App 설치를 조회할 수 없다.
+   ```bash
+   claude setup-token
+   ```
+
+2. 토큰 등록과 merge: `put-token.sh`가 토큰을 숨긴 입력으로 받는다.
+
+   ```bash
+   cd <프로젝트 절대 경로> && bash <skill 절대 경로>/scripts/put-token.sh <소유자>/<저장소> --have-token && scripts/merge-pr.sh <번호> --reviewed-by-me "설정 PR: 리뷰 workflow를 처음 넣어서 AI 리뷰를 받을 수 없다. ①에서 diff를 읽었다."
+   ```
+
+- 토큰 명령은 발급과 등록을 언제나 따로 준다(사용자 결정, 2026-12-19). 발급만 다시 하거나, 이미 있는 토큰을 다른 저장소에 등록만 할 때 어느 명령을 실행할지 바로 알 수 있게 하기 위해서다. `put-token.sh`를 `--have-token` 없이 주지 않는다. 그러면 발급까지 한 번에 실행된다.
+
+- `put-token.sh --have-token`은 3.2의 1번, 3번과 "토큰을 넣는 방법"의 1–5번을 한 번에 한다. 순서는 App 설치 링크 → 숨긴 입력 → 앞 13글자 확인 → `claude -p ok`로 동작 확인 → stdin으로 `gh secret set` → 변수 지우기다. 터미널이 아니면 아무것도 하지 않고 멈춘다. `!` 입력에서는 빈 값이 secret에 들어가기 때문이다(3.2). 토큰은 명령줄 인자, 셸 기록, 파일에 남지 않는다. 끝에 macOS 클립보드를 비운다. 클립보드를 비우는 것은 이 스킬이 더한 일이다.
+- 이미 토큰을 만들어 두었으면 1번을 건너뛰라고 알린다.
+- preflight가 secret `CLAUDE_CODE_OAUTH_TOKEN`이 이미 있다고 알렸으면 1번을 빼고, 2번에서 `bash … put-token.sh … &&` 부분을 뺀다. App이 설치되어 있는지는 사용자에게 함께 묻는다. Claude의 gh 토큰으로는 App 설치를 조회할 수 없다.
 - `merge-pr.sh`는 작업 브랜치의 파일이다. 그래서 `cd`할 곳은 작업 브랜치가 checkout된 경로다. `--reviewed-by-me`는 등급을 high로 다룬다. 스크립트가 `merge <번호>` 입력을 요구한다고 함께 알린다(5.3).
 - 이 경로가 linked worktree이면 gh가 merge와 원격 브랜치 삭제를 끝낸 뒤 "skipping local delete"를 출력한다고 알린다. 오류가 아니다. 로컬 정리는 Claude가 아래 1–2번으로 한다(gh 2.106.1, 2026-12-10 실행).
 
-범위에 계층 3–4가 없으면 `put-token.sh` 부분을 빼고 준다. 범위가 계층 1까지면 `merge-pr.sh` 대신 `gh pr merge <번호> --squash --delete-branch`를 준다. CI를 기다리지 않고, 이 merge 뒤에 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다. 계층 3이나 4까지면 `merge-gate.yml`을 설치하지 않으므로 `merge:*` 라벨이 저절로 붙지 않는다. "PR 확인"과 "③ merge"에서 라벨 확인과 Merge Gate workflow의 실행을 건너뛰고, `scripts/merge-gate.sh <번호>`의 `result: ready`만 확인한다.
+범위에 계층 3–4가 없으면 1번을 빼고, 2번에서 `put-token.sh` 부분을 뺀다. 범위가 계층 1까지면 `merge-pr.sh` 대신 `gh pr merge <번호> --squash --delete-branch`를 준다. CI를 기다리지 않고, 이 merge 뒤에 "PR 확인"과 "③ merge"를 건너뛴다. 계층 2까지면 "PR 확인"의 12번만 하고, 2.2의 설정 절차를 따른다. 계층 3이나 4까지면 `merge-gate.yml`을 설치하지 않으므로 `merge:*` 라벨이 저절로 붙지 않는다. "PR 확인"과 "③ merge"에서 라벨 확인과 Merge Gate workflow의 실행을 건너뛰고, `scripts/merge-gate.sh <번호>`의 `result: ready`만 확인한다.
 
 명령을 줄 때 `date -u +%Y-%m-%dT%H:%M:%SZ`로 지금 시각을 기록한다. "PR 확인" 1번이 이 값을 쓴다. 명령을 준 뒤에 사용자의 답을 기다리지 않는다. `bash <skill>/scripts/wait-for.sh merge <소유자>/<저장소> <번호>`로 merge를 기다린다. 시간이 지나서 exit 124로 끝나면 다시 실행한다. merge되면 아래를 실행하고 "계층 1 확인"으로 간다.
 
@@ -311,7 +321,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 - 13번: `risk`, `risk-label`, `review`, `threads` check가 통과한다. `risk:*` 라벨이 붙는다. "AI 리뷰" 요약 댓글이 달린다. 요약 댓글과 인라인 댓글의 작성자는 `github-actions[bot]`이다(3.2의 6번). 지적이 없는 PR에는 인라인 댓글이 없다. 그때는 인라인 댓글의 작성자를 "확인하지 못함"으로 보고한다.
 - 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번). "보안 리뷰" 요약 댓글이 달린다.
 - 16번: `risk:low`와 `merge:ready` 라벨이 붙는다(5.4의 5번). Claude는 `scripts/merge-gate.sh <번호>`로 상태만 본다. 라벨을 붙이거나 떼지 않는다.
-- 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. 로그에 인증 오류 문구가 없고 `structured_output` 오류만 있으면 구독 사용량 한도일 수 있다. 사용자에게 한도에 닿았는지 묻는다. 한도면 secret을 다시 넣지 않고, 풀린 뒤에 실패한 job을 다시 실행한다(5.3). secret을 다시 넣어야 하면 `put-token.sh` 명령만 다시 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
+- 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. 로그에 인증 오류 문구가 없고 `structured_output` 오류만 있으면 구독 사용량 한도일 수 있다. 사용자에게 한도에 닿았는지 묻는다. 한도면 secret을 다시 넣지 않고, 풀린 뒤에 실패한 job을 다시 실행한다(5.3). secret을 다시 넣어야 하면 토큰 발급 명령(`claude setup-token`)과 등록 명령(`cd <프로젝트 절대 경로> && bash <skill 절대 경로>/scripts/put-token.sh <소유자>/<저장소> --have-token`)을 따로 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
 - 달린 지적은 `section.sh 3.3`과 `section.sh 4.3`대로 처리한다. 고치지 않을 지적은 사용자가 이유를 승인한 뒤에 답글을 쓰고 스레드를 닫는다(6.1의 12번). 마지막 스레드를 닫은 뒤에는 `gh workflow run merge-gate.yml -f pr=<번호>`로 Merge Gate workflow를 실행하고, 라벨이 `merge:ready`로 바뀐 것을 확인한다(5.2의 "스레드를 닫은 뒤의 라벨"). 스레드를 닫아도 라벨은 스스로 바뀌지 않는다. `scripts/merge-gate.sh <번호> --label`은 실행하지 않는다.
 - 확인을 통과시키려고 설정 파일이 아닌 파일(앱 코드, 테스트)을 바꿔야 하면 commit하기 전에 멈춘다. 실패의 원인과 diff를 보여 주고 AskUserQuestion으로 승인을 받는다. 선택지는 "이 diff로 고친다", "다른 방법", "이 PR에서 고치지 않는다"다. ① 승인은 설정 파일만 다룬다. 앱 코드의 변경은 따로 승인받는다.
   - 도구가 자동으로 보낸 답은 승인이 아니다. 예: 결정을 기록하는 도구가 보낸 "continue". 사용자가 직접 고른 답만 승인으로 본다.

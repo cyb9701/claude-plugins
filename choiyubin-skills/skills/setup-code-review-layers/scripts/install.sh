@@ -40,7 +40,7 @@ files_of() {
     review-md) echo "REVIEW.md" ;;
     commit-gate) echo ".claude/hooks/record-check.sh .githooks/commit-msg scripts/commit-gate-test.sh" ;;
     push-guard) echo ".githooks/pre-push scripts/push-guard-test.sh" ;;
-    ci) echo ".github/workflows/ci.yml" ;;
+    ci) echo ".github/workflows/ci.yml .github/workflows/trunk-ci.yml" ;;
     pr-template) echo ".github/pull_request_template.md" ;;
     code-review) echo ".github/workflows/claude-code-review.yml" ;;
     security-review) echo ".github/workflows/claude-security-review.yml" ;;

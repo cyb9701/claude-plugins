@@ -176,13 +176,19 @@ done
 [ -n "$VOTHER" ] && echo "→ 이름이 verify 가 아닌 검증 skill 이 있습니다:$VOTHER. commit 직전 지시와 기록 hook 은 verify 라는 이름만 봅니다. 1.3 의 예외를 읽으세요. verify 가 그 skill 을 부르게 씁니다."
 
 if [ "$OFFLINE" -eq 0 ] && have gh && [ -n "$ORIGIN" ]; then
-  if INFO=$(gh repo view --json nameWithOwner,visibility,isInOrganization,defaultBranchRef --jq '[.nameWithOwner, .visibility, (.isInOrganization|tostring), .defaultBranchRef.name] | @tsv' 2>/dev/null); then
+  if INFO=$(gh repo view --json nameWithOwner,visibility,isInOrganization,defaultBranchRef,hasIssuesEnabled --jq '[.nameWithOwner, .visibility, (.isInOrganization|tostring), .defaultBranchRef.name, (.hasIssuesEnabled|tostring)] | @tsv' 2>/dev/null); then
     REPO=$(printf '%s' "$INFO" | cut -f1)
     echo "GitHub 저장소: $REPO"
     echo "공개 여부: $(printf '%s' "$INFO" | cut -f2)"
     echo "조직 소유: $(printf '%s' "$INFO" | cut -f3)"
     GHDEF=$(printf '%s' "$INFO" | cut -f4)
     echo "GitHub 의 default branch: ${GHDEF:-(없음. 빈 저장소입니다. 첫 push 가 정합니다.)}"
+    case "$GHDEF" in
+      "" | main | master) ;;
+      *) echo "→ default branch 가 main 도 master 도 아닙니다. trunk-ci.yml 의 on.push.branches 에 '$GHDEF' 를 더하세요(플레이북 2.5)." ;;
+    esac
+    # trunk-ci.yml 은 merge 뒤 trunk 의 CI 실패를 issue 로 알린다(플레이북 2.5).
+    [ "$(printf '%s' "$INFO" | cut -f5)" = false ] && echo "→ 저장소의 Issues 가 꺼져 있습니다. trunk-ci 가 실패를 issue 로 알리지 못합니다. 사용자에게 알리세요(플레이북 2.5)."
     # 비공개 + GitHub Free 에서는 ruleset API 가 403 을 돌려준다(플레이북 2.2 의 테스트).
     if RS=$(gh api "repos/$REPO/rulesets" 2>&1); then
       echo "ruleset: 쓸 수 있음 (지금 $(printf '%s' "$RS" | jq 'length' 2>/dev/null || echo '?')개)  → 6.4 의 '선택' 단계를 사용자에게 알리세요(2.2, 5.6)."
@@ -291,6 +297,7 @@ echo "[9] .claude/hooks/record-check.sh: $(cmp_tpl .claude/hooks/record-check.sh
 
 A=.github/actions/setup/action.yml
 echo "[10] .github/workflows/ci.yml: $(cmp_tpl .github/workflows/ci.yml) ($(on_remote .github/workflows/ci.yml)) | $A: $([ -f "$A" ] && echo "있음 ($(on_remote "$A"))" || echo 없음)"
+echo "[10] .github/workflows/trunk-ci.yml: $(cmp_tpl .github/workflows/trunk-ci.yml) ($(on_remote .github/workflows/trunk-ci.yml))"
 echo "[11] .github/pull_request_template.md: $(cmp_tpl .github/pull_request_template.md) ($(on_remote .github/pull_request_template.md))"
 echo "[12] PR 을 여는 절차의 실행: 파일로 알 수 없습니다. PR 의 본문으로 확인합니다(2.4 의 설정 절차)."
 echo "[13] .github/workflows/claude-code-review.yml: $(cmp_tpl .github/workflows/claude-code-review.yml) ($(on_remote .github/workflows/claude-code-review.yml))"

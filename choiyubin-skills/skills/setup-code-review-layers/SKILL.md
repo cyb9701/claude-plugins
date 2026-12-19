@@ -188,7 +188,7 @@ preflight가 다른 git hook(husky, lefthook, pre-commit 프레임워크, `.git/
 
 1. `install.sh commit-gate`
 2. `git config core.hooksPath .githooks` (D1-10). "도구를 둔다"를 골랐으면 실행하지 않는다.
-3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 32, FAIL 0`인지 확인한다.
+3. `scripts/commit-gate-test.sh`. 마지막 줄이 `결과: PASS 34, FAIL 0`인지 확인한다.
 4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
    - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 33, FAIL 0`이다.
    - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.
@@ -197,7 +197,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
 **10번 (2.1).** `section.sh 2.1`을 읽는다.
 
-- `install.sh ci`를 실행한다. `ci.yml`의 내용은 바꾸지 않는다. `scripts/merge-gate.sh`의 `REQUIRED_CI`가 `ci/ci-lint` 같은 job 이름을 읽기 때문이다. 프로젝트에만 필요한 단계(예: 코드 생성)는 아래 setup action에 넣는다.
+- `install.sh ci`를 실행한다. `ci.yml`과 `trunk-ci.yml`(merge 뒤 trunk의 CI, `section.sh 2.5`)이 들어간다. default branch가 `main`도 `master`도 아니면 `trunk-ci.yml`의 `on.push.branches`에 그 이름을 더한다. 저장소의 Issues가 꺼져 있으면 사용자에게 알린다. `trunk-ci`가 실패를 issue로 알리기 때문이다. `ci.yml`의 내용은 바꾸지 않는다. `scripts/merge-gate.sh`의 `REQUIRED_CI`가 `ci/ci-lint` 같은 job 이름을 읽기 때문이다. 프로젝트에만 필요한 단계(예: 코드 생성)는 아래 setup action에 넣는다.
 - 요청문의 2–4번대로 `.github/actions/setup/action.yml`을 쓴다. 도구의 버전은 저장소의 설정 파일에서 읽는다. lockfile과 다른 버전이 설치되지 않게 한다. 외부 action은 최신 major 버전을 확인해서 쓴다. `templates/reference/setup-action/action.node-pnpm.yml`은 예시다.
 - "러너를 고르는 기준"을 읽는다. `ubuntu-slim`으로 시작한다. 표 아래의 조건 가운데 하나에 해당할 때만 `ubuntu-latest`로 바꾼다. Flutter의 조건은 플레이북의 추정이다. 승인 묶음에 그렇게 적는다. `ubuntu-latest`에서 잰 값이 2.1의 예외 "Flutter 프로젝트"에 있다.
 
@@ -286,7 +286,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 - 마지막 줄에 `FAIL`이 1 이상이거나 `정리 실패`가 있으면 "계층 1 확인 통과"로 보고하지 않는다. 실패한 번호와 이유를 그대로 보고한다. 7번이 `/security-review`의 보고에서 끝났으면 `3-prepare.result.md`가 보안 보고뿐이다. 프로젝트의 `before-push` skill 3번이 서브에이전트 실행인지 확인한다(1.4의 "`/security-review`를 서브에이전트에서 실행하는 이유").
 - 기록은 `<git common dir>/claude-layer1-check/`에 남는다. 통과하지 못한 항목은 그 기록과 그 절의 "예외", "확인하지 못한 것"에서 원인을 찾는다. 리뷰가 `REVIEW.md wasn't followed`를 출력하면 1.5의 "예외"를 읽는다.
 - 세션의 `claude`가 오류로 끝나면 스크립트가 `주의: 세션 <이름> 의 claude 가 exit <코드> 로 끝났습니다`와 `<이름>.err`의 마지막 줄을 출력한다. 그 줄로 원인을 판단한다.
-- `claude -p --permission-mode auto`가 이 계정에서 실행되지 않으면 사용자에게 새 대화형 세션을 열고 `/choiyubin-skills:setup-code-review-layers 계층 1 확인`을 입력하라고 요청한다. 그 세션은 같은 표를 직접 실행한다. 대화형 세션에서는 `/code-review`가 백그라운드로 실행될 수 있다. 결과가 온 뒤에 다음 번호로 간다. 세션의 모델이 Sonnet이 아니면 알린다. `/model`로 바꾸면 새 세션의 기본 모델도 바뀐다. 이 사실과 되돌리는 방법도 함께 알린다.
+- 세션에서 auto 모드를 쓸 수 없으면 Claude Code는 오류 없이 Manual 모드로 시작하고, `-p`에서는 승인이 필요한 도구 호출을 거부한다. 스크립트는 그때 `주의: 세션 <이름> 에서 도구 호출 <n>개가 거부되었습니다`를 출력한다. 이 줄이 나오고 그 세션의 항목이 FAIL이면 사용자에게 새 대화형 세션을 열고 `/choiyubin-skills:setup-code-review-layers 계층 1 확인`을 입력하라고 요청한다. 그 세션은 같은 표를 직접 실행한다. 대화형 세션에서는 `/code-review`가 백그라운드로 실행될 수 있다. 결과가 온 뒤에 다음 번호로 간다. 세션의 모델이 Sonnet이 아니면 알린다. `/model`로 바꾸면 새 세션의 기본 모델도 바뀐다. 이 사실과 되돌리는 방법도 함께 알린다.
 - 보고할 때 이 확인은 설정하는 쪽이 연 세션의 결과라고 함께 알린다. 평소의 세션이 지침을 따르는지는 commit의 표시와 gate 로그로 본다(1.6의 "쓰는 방법").
 
 ### PR 확인 (12, 13, 14, 16)
@@ -299,7 +299,7 @@ lint가 없는 프로젝트는 `--lint` 대신 `--no-lint`를 준다. 4번은 `S
 확인한다.
 
 - 12번: `ci-lint`, `ci-typecheck`, `ci-test`, `ci-build`가 통과한다(2.1의 설정 절차 4번). 계약 C14도 이 실행으로 확인한다. job마다 걸린 시간을 보고 보고에 쓴다. `ubuntu-slim`에서 5분을 넘는 job이 있으면 "러너를 고르는 기준"을 따른다. `ubuntu-latest`에서는 `timeout-minutes`와 비교만 한다. 본문에 여섯 항목이 채워졌는지 Claude가 먼저 본다. 사람이 읽는 것은 ③에서 한다(2.4의 6번). 로컬에서 통과하는 테스트가 CI에서만 실패하면 2.1의 예외를 읽는다. 예: Flutter에서 `dart:io`의 `Platform`을 읽는 코드(예외 "Flutter 프로젝트").
-- 13번: `risk`, `risk-label`, `review`, `threads` check가 통과한다. `risk:*` 라벨이 붙는다. 리뷰 댓글의 작성자가 `claude[bot]`이다(3.2의 6번). 지적이 없는 PR에는 `claude[bot]`의 인라인 댓글이 없다. 그때는 이 항목을 "확인하지 못함"으로 보고한다. 요약 댓글은 `github-actions[bot]`이 단다.
+- 13번: `risk`, `risk-label`, `review`, `threads` check가 통과한다. `risk:*` 라벨이 붙는다. "AI 리뷰" 요약 댓글이 달린다. 요약 댓글과 인라인 댓글의 작성자는 `github-actions[bot]`이다(3.2의 6번). 지적이 없는 PR에는 인라인 댓글이 없다. 그때는 인라인 댓글의 작성자를 "확인하지 못함"으로 보고한다.
 - 14번: `security-review`와 `comments` check가 통과한다(4.2의 3번). "보안 리뷰" 요약 댓글이 달린다.
 - 16번: `risk:low`와 `merge:ready` 라벨이 붙는다(5.4의 5번). Claude는 `scripts/merge-gate.sh <번호>`로 상태만 본다. 라벨을 붙이거나 떼지 않는다.
 - 리뷰가 몇 초 만에 실패하면 3.2의 "인증 오류의 뜻"을 읽는다. 로그에 인증 오류 문구가 없고 `structured_output` 오류만 있으면 구독 사용량 한도일 수 있다. 사용자에게 한도에 닿았는지 묻는다. 한도면 secret을 다시 넣지 않고, 풀린 뒤에 실패한 job을 다시 실행한다(5.3). secret을 다시 넣어야 하면 `put-token.sh` 명령만 다시 준다. 다른 실패는 3.1, 4.1, 5.1의 "예외"에서 원인을 찾는다. 라벨이 조건과 다르게 남으면 5.2의 "예외"를 읽는다.
@@ -358,8 +358,8 @@ preflight를 다시 실행하고 아래를 보고한다.
 | Claude Team이나 Enterprise 요금제다 | 부록 A. 문서만 읽고 쓴 내용이다. 실행으로 확인하지 않았다고 알린다. |
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
-| merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
-| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR이나 merge 뒤 CI를 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
+| merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 예외로 merge 뒤 trunk의 CI는 `ci` 묶음의 `trunk-ci.yml`이 맡는다(`section.sh 2.5`). 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR을 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
 | Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소

@@ -16,7 +16,7 @@
 | `skill-tree`    | `/choiyubin-skills:skill-tree [<lang>] [<query>]`            | 활성 플러그인·user·project 영역의 모든 스킬을 마크다운 표로 출력합니다. 키워드 필터와 ISO 언어 코드 기반 description 번역을 지원합니다.                                         |
 | `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <저장소 경로>] [dry-run] [no-fetch]` | 끝난 작업의 git 워크트리와 브랜치(로컬·원격)를 찾아 표로 보여 주고, 사용자가 고른 것만 지웁니다. CLI, paseo, orca, Claude 데스크톱에서 만든 워크트리를 모두 다룹니다.            |
 | `impl-check`    | `/choiyubin-skills:impl-check [문서 경로…] [범위] [요구사항]` | 구현을 마친 변경을 simplify → code-review(문서를 주면 요구사항 대조) → lint·typecheck·test → 실행 검증 순서로 검사하고 고칩니다. 검사는 별도 서브에이전트가 합니다.             |
-| `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [범위나 요청]` | 코드 리뷰 계층 플레이북의 계층 1–5(PR 전 검증, 필수 CI·PR 템플릿, PR마다 AI 리뷰, 보안 리뷰, 위험 등급·사람 승인)를 지금 프로젝트에 설정합니다. 이어서 설정하거나 상태만 점검할 수도 있습니다. |
+| `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [범위나 요청]` | 코드 리뷰 계층 플레이북의 계층 1–5(PR 전 검증, 필수 CI·merge 뒤 trunk CI·PR 템플릿, PR마다 AI 리뷰, 보안 리뷰, 위험 등급·사람 승인)를 지금 프로젝트에 설정합니다. 이어서 설정하거나 상태만 점검할 수도 있습니다. |
 | `maintain-code-review-layers` | `/choiyubin-skills:maintain-code-review-layers [대상이나 요청]` | 설정 뒤에 프로젝트가 바뀌어 낡은 계층 파일(`scripts/check.sh`, `verify` skill, `REVIEW.md`의 경로, `.github/risk-paths`, risk prompt의 등급 예시, setup action과 CI 러너)을 찾습니다. 프로젝트의 `review-rules` 절차로 리뷰 규칙 후보도 모읍니다. 사용자가 고른 항목만 고쳐서 PR로 넣습니다. 플러그인의 템플릿이 새 판이면, setup 스킬의 템플릿 갱신 절차로 템플릿 파일도 별도 PR로 바꿉니다. 점검만 할 수도 있습니다. |
 
 여섯 스킬 모두 `disable-model-invocation: true` 라서 슬래시 명령으로만 부릅니다. 자연어 요청으로는 실행되지 않습니다.

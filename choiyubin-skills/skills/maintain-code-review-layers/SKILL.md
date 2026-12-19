@@ -35,7 +35,7 @@ setup 스킬은 그때의 프로젝트를 읽고 몇몇 파일을 썼다. `scrip
 | C3 | `.github/risk-paths` | 5.1 ("`.github/risk-paths`의 형식", 등급의 뜻), 5.4의 3번 | 규칙이 예전에는 파일에 맞았는데 지금은 맞지 않는다(옮기거나 지움). high의 뜻에 맞는 폴더가 규칙 밖에 있다. |
 | C4 | `claude-code-review.yml`의 `risk` job prompt의 등급 예시 | 5.1 ("등급의 뜻", "바꿀 수 있는 값") | 제품의 위험한 곳이 예시에 없다. 민감한 경로를 바꾼 PR이 `risk:low`를 받았다. |
 | D1 | `.github/actions/setup/action.yml` | 2.1 (요청문 2–4번) | 도구의 버전이 저장소의 버전 파일과 다르다. 새 패키지의 도구를 설치하지 않는다. |
-| D2 | `ci.yml`의 `runs-on` | 2.1 ("러너를 고르는 기준") | `ubuntu-slim`에서 5분을 넘는 job이 있다. |
+| D2 | `ci.yml`과 `trunk-ci.yml`의 `runs-on` | 2.1 ("러너를 고르는 기준") | `ubuntu-slim`에서 5분을 넘는 job이 있다. |
 | T | 템플릿을 그대로 쓰는 파일(`bash <setup>/scripts/install.sh list`의 파일), `CLAUDE.md`의 네 절("commit", "push 전 절차", "PR 작성", "리뷰 규칙") | setup `SKILL.md`의 "이미 설정된 저장소" → "템플릿을 새 판으로 바꾸기", "commit과 push" | preflight가 "다름"으로 알렸고, diff가 프로젝트 값이 아니라 옛 템플릿의 줄이다. preflight가 옛 절차를 알린다. 템플릿의 테스트가 실패한다. |
 | D3 | commit gate의 `DEFAULT_MODE` | 1.6 ("enforce로 바꾸기") | 바꾸는 근거가 아니다. 사용자가 정한다(D1-24). 이 스킬은 gate 로그를 요약만 한다. |
 
@@ -101,7 +101,7 @@ setup 스킬은 그때의 프로젝트를 읽고 몇몇 파일을 썼다. `scrip
 
 **D. CI와 gate.** setup action의 버전 줄을 버전 파일과 비교한다. job 시간이 `ubuntu-slim`에서 5분을 넘으면 2.1의 "러너를 고르는 기준"을 읽는다. gate 로그는 1.6의 "enforce로 바꾸기" 1–2번의 기준으로 요약한다. observe로 쓴 기간, `would-block` 줄의 수, 각 줄이 "절차를 건너뛴 것"인지 "막으면 안 되는 commit"인지다. gate 로그는 이 clone에만 있다.
 
-**T. 템플릿.** "다름"인 파일마다 프로젝트의 파일과 `<setup>/playbook/templates/`의 파일을 diff로 비교한다. 템플릿 쪽 경로는 `install.sh`의 `files_of`에서 찾는다. 예: `.claude/skills/pr-work/SKILL.md`는 `templates/skills/pr-work.md`다. 다른 줄을 둘로 나눈다. setup의 "템플릿을 새 판으로 바꾸기"가 예로 든 프로젝트 값(`REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `RELEASE_BRANCHES`, `runs-on`, `risk` job의 prompt 등)과 프로젝트가 더한 줄은 `맞음`이다. 그 밖의 줄은 옛 템플릿이다. 옛 템플릿의 줄이 있으면 `낡음`이다. `CLAUDE.md`의 네 절은 `<setup>/playbook/templates/CLAUDE.md`의 같은 절과 비교한다. 플러그인 버전은 `<setup>/../../.claude-plugin/plugin.json`의 `version`이다. 보고에 쓴다.
+**T. 템플릿.** "다름"인 파일마다 프로젝트의 파일과 `<setup>/playbook/templates/`의 파일을 diff로 비교한다. 템플릿 쪽 경로는 `install.sh`의 `files_of`에서 찾는다. 예: `.claude/skills/pr-work/SKILL.md`는 `templates/skills/pr-work.md`다. 다른 줄을 둘로 나눈다. setup의 "템플릿을 새 판으로 바꾸기"가 예로 든 프로젝트 값(`REQUIRED_REVIEW`, `REQUIRED_CI`, `DEFAULT_MODE`, `RELEASE_BRANCHES`, `runs-on`, `risk` job의 prompt 등)과 프로젝트가 더한 줄은 `맞음`이다. 그 밖의 줄은 옛 템플릿이다. 옛 템플릿의 줄이 있으면 `낡음`이다. preflight가 "없음"으로 알린 파일 가운데 같은 묶음의 다른 파일이 있는 것은 새 판에서 더한 파일이다. 예: 1.9.0의 `trunk-ci.yml`(`ci` 묶음, 2.5). `낡음`으로 쓰고, PR C에서 `install.sh <묶음>`을 `--force` 없이 실행해서 넣는다. 없는 파일만 복사하고 다른 파일은 그대로 둔다. `CLAUDE.md`의 네 절은 `<setup>/playbook/templates/CLAUDE.md`의 같은 절과 비교한다. 플러그인 버전은 `<setup>/../../.claude-plugin/plugin.json`의 `version`이다. 보고에 쓴다.
 
 ### 2. 실행 확인
 
@@ -140,7 +140,7 @@ setup 스킬은 그때의 프로젝트를 읽고 몇몇 파일을 썼다. `scrip
    - **C2**: `review-rules`의 4절 3번대로 승인받은 번호의 문장만 넣는다. 문장을 바꾸지 않는다.
    - **C3**: 5.1의 형식을 지킨다. high는 승인받은 경로만 쓴다. 새 패턴마다 맞는 파일이 있는지 확인한다: `git ls-files | while IFS= read -r f; do case "$f" in <패턴>) echo "$f";; esac; done | head -n 3`.
    - **C4**: `risk` job prompt의 등급 예시 줄만 고친다. 그 밖의 줄은 바꾸지 않는다.
-   - **D1, D2**: 2.1을 따른다. 버전은 저장소의 버전 파일에서 읽는다. 외부 action은 최신 major 버전을 확인해서 쓴다. `ci.yml`은 `runs-on`만 바꾼다. `scripts/merge-gate.sh`의 `REQUIRED_CI`가 job 이름을 읽기 때문이다.
+   - **D1, D2**: 2.1을 따른다. 버전은 저장소의 버전 파일에서 읽는다. 외부 action은 최신 major 버전을 확인해서 쓴다. `ci.yml`은 `runs-on`만 바꾼다. `scripts/merge-gate.sh`의 `REQUIRED_CI`가 job 이름을 읽기 때문이다. `trunk-ci.yml`의 검사 job(`check`)의 `runs-on`도 같은 값으로 바꾼다(2.5).
    - **D3**: 사용자가 고른 경우에만 1.6의 "enforce로 바꾸기" 3–4번을 실행한다.
    - **T**: setup `SKILL.md`의 "템플릿을 새 판으로 바꾸기"를 Read로 읽고 그대로 따른다. `install.sh`는 `bash <setup>/scripts/install.sh --force <묶음>`으로 실행한다. 덮어쓰기 전에 diff에서 프로젝트 값을 모두 적어 두고, 덮어쓴 뒤에 다시 넣는다. 그다음 `scripts/commit-gate-test.sh`와, 있으면 `scripts/push-guard-test.sh`, `scripts/cherry-pick-test.sh`, `scripts/check-contract-test.sh`를 실행한다. 덮어쓴 파일을 프로젝트에 맞게 고치지 않는다. 고칠 것이 보이면 보고에 쓴다. 플러그인의 템플릿을 고칠 일이다.
 3. 앱 코드나 테스트를 고쳐야 하면 고치기 전에 멈춘다. 이유와 diff를 보여 주고 AskUserQuestion으로 따로 승인을 받는다. 선택지는 "이 diff로 고친다", "다른 방법", "이번에 고치지 않는다"다. 승인받으면 다른 브랜치와 PR로 나눈다. 그 PR은 프로젝트의 평소 절차를 따른다.
@@ -174,7 +174,7 @@ setup 스킬은 그때의 프로젝트를 읽고 몇몇 파일을 썼다. `scrip
 
 ### 6. merge 뒤 확인
 
-PR C를 merge했으면 default branch에서 `bash <setup>/scripts/preflight.sh`를 다시 실행한다. 템플릿을 그대로 쓰는 파일에 "다름"이 남지 않았는지 확인한다. 프로젝트 값 때문에 남은 "다름"은 정상이다. `.claude/hooks/`를 바꿨으면 새 세션부터 적용된다고 알린다.
+PR C를 merge했으면 default branch에서 `bash <setup>/scripts/preflight.sh`를 다시 실행한다. 템플릿을 그대로 쓰는 파일에 "다름"이 남지 않았는지 확인한다. 프로젝트 값 때문에 남은 "다름"은 정상이다. `.claude/hooks/`의 스크립트를 바꿨으면 다음 hook 실행부터 적용된다고 알린다. hook은 실행할 때마다 그 파일을 읽는다. `.claude/settings.json`의 hook 설정을 바꿨으면 열린 세션도 file watcher로 대개 반영한다고 알린다([문서](https://code.claude.com/docs/ko/hooks)). 확인은 새 세션에서 한다.
 
 `verify`나 "명령" 절을 고쳤으면 실행한다. commit 직전 지시는 세션이 시작할 때 `verify` skill이 있어야 붙는다(1.3의 설정 절차 6번). 그래서 고친 skill과 `CLAUDE.md`를 처음부터 읽은 새 세션에서 확인한다.
 

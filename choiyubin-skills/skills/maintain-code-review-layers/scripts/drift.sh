@@ -339,6 +339,18 @@ else
   echo "$ACT: $REF 에 없음"
 fi
 
+TCI=.github/workflows/trunk-ci.yml
+if in_ref "$TCI"; then
+  echo "trunk-ci.yml 의 검사 job 의 러너: $(git show "$REF:$TCI" | sed -n '/^  check:/,/^  issue:/s/^[[:space:]]*runs-on:[[:space:]]*//p' | tr '\n' ' ')(ci.yml 과 같아야 합니다. 플레이북 2.5)"
+  # 열린 issue 는 merge 뒤 trunk 가 깨진 채로 있다는 뜻이다(trunk-based-rules.md 10절).
+  if [ "$GH" -eq 1 ]; then
+    n=$(gh issue list --state open --search "trunk CI 실패 in:title" --json number --jq 'length' 2>/dev/null || echo '?')
+    echo "열린 trunk CI 실패 issue: ${n}개"
+  fi
+else
+  echo "$TCI: $REF 에 없음  → 1.9.0 에서 더한 파일입니다(T, ci 묶음)."
+fi
+
 CI=.github/workflows/ci.yml
 if in_ref "$CI"; then
   echo "ci.yml 의 러너: $(git show "$REF:$CI" | sed -n 's/^[[:space:]]*runs-on:[[:space:]]*//p' | sort -u | tr '\n' ' ')| timeout-minutes: $(git show "$REF:$CI" | sed -n 's/^[[:space:]]*timeout-minutes:[[:space:]]*//p' | sort -u | tr '\n' ' ')"

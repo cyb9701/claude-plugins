@@ -75,9 +75,11 @@ case "$T" in
 esac
 
 echo "[4/5] 토큰이 동작하는지 확인합니다(claude -p, 구독 사용량을 조금 씁니다)."
-# ANTHROPIC_API_KEY 와 ANTHROPIC_AUTH_TOKEN 은 CLAUDE_CODE_OAUTH_TOKEN 보다 먼저 쓰인다. 남아 있으면 틀린 토큰도 통과한다. 서브셸에서 지운다.
+# 문서의 인증 우선순위에서 클라우드 제공자(CLAUDE_CODE_USE_BEDROCK/VERTEX/FOUNDRY), ANTHROPIC_AUTH_TOKEN,
+# ANTHROPIC_API_KEY, 설정의 apiKeyHelper 는 CLAUDE_CODE_OAUTH_TOKEN 보다 먼저 쓰인다. 남아 있으면 틀린 토큰도 통과한다.
+# 환경 변수는 서브셸에서 지운다. 설정 파일의 apiKeyHelper 와 env 의 값은 지우지 못한다. 그 경우는 이 확인을 믿지 않는다.
 # env -u 로 지우지 않는다. 토큰이 env 의 명령줄 인자에 남는다.
-if ! (unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok") >/dev/null 2>&1; then
+if ! (unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY; CLAUDE_CODE_OAUTH_TOKEN="$T" claude -p "ok") >/dev/null 2>&1; then
   echo "이 토큰으로 claude -p 가 실패했습니다. 아무것도 넣지 않았습니다. claude setup-token 으로 새 토큰을 만드세요." >&2
   exit 1
 fi

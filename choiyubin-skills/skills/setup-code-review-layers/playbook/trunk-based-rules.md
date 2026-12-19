@@ -19,11 +19,11 @@ Git Flow에서 Trunk-Based Development(TBD)로 옮길 때 쓰는 규칙의 템�
 
 ## 1. TBD의 규칙
 
-1. 저장소의 활성 브랜치는 3개 이하로 둡니다.
+1. 저장소의 활성 브랜치는 3개 이하로 둡니다. 이 문서는 trunk와 작업 브랜치만 셉니다. 출시 브랜치(4절)는 직접 commit하지 않고 cherry-pick PR만 받아서 세지 않습니다. DORA는 출시 브랜치를 셀지 정하지 않습니다. 이 구분은 가정입니다.
 2. 하루에 한 번 이상 trunk(`main`)에 merge합니다.
 3. code freeze와 통합 기간을 두지 않습니다.
 4. 작업은 작은 단위로 나눕니다.
-5. 작업 브랜치는 개발자 한 명(또는 한 쌍)이 하나만 열고, 2일 안에 merge하고 삭제합니다.
+5. 작업 브랜치는 개발자 한 명(또는 한 쌍)이 하나만 엽니다. 2번대로 하루 안에 merge하는 것이 목표입니다. 늦어도 2일 안에 merge하고 삭제합니다.
 
 근거:
 - DORA: "Have three or fewer active branches in the application's code repository. Merge branches to trunk at least once a day. Don't have code freezes and don't have integration phases." / "each developer divides their own work into small batches" / "branches in trunk-based development typically last no more than a few hours"
@@ -142,7 +142,7 @@ gh api -X PATCH repos/<owner>/<repo> \
 함께 하는 설정:
 
 - `Automatically delete head branches`를 켭니다.
-- ruleset을 쓸 수 있는 저장소만 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2). 이 규칙은 squash나 rebase merge를 허용해야 쓸 수 있습니다.
+- ruleset을 쓸 수 있는 저장소만 `Require linear history`를 넣습니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2). 이 규칙은 squash나 rebase merge를 허용해야 쓸 수 있습니다. 플레이북의 ruleset JSON(`templates/reference/ruleset-*.json`)에는 이 규칙이 없습니다. 넣으려면 `rules`에 `{"type": "required_linear_history"}`를 더하세요.
 
 근거:
 - [GitHub: Configuring commit squashing](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests): "The default message uses the commit title and message if the pull request contains only 1 commit" / "You can also choose to use just the pull request title, the pull request title and commit details, or the pull request title and description."
@@ -375,6 +375,8 @@ git tag --contains <새 SHA>                                                    
 
 ## 10. `main`이 깨졌을 때
 
+이 절은 `main`이 깨진 것을 알아챈 뒤의 절차입니다. 플레이북의 `trunk-ci.yml`이 merge마다 `main`을 검사하고, 실패하면 "trunk CI 실패: main" issue를 엽니다(13절 3번). 그 issue가 열리면 아래를 합니다. 고친 commit이 merge되어 다음 실행이 통과하면 issue가 닫힙니다.
+
 1. 몇 분 안에 고칠 수 없으면 원인 커밋을 revert합니다. revert도 PR로 넣습니다. default branch로의 직접 push는 막혀 있습니다(플레이북 5.6). `gh pr revert <번호>`는 GitHub에서 revert PR을 엽니다. 로컬에서 push하지 않으므로 push 전 절차를 실행하지 않습니다. CI와 AI 리뷰는 실행됩니다. 이 명령은 실행하지 않았습니다.
    - revert PR도 AI 리뷰를 기다린 뒤에 merge합니다(14절). 플레이북의 테스트에서 push부터 모든 check가 끝나기까지 2분 19초–3분 6초였습니다(플레이북 6.7). AI 리뷰를 건너뛰어도 CI는 기다려야 해서 줄어드는 시간이 짧습니다. 되돌린 코드를 그 뒤의 커밋이 쓰고 있을 수 있습니다.
    - AI 리뷰가 실행되지 않으면(예: 구독 사용량 한도) 플레이북 5.3대로 `--reviewed-by-me`를 씁니다.
@@ -425,7 +427,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 ## 13. 프로젝트가 정할 설정
 
-코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
+코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 예외는 3번의 merge 뒤 trunk CI이고, 플레이북의 템플릿이 넣습니다(플레이북 2.5). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
 
 **1. 출시 브랜치와 태그 보호**
 - 플레이북의 deny 규칙은 Claude가 default branch로 push하는 것만 막습니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(D5-13)도 default branch만 막습니다. 출시 브랜치에 PR로만 넣으려면(4절, 9절) 프로젝트의 `.claude/settings.json`의 `permissions.deny`에 규칙을 더합니다. 아래는 `release/x.y` 형식의 예입니다. Claude Code 2.1.340에서 이 규칙이 `git push --tags`, `--follow-tags`, `origin release/1.5`, `origin +release/1.5`, `HEAD:release/1.5`를 막고 작업 브랜치의 push를 막지 않는 것을 확인했습니다(2026-12-10, 로컬 실행).
@@ -466,8 +468,10 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 ```
 
 **3. merge 뒤 trunk의 CI**
-- 플레이북의 `ci.yml`은 `pull_request`에서만 실행합니다(플레이북 2.1). 각각 통과한 PR 두 개가 합쳐져서 trunk가 깨질 수 있습니다. 10절은 깨진 것을 알아챈다고 전제합니다.
-- 프로젝트가 따로 workflow를 둡니다. 예: `on: push: branches: [main, 'release/**']`에서 `scripts/check.sh all`을 실행합니다. 템플릿 `ci.yml`에 `push` 트리거를 더하지 않습니다. 그 파일은 PR 번호(`concurrency`)와 `github.base_ref`(`--since`)를 씁니다. `push`에서는 둘 다 비어 있습니다.
+- 플레이북의 `ci.yml`은 `pull_request`에서만 실행합니다(플레이북 2.1). 각각 통과한 PR 두 개가 합쳐져서 trunk가 깨질 수 있습니다. 예: PR A가 함수 이름을 바꾸고, A보다 먼저 열린 PR B가 옛 이름을 부릅니다. 두 PR의 CI는 모두 통과하고, 둘 다 merge하면 빌드가 깨집니다.
+- 플레이북의 템플릿 `trunk-ci.yml`이 이것을 맡습니다(플레이북 2.5, 사용자 결정 2026-12-19). default branch와 `release/*`에 push될 때마다 `scripts/check.sh`의 네 검사를 전체로 실행합니다. 실패하면 브랜치마다 issue 하나를 열고, 다음 실행이 통과하면 닫습니다. merge를 막지 않습니다.
+- 템플릿 `ci.yml`에 `push` 트리거를 더하지 않습니다. 그 파일은 PR 번호(`concurrency`)와 `github.base_ref`(`--since`)를 씁니다. `push`에서는 둘 다 비어 있습니다.
+- 설정 전에 자른 출시 브랜치에는 `trunk-ci.yml`이 없어서 실행되지 않습니다. 4번의 "`ci.yml`이 없는 출시 브랜치"와 같은 방법으로 넣습니다.
 
 **4. 출시 브랜치로 가는 PR에서 막힐 수 있는 것**
 - **리뷰 workflow가 default branch와 다름 (추정, 실행하지 않음):** PR의 workflow는 PR의 merge commit에 든 파일로 실행됩니다. 출시 브랜치로 가는 PR의 merge commit에는 출시 브랜치의 workflow가 들어갑니다. 출시 브랜치를 자른 뒤 trunk에서 리뷰 workflow를 고치면 두 파일이 달라집니다. 출시 브랜치는 trunk로 merge하지 않아서 다시 같아지지 않습니다. Action은 workflow 파일이 default branch의 것과 같아야 토큰을 받습니다(플레이북 3.1의 예외 "default branch의 workflow를 고친 직후의 열린 PR"). 그러면 리뷰가 실패하고 merge gate가 막습니다. 방법은 두 가지입니다. workflow를 고친 trunk의 커밋을 출시 브랜치에도 cherry-pick합니다. 또는 그 PR을 `scripts/merge-pr.sh <번호> --reviewed-by-me "<이유>"`로 merge합니다(플레이북 5.3).
@@ -521,7 +525,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | `main`이 깨졌을 때의 revert PR (10절) | AI 리뷰를 기다린다 | 사용자 결정 |
 | 출시 브랜치와 태그 보호 (13절) | `<deny 규칙 / pre-push hook의 RELEASE_BRANCHES / ruleset / 조합 / 안 함>` | 미정 |
 | cherry-pick PR을 만드는 쪽 (13절) | `<사람 / Claude>` | 미정 |
-| merge 뒤 trunk의 CI (13절) | `<쓴다 / 쓰지 않는다>` | 미정 |
+| merge 뒤 trunk의 CI (13절) | 쓴다. 템플릿 `trunk-ci.yml`. 실패하면 issue를 열고 통과하면 닫음 | 사용자 결정 (2026-12-19) |
 
 ## 15. 확인하지 못한 것
 
@@ -530,5 +534,5 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - cherry-pick 판정으로 GitHub에서 merge한 적은 없습니다. 1.7.4의 `merge-gate.sh --cherry-pick`은 실제 프로젝트의 cherry-pick PR에서 `risk: cherry-pick`, `result: ready`를 출력했습니다(2026-12-18, `--label` 없이 실행). 봇이 연 스레드의 `author.__typename`이 `Bot`인 것은 GitHub GraphQL로 확인했습니다.
 - cherry-pick PR을 GitHub에서 squash merge한 커밋에 `(cherry picked from commit …)` 줄이 남는지는 확인하지 않았습니다. `main`으로 가는 PR에서, 기본 메시지가 `Pull request title and commit details`이면 squash 커밋의 본문에 커밋 메시지가 들어가는 것은 확인했습니다.
 - `scripts/merge-pr.sh`는 `gh pr merge`로 merge합니다. gh는 `--subject`가 없으면 제목을 보내지 않습니다. 그때 API merge는 저장소의 기본 메시지 설정(5절)을 따릅니다([GitHub changelog](https://github.blog/changelog/2022-08-23-new-options-for-controlling-the-default-commit-message-when-merging-a-pull-request/)). 실행하지 않았습니다. 처음 merge한 뒤 `git log -1 origin/main`으로 확인하세요. 다르면 `scripts/merge-pr.sh <번호> --squash --delete-branch --subject "<PR 제목> (#<번호>)"`를 씁니다.
-- 출시 브랜치를 대상으로 한 PR은 GitHub에서 실행하지 않았습니다. base가 default branch가 아닌 다른 PR에서는 CI와 리뷰가 실행됐습니다(플레이북 2.1). workflow 파일과 스크립트를 읽어서 확인했습니다. 네 workflow에는 브랜치 필터가 없어서 이 PR에서도 실행됩니다. `ci`, `risk` job, 보안 리뷰는 base 브랜치(`github.base_ref`)와 비교합니다. `.github/risk-paths`도 base 브랜치의 것을 읽습니다. `review` job은 default branch의 `REVIEW.md`를 읽습니다. `merge-gate.yml`은 default branch의 스크립트로 판정합니다. 13절의 4번은 추정입니다.
+- 출시 브랜치를 대상으로 한 PR은 GitHub에서 실행하지 않았습니다. base가 default branch가 아닌 다른 PR에서는 CI와 리뷰가 실행됐습니다(플레이북 2.1). workflow 파일과 스크립트를 읽어서 확인했습니다. PR에서 실행되는 네 workflow에는 브랜치 필터가 없어서 이 PR에서도 실행됩니다. `ci`, `risk` job, 보안 리뷰는 base 브랜치(`github.base_ref`)와 비교합니다. `.github/risk-paths`도 base 브랜치의 것을 읽습니다. `review` job은 default branch의 `REVIEW.md`를 읽습니다. `merge-gate.yml`은 default branch의 스크립트로 판정합니다. 13절의 4번은 추정입니다.
 - `flutter build`의 옵션은 문서로만 확인했습니다.

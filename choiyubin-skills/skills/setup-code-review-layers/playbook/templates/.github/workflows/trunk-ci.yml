@@ -63,7 +63,7 @@ jobs:
       RESULT: ${{ needs.check.result }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       # 브랜치마다 열린 issue 는 하나다. 본문의 첫 줄로 찾는다.
-      MARK: '<!-- trunk-ci branch=${{ github.ref_name }} -->'
+      MARK: "<!-- trunk-ci branch=${{ github.ref_name }} -->"
     steps:
       - name: 실패하면 issue 를 열고, 통과하면 닫기
         run: |

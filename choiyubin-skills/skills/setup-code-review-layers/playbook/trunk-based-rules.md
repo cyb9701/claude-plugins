@@ -490,21 +490,23 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 `pr-work` skill(`templates/skills/pr-work.md`)은 `gh pr create --base <base 브랜치>`로 PR을 엽니다. 출시 브랜치로 가는 PR은 프로젝트 `CLAUDE.md`의 "cherry-pick PR" 절을 따릅니다. 그 절이 없으면 "push 전 절차"가 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. 그래서 Branch for release를 고른 프로젝트는 `CLAUDE.md`에 아래 절을 넣습니다. 사람도 9절의 명령으로 만들 수 있습니다.
 
-두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다. 이 절을 넣은 프로젝트에서 리뷰가 두 가지를 더 지적했습니다. 이 절이 `CLAUDE.md`의 다른 규칙(브랜치를 default branch에서 만든다, push마다 push 전 절차를 한다)과 충돌한다는 것과, 출시 브랜치에서 자른 브랜치에는 `scripts/cherry-pick.sh`가 없거나 옛 파일이라는 것입니다. 아래 절의 첫 줄과 verify 줄이 그 지적을 반영합니다.
+두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다. 이 절을 넣은 프로젝트에서 리뷰가 두 가지를 더 지적했습니다. 이 절이 `CLAUDE.md`의 다른 규칙(브랜치를 default branch에서 만든다, push마다 push 전 절차를 한다)과 충돌한다는 것과, 출시 브랜치에서 자른 브랜치에는 `scripts/cherry-pick.sh`가 없거나 옛 파일이라는 것입니다. 아래 절의 첫 줄과 verify 줄이 그 지적을 반영합니다. 그 뒤에 리뷰가 pending 줄에서 두 가지를 더 지적했습니다(2026-12-20). pending 줄도 작업 폴더의 파일을 실행했다는 것과, 목록을 전부 넣으라는 뜻으로 읽힌다는 것입니다. 예를 들어 `pending origin/release/2.12.1 rc`에는 다음 출시(2.13.0)의 수정과 버전 올림도 나옵니다. 아래 절의 pending 줄과 그다음 줄이 그 지적을 반영합니다.
 
 ```markdown
 ## cherry-pick PR
 
 - 이 절은 출시 브랜치로 가는 브랜치에서 이 파일의 다른 규칙보다 먼저 적용한다. 브랜치를 만드는 규칙과 "push 전 절차"가 해당한다.
 - 출시 브랜치로 가는 브랜치(`fix/<x.y>-…`)는 `origin/release/<x.y>`에서 만들고, `gh pr create --base release/<x.y>`로 연다. `pr-work` skill의 `<base 브랜치>`는 `release/<x.y>`다.
-- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. 먼저 `git fetch -q origin`으로 출시 브랜치를 새로 받는다. 그다음 아래 명령을 한 번에 실행한다. `refs/heads/`를 붙이는 이유는 원격에 이름이 같은 태그가 있으면 짧은 이름이 태그를 가져오기 때문이다. `FETCH_HEAD`를 바로 commit으로 바꿔 쓰는 이유는 편집기나 다른 도구가 그 사이에 fetch하면 `FETCH_HEAD`가 바뀌기 때문이다.
-  `git fetch -q origin refs/heads/<default branch> && def=$(git rev-parse FETCH_HEAD) && git show "$def:scripts/cherry-pick.sh" > <임시 폴더>/cherry-pick.sh && sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD "$def"`
+- push 전에 `<default branch>`의 `scripts/cherry-pick.sh`로 verify한다. 출시 브랜치에는 그 파일이 없거나 옛 파일일 수 있기 때문이다. 먼저 `git fetch -q origin`으로 출시 브랜치를 새로 받는다. 그다음 아래 명령을 한 번에 실행한다. `refs/heads/`를 붙이는 이유는 원격에 이름이 같은 태그가 있으면 짧은 이름이 태그를 가져오기 때문이다. `FETCH_HEAD`를 바로 commit으로 바꿔 쓰는 이유는 편집기나 다른 도구가 그 사이에 fetch하면 `FETCH_HEAD`가 바뀌기 때문이다. `${def}`처럼 중괄호를 쓰는 이유는 zsh가 `"$def:scripts"`의 `:s`를 치환 수정자로 읽어서 경로가 깨지기 때문이다.
+  `git fetch -q origin refs/heads/<default branch> && def=$(git rev-parse FETCH_HEAD) && git show "${def}:scripts/cherry-pick.sh" > <임시 폴더>/cherry-pick.sh && sh <임시 폴더>/cherry-pick.sh verify origin/release/<x.y> HEAD "$def"`
   통과하면 push 전 절차를 실행하지 않는다. 원래 PR에서 리뷰한 변경과 같기 때문이다.
 - 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
 - merge 확인은 `pr-work` skill대로 `<default branch>`의 `scripts/merge-gate.sh`에 `--cherry-pick`을 붙여 실행한다. 스크립트가 verify를 직접 실행한다.
 - 원격에 출시 브랜치(`release/*`)가 생긴 뒤부터 `cp: rc`와 `cp: live` 라벨을 쓴다. 그 전에는 붙이지 않고 묻지 않는다.
 - 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 출시에 넣을지와 어느 라벨인지는 사용자가 정한다. 사용자가 말하지 않았으면 묻는다.
-- 사용자가 cherry-pick PR을 요청하면 `scripts/cherry-pick.sh pending origin/release/<x.y> <rc 또는 live>`의 목록에 있는 PR만 출력 순서대로 넣는다.
+- 사용자가 cherry-pick PR을 요청하면 `<default branch>`의 `scripts/cherry-pick.sh`로 후보 목록을 구한다. verify 줄과 같은 이유로, 같은 방법으로 꺼낸 파일을 실행한다.
+  `git fetch -q origin refs/heads/<default branch> && def=$(git rev-parse FETCH_HEAD) && git show "${def}:scripts/cherry-pick.sh" > <임시 폴더>/cherry-pick.sh && sh <임시 폴더>/cherry-pick.sh pending origin/release/<x.y> <rc 또는 live>`
+- 목록은 후보다. 라벨에는 출시 버전이 없어서, 출시 브랜치가 둘 이상이면 다른 출시에 넣을 수정과 버전 올림도 나온다. 넣을 PR은 사용자가 고른다. 사용자가 고르지 않았으면 목록을 보여 주고 묻는다. 목록에 없는 PR은 넣지 않는다. 고른 PR은 출력 순서대로 넣는다.
 - 출시 브랜치와 태그에 push하지 않는다.
 ```
 

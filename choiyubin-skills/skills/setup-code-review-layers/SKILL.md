@@ -25,7 +25,7 @@ disable-model-invocation: true
 └── playbook/     플레이북의 원본이다. 설정을 실행하는 동안에는 고치지 않는다.
     ├── code-review-layer-playbook.md    절차서. 2,700줄이 넘는다.
     ├── playbook-test-records.md         테스트의 표와 실행 기록
-    ├── trunk-based-rules.md             TBD 전환 규칙의 템플릿. 설정 단계에서는 쓰지 않는다.
+    ├── trunk-based-rules.md             TBD 전환 규칙의 템플릿. 설정 단계에서는 출시 방법을 정할 때만 쓴다(준비 3번).
     ├── templates/                       프로젝트의 같은 경로로 복사하는 파일
     │   ├── skills/                      .claude/skills/<이름>/SKILL.md 로 복사하는 파일
     │   └── reference/                   예시다. 복사하지 않는다.
@@ -60,7 +60,7 @@ disable-model-invocation: true
 - 스크립트의 종료 코드는 각 파일의 맨 위 주석에 있다. `wait-for.sh`가 exit 124로 끝나면 다시 실행한다. `wait-for.sh merge`가 exit 3으로 끝나면 PR이 merge되지 않고 닫혔다. 사용자에게 알리고 멈춘다. `install.sh`가 exit 3으로 끝나면 템플릿과 "다름"인 파일이 있다. 덮어쓰지 않는다. 아래 "이미 설정된 저장소"를 따른다.
 - `.env` 같은 비밀 파일은 Bash로도 다루지 않는다. `cp`, `cat`, `wc`, `stat`, `ls`도 쓰지 않는다. 사용자 설정의 deny 규칙이 막는 파일이다. 규칙을 비켜 가는 선택지(예: "Claude가 복사")를 질문에 넣지 않는다. 비밀 파일이 필요하면 사용자가 옮기고, 결과는 `verify`의 실행으로 확인한다.
 - 사용자에게 묻지 않고 기본값으로 정하는 것이 있다. 아래 "기본값"의 표를 따른다. 정한 값은 ① 승인 묶음에 적는다. 사용자는 그 자리에서 바꿀 수 있다.
-- 조건에 따라 생기는 질문은 그 조건이 보일 때만 한다. 예: `jq`가 없다, 작업 트리에 commit하지 않은 변경이 있다, 플레이북이 다루지 않는 프로젝트다, 고치지 않을 리뷰 지적이 있다(6.1의 12번). `.claude/`에 쓸 때 뜨는 권한 확인 창도 사용자가 허용한다.
+- 조건에 따라 생기는 질문은 그 조건이 보일 때만 한다. 예: 출시 방법이 정해지지 않았다(준비 3번), `jq`가 없다, 작업 트리에 commit하지 않은 변경이 있다, 플레이북이 다루지 않는 프로젝트다, 고치지 않을 리뷰 지적이 있다(6.1의 12번). `.claude/`에 쓸 때 뜨는 권한 확인 창도 사용자가 허용한다.
 
 ### 기본값
 
@@ -127,6 +127,11 @@ disable-model-invocation: true
      - `ruleset: 쓸 수 없음`, 어느 줄이든 `확인하지 못함`, 또는 `ruleset:` 줄이 없음(GitHub가 아니거나 gh가 읽지 못함): 묻지 않는다. 9번에서 pre-push hook을 넣는다고 알린다.
      - `pull_request 규칙: 없음`: AskUserQuestion으로 "ruleset (블로그 방식, 권장)"과 "pre-push hook" 가운데 고르게 한다. 질문에 두 가지를 쓴다. ruleset은 저장소 설정을 바꾸고 관리자 권한이 필요하다. hook은 `--no-verify`와 hooksPath가 없는 clone에서는 막지 못한다.
      - ruleset을 고르면 바로 `gh api -X POST "repos/<소유자>/<저장소>/rulesets" --input <skill>/playbook/templates/reference/ruleset-protect-default.json`을 실행한다. 고른 것이 실행 승인이다. 실패하면(관리자 권한이 없을 때 등) 사용자에게 오류를 알리고 hook으로 바꾼다. 최소 ruleset에는 required check가 없어서 설정 PR의 merge를 막지 않는다(5.6).
+   - 출시 방법(`playbook/trunk-based-rules.md`의 3절): 범위에 계층 5가 있을 때만 정한다. 프로젝트의 `CLAUDE.md`에 `출시 방법:` 줄이 있거나 프로젝트 문서가 출시 방법을 이미 정했으면 묻지 않고 그 값을 쓴다. 없으면 3절을 읽고 AskUserQuestion으로 묻는다. 위 D5-13의 질문이 있으면 함께 묻는다. 추천을 붙이지 않는다. 사용자가 프로젝트마다 정하기로 했다. 이 프로젝트에서 확인한 사실(배포 설정, 스토어 앱인지, 이미 있는 `release/*` 브랜치)을 질문에 쓴다. 선택지는 넷이다.
+     - "Release from trunk": trunk에서 바로 출시한다. 출시 브랜치와 cherry-pick을 쓰지 않는다.
+     - "Branch for release (`release/x.y`)": 출시 브랜치를 자르고 hotfix도 같은 브랜치에 넣는다.
+     - "Branch for release (`release/x.y.z`)": 출시 브랜치를 자르고 hotfix는 출시 태그에서 새로 자른다.
+     - "아직 정하지 않음": 아무것도 넣지 않는다. 마지막 보고에 남은 결정으로 쓴다.
    - 작업 트리에 commit하지 않은 변경이 있다: 그 변경이 작업 브랜치로 함께 옮겨져 설정 commit에 섞일 수 있다. 상태를 알리고 사용자와 정한다. 지금 브랜치가 `chore/code-review-layers`이고 변경이 이 스킬이 넣는 파일뿐이면 앞선 설치가 남긴 것이다. 묻지 않고 이어 간다. 지금 브랜치가 default branch가 아니거나 linked worktree인 것은 문제가 아니다. 작업 브랜치는 `origin/<default branch>`에서 만든다.
 4. 범위는 "기본값"의 표대로 정한다. 묻지 않는다. 사용자가 계층의 중간 번호에서 멈추라고 했으면(예: "check.sh까지만") 그 번호의 설치가 끝난 뒤에 commit하지 않고 멈춘다. 그 번호의 절에 있는 "내가 확인할 것"을 보고한다.
 5. 작업 브랜치로 바꾼다. 먼저 `gh pr list --head chore/code-review-layers --state all --json number,state`로 설정 PR을 찾는다. 앞서 만든 설정 파일은 이 브랜치에만 있을 수 있다. 그래서 상태를 보기 전에 바꾼다.
@@ -165,6 +170,8 @@ disable-model-invocation: true
 - default branch가 `main`이 아니면 "명령" 절의 예시 `origin/main`을 그 이름으로 바꾼다.
 - 계층의 일부만 켜면 이 절들과 skill이 아직 없는 파일을 가리킨다. 예: `.github/pull_request_template.md`, `scripts/merge-pr.sh`. 문장을 바꾸거나 절을 더해서 메우지 않는다. 마지막 보고에 쓴다.
 
+- 준비 3번에서 출시 방법을 정했으면 `trunk-based-rules.md` 3절의 "출시" 절을 프로젝트의 `CLAUDE.md`에 넣는다. Branch for release이면 13절 2번의 "cherry-pick PR" 절도 넣는다. `<default branch>`와 `<x.y>`를 이 프로젝트의 값으로 바꾼다.
+
 **6번 (1.3).** `section.sh 1.3`을 읽는다. 요청문대로 `.claude/skills/verify/SKILL.md`를 쓴다.
 
 - "skill에 넣을 것"의 여섯 항목과 조건 세 가지를 지킨다. `templates/reference/verify-skill/SKILL.vite-react.md`는 예제다. 복사하지 않는다.
@@ -192,6 +199,7 @@ preflight가 다른 git hook(husky, lefthook, pre-commit 프레임워크, `.git/
 4. 준비 3번에서 push를 hook으로 막기로 했을 때만: `install.sh push-guard`를 실행한다. Git LFS 저장소는 `.githooks/pre-push`의 주석대로 LFS 줄을 더한다. 그다음 두 가지를 확인한다(5.6의 "설정 절차: pre-push hook").
    - `scripts/push-guard-test.sh`의 마지막 줄이 `결과: PASS 33, FAIL 0`이다.
    - 이 clone에 연결되었다. `F=$(mktemp) && printf 'x 0 refs/heads/<default branch> 0\n' >"$F" && git hook run --to-stdin="$F" pre-push -- origin url`의 출력에 "직접 push 하지 않습니다"가 있다. 아무것도 push하지 않는다. 종료 코드로 판단하지 않는다. 연결되지 않았을 때도 1이다.
+5. 준비 3번에서 Branch for release를 골랐을 때만: 4번을 건너뛰었으면 `install.sh push-guard`를 실행하고 4번의 두 가지를 확인한다. 그다음 `.githooks/pre-push`의 `RELEASE_BRANCHES`를 `'release/*'`로 바꾼다. 출시 브랜치용 ruleset은 Claude가 만들지 않는다. ruleset을 쓸 수 있는 저장소이면 `trunk-based-rules.md` 13절 1번의 방법을 마지막 보고에 쓴다. 실행으로 확인하지 않은 방법이라고 알린다.
 
 gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
@@ -207,7 +215,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
 **14번 (4.2).** `section.sh 4.2`와 `section.sh 4.1`의 "예외"를 읽는다. `install.sh security-review`를 실행한다. 내용은 바꾸지 않는다.
 
-**15번.** `install.sh merge-scripts`를 실행한다. 설정하지 않은 계층이 있으면 `scripts/merge-gate.sh`의 `REQUIRED_REVIEW`에서 그 줄을 지운다(5.4).
+**15번.** `install.sh merge-scripts`를 실행한다. 설정하지 않은 계층이 있으면 `scripts/merge-gate.sh`의 `REQUIRED_REVIEW`에서 그 줄을 지운다(5.4). Branch for release를 골랐으면 `trunk-based-rules.md` 5절의 squash 기본 메시지가 필수다. 지금 값을 읽고, 다르면 바꾸는 명령을 ① 승인 묶음에 쓴다. 승인을 받은 뒤에 실행한다. `cp: rc`, `cp: live` 라벨도 승인 뒤에 만든다.
 
 **16번 (5.4).** `section.sh 5.4`와 `section.sh 5.1`의 "`.github/risk-paths`의 형식"을 읽는다. `install.sh risk`를 실행한다. 저장소를 읽고 민감한 경로의 후보를 고른다. 기준은 5.1의 high의 뜻이다. 후보는 승인 묶음에 적고, 승인받은 경로만 `high`로 적는다(5.4의 3번).
 
@@ -227,6 +235,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
   - `REVIEW.md`에 더한 줄(D1-20)
   - `.github/risk-paths`의 `high` 경로(5.4의 3번)
   - `risk` job prompt의 등급 예시를 고칠 곳
+- 준비 3번에서 정한 출시 방법과 그에 따라 넣은 것
 - 위 "기본값"의 표에서 정한 값. 확인용 PR의 문서 내용을 포함한다.
 - 9번에서 다른 git hook을 지웠으면 지운 파일, `scripts/check.sh`로 옮긴 검사, 옮기지 않은 명령과 그 이유
 - 승인 뒤에 사용자가 실행할 명령 한 줄(아래 ②). 미리 보여 주면 사용자가 바로 실행할 수 있다.
@@ -359,7 +368,7 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
 | merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 예외로 merge 뒤 trunk의 CI는 `ci` 묶음의 `trunk-ci.yml`이 맡는다(`section.sh 2.5`). 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
-| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR을 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방식은 프로젝트마다 다르다. 그래서 대부분은 이 스킬이 넣지 않고 프로젝트와 사용자가 정한다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. 값을 바꿀지는 사용자에게 묻는다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR을 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방법은 프로젝트를 설정할 때 사용자가 정한다(준비 3번). Branch for release의 보호 방법과 cherry-pick PR을 만드는 쪽은 13절 1, 2번에 정해져 있다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. `RELEASE_BRANCHES`가 비어 있으면 `'release/*'`로, squash 기본 메시지가 다르면 5절의 값으로 바꾸자고 제안하고, 승인을 받은 뒤에 바꾼다. |
 | Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소

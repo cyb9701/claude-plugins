@@ -11,7 +11,7 @@ Git Flow에서 Trunk-Based Development(TBD)로 옮길 때 쓰는 규칙의 템�
 
 ## 전체 흐름
 
-14절의 결정을 넣은 예입니다. 출시 방법은 Branch for release(3절), 출시 브랜치는 `release/x.y` 형식입니다. 그림의 원본은 [assets/trunk-release-flow.svg](assets/trunk-release-flow.svg)입니다.
+14절의 결정을 넣은 예입니다. 출시 방법은 프로젝트가 정합니다(3절). 이 그림은 Branch for release를 고른 경우이고, 출시 브랜치는 `release/x.y` 형식입니다. 그림의 원본은 [assets/trunk-release-flow.svg](assets/trunk-release-flow.svg)입니다.
 
 ![Trunk 기반 앱 출시 흐름. 작업은 PR로 main에 merge하고 merge마다 내부 빌드를 배포합니다. 출시 며칠 전 작업 D 커밋에서 release/1.5를 자르고 v1.5.0-rc.1로 베타 빌드를 만듭니다. QA 버그는 main에서 고치고 release로 cherry-pick PR을 넣은 뒤 rc.2로 다시 빌드합니다. QA를 통과한 빌드를 심사에 제출하고, 승인되면 같은 커밋에 v1.5.0 태그를 붙입니다. 출시 후 버그는 main에서 고치고 cherry-pick PR로 넣은 뒤 v1.5.1-rc.1로 바로 심사에 제출하고, 승인되면 v1.5.1 태그를 붙입니다. release 브랜치는 main으로 merge하지 않습니다.](assets/trunk-release-flow.svg)
 
@@ -73,14 +73,47 @@ TBD 사이트는 출시 빈도로 두 방법을 나눕니다.
 | Release from trunk | 아주 자주 출시하는 팀 | 없음 | trunk에서 고치고 다시 출시(roll forward) |
 | Branch for release | 하루 한 번 이하로 출시하는 팀 | 있음 | trunk에서 고치고 출시 브랜치로 cherry-pick |
 
-- 이 프로젝트의 방법: `<Release from trunk / Branch for release>`
-- Release from trunk를 고르면 4절의 출시 브랜치와 9절을 쓰지 않습니다.
+이 문서는 기본값을 두지 않습니다. 프로젝트를 설정할 때 사용자가 둘 중 하나를 고릅니다(사용자 결정, 2026-12-19). `setup-code-review-layers` 스킬이 계층 5를 설정할 때 묻습니다.
+
+**Release from trunk**
+
+1. PR을 trunk에 merge합니다.
+2. trunk의 커밋을 빌드해서 출시합니다. merge마다 자동으로 출시하거나, 사람이 확인한 뒤에 출시합니다.
+3. 버그는 trunk에서 고치고 다시 출시합니다.
+
+- 사람이 확인하는 방식의 예는 Vercel입니다. `Auto-assign Custom Production Domains`를 끄면 production 빌드가 만들어지고, 사람이 Promote할 때까지 도메인에 연결되지 않습니다. 이 빌드는 production 환경 변수를 씁니다. 그래서 확인하는 동안 운영 데이터에 닿을 수 있습니다. ([Vercel: Environments](https://vercel.com/docs/deployments/environments), 문서만 읽었고 실행하지 않았습니다)
+- 확인하는 동안 trunk에 들어온 커밋은 다음 빌드에 들어갑니다. 확인한 빌드를 그대로 출시하면 섞이지 않습니다.
+- 4절의 출시 브랜치, 6절의 `cp:` 라벨, 9절, 13절의 1, 2, 4, 5번을 쓰지 않습니다.
+
+**Branch for release**
+
+1. PR을 trunk에 merge합니다.
+2. 출시하기 며칠 전에 trunk에서 출시 브랜치를 자릅니다(4절). 확인은 이 브랜치에서 합니다.
+3. 버그는 trunk에서 고치고, 그 커밋을 출시 브랜치로 cherry-pick하는 PR을 엽니다(9절).
+4. 출시 브랜치에서 출시하고 태그를 붙입니다.
+
+- 확인하는 동안 trunk에 들어온 다른 변경이 출시에 섞이지 않습니다. 대신 수정마다 PR이 하나 더 생깁니다.
+- 출시 브랜치 보호와 cherry-pick PR은 13절의 1, 2번을 따릅니다.
+
+고를 때 볼 것: 출시 빈도(위의 표), 확인에 걸리는 시간, 확인하는 동안 다른 사람이 trunk에 merge하는지, 출시한 것을 바로 되돌리거나 고쳐서 다시 낼 수 있는지(스토어 앱은 심사를 거칩니다).
+
+고른 방법은 프로젝트의 `CLAUDE.md`에 아래 절로 남깁니다. 다음 세션이 다시 묻지 않게 하기 위해서입니다.
+
+```markdown
+## 출시
+
+- 출시 방법: <Release from trunk / Branch for release (`release/x.y`) / Branch for release (`release/x.y.z`)>
+```
+
+다른 방법:
+
 - trunk의 태그에서 출시하고, 출시 뒤에 버그가 생겼을 때만 그 태그에서 출시 브랜치를 자르는 방법도 있습니다(TBD 사이트: Tag instead of branch). 그때는 9절의 hotfix만 씁니다.
 - TBD 사이트는 Release from trunk 팀이 버전 번호 대신 커밋 번호나 날짜와 시간을 쓸 가능성이 높다고 씁니다.
 
 근거:
 - [TBD 사이트: Release from trunk](https://trunkbaseddevelopment.com/release-from-trunk/): "Teams with a very high release cadence do not need (and cannot use) release branches at all." / "Teams with one release a day (or less) might still make a branch, to cherry-pick the bug-fix to and release from" / "roll forward and fix the bug on the trunk"
 - [TBD 사이트: Branch for release](https://trunkbaseddevelopment.com/branch-for-release/)
+- 회사의 예: [Meta](https://engineering.fb.com/2017/08/31/web/rapid-release-at-massive-scale/)(2017)는 웹을 출시 브랜치에서 master 직접 배포로 바꿨습니다. [Shopify](https://shopify.engineering/software-release-culture-shopify)(2020)는 master에 merge한 것을 자동으로 배포합니다. 두 회사는 일부 트래픽에 먼저 배포하고 기능 플래그를 씁니다. [Google SRE 책](https://sre.google/sre-book/release-engineering/)은 "most major projects don't release directly from the mainline"이라고 쓰고, 테스트를 통과한 빌드를 모두 배포하는 팀도 있다고 씁니다.
 
 ## 4. 브랜치
 
@@ -427,10 +460,11 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 ## 13. 프로젝트가 정할 설정
 
-코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 예외는 3번의 merge 뒤 trunk CI이고, 플레이북의 템플릿이 넣습니다(플레이북 2.5). 아래는 출시 방식에 따라 달라지는 설정입니다. 대부분은 플레이북의 템플릿과 `setup-code-review-layers` 스킬이 넣지 않습니다. 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
+코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 예외는 3번의 merge 뒤 trunk CI이고, 플레이북의 템플릿이 넣습니다(플레이북 2.5). 아래는 출시 방식에 따라 달라지는 설정입니다. Branch for release를 고르면 `setup-code-review-layers` 스킬이 1번의 `RELEASE_BRANCHES`와 2번의 절을 넣습니다. 나머지는 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
 
 **1. 출시 브랜치와 태그 보호**
-- 플레이북의 deny 규칙은 Claude가 default branch로 push하는 것만 막습니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(D5-13)도 default branch만 막습니다. 출시 브랜치에 PR로만 넣으려면(4절, 9절) 프로젝트의 `.claude/settings.json`의 `permissions.deny`에 규칙을 더합니다. 아래는 `release/x.y` 형식의 예입니다. Claude Code 2.1.340에서 이 규칙이 `git push --tags`, `--follow-tags`, `origin release/1.5`, `origin +release/1.5`, `HEAD:release/1.5`를 막고 작업 브랜치의 push를 막지 않는 것을 확인했습니다(2026-12-10, 로컬 실행).
+- 정한 것(사용자 결정, 2026-12-19): 출시 브랜치는 pre-push hook의 `RELEASE_BRANCHES`로 보호합니다. ruleset을 쓸 수 있는 저장소는 ruleset도 함께 씁니다. 아래의 deny 규칙과 태그 보호는 프로젝트가 필요할 때 더합니다.
+- 플레이북의 deny 규칙은 Claude가 default branch로 push하는 것만 막습니다(플레이북 5절의 D5-12). 플레이북 5.6의 장치(D5-13)도 default branch만 막습니다. Claude의 push를 명령 단계에서 한 번 더 막으려면 프로젝트의 `.claude/settings.json`의 `permissions.deny`에 규칙을 더합니다(선택). 아래는 `release/x.y` 형식의 예입니다. Claude Code 2.1.340에서 이 규칙이 `git push --tags`, `--follow-tags`, `origin release/1.5`, `origin +release/1.5`, `HEAD:release/1.5`를 막고 작업 브랜치의 push를 막지 않는 것을 확인했습니다(2026-12-10, 로컬 실행).
 
   ```json
   "Bash(git push * release/*)",
@@ -443,12 +477,18 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
   ```
 
   태그 이름(예: `v1.5.0`)을 직접 쓰는 push는 형식이 프로젝트마다 다릅니다. 태그 형식에 맞는 규칙을 더합니다.
-- 사람의 push도 막으려면 pre-push hook(`.githooks/pre-push`)의 `RELEASE_BRANCHES`에 패턴을 넣습니다. 예: `RELEASE_BRANCHES='release/*'`. 이미 있는 출시 브랜치에 커밋을 더하거나 바꾸는 push를 막습니다. 브랜치를 새로 자르는 push와 지우는 push는 막지 않습니다(4절). 그래서 지운 뒤 같은 이름으로 다시 만드는 두 번의 push는 막지 못합니다. 이 hook은 실수를 막는 장치입니다. `scripts/push-guard-test.sh`가 이 경우를 확인합니다. `git push --no-verify`와 `core.hooksPath`를 설정하지 않은 clone은 막지 못합니다(플레이북 5.6). 스킬의 preflight는 출시 브랜치가 있는데 이 값이 비어 있으면 알립니다.
-- 다른 도구의 push와 `--no-verify`는 deny 규칙과 hook이 막지 못합니다. ruleset을 쓸 수 있는 저장소는 `refs/heads/release/*`와 태그에 ruleset을 둡니다. 플레이북의 ruleset JSON(`templates/reference/`)은 default branch만 대상입니다. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
+- pre-push hook(`.githooks/pre-push`)의 `RELEASE_BRANCHES`에 패턴을 넣습니다. 예: `RELEASE_BRANCHES='release/*'`. 사람과 Claude의 push를 모두 봅니다. 이미 있는 출시 브랜치에 커밋을 더하거나 바꾸는 push를 막습니다. 브랜치를 새로 자르는 push와 지우는 push는 막지 않습니다(4절). 그래서 지운 뒤 같은 이름으로 다시 만드는 두 번의 push는 막지 못합니다. 이 hook은 실수를 막는 장치입니다. `scripts/push-guard-test.sh`가 이 경우를 확인합니다. `git push --no-verify`와 `core.hooksPath`를 설정하지 않은 clone은 막지 못합니다(플레이북 5.6). 스킬의 preflight는 출시 브랜치가 있는데 이 값이 비어 있으면 알립니다.
+- 다른 도구의 push와 `--no-verify`는 deny 규칙과 hook이 막지 못합니다. ruleset을 쓸 수 있는 저장소는 `refs/heads/release/*`에 ruleset을 둡니다. 플레이북의 ruleset JSON(`templates/reference/`)은 default branch만 대상입니다. 출시 브랜치용은 `include`를 `refs/heads/release/*`로 바꾸고 `deletion` 규칙을 뺍니다. 출시가 끝난 브랜치를 지우기 때문입니다(4절). 이 ruleset은 실행하지 않았습니다. 새 출시 브랜치를 자르는 push가 막히지 않는지 먼저 확인하세요. GitHub Free의 비공개 저장소는 ruleset을 쓸 수 없습니다(플레이북 2.2).
 
-**2. cherry-pick PR을 Claude가 만들 때**
+**2. cherry-pick PR을 만드는 쪽**
 
-`pr-work` skill(`templates/skills/pr-work.md`)은 `gh pr create --base <base 브랜치>`로 PR을 엽니다. 출시 브랜치로 가는 PR은 프로젝트 `CLAUDE.md`의 "cherry-pick PR" 절을 따릅니다. 그 절이 없으면 "push 전 절차"가 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. Claude에게 맡기려면 프로젝트 `CLAUDE.md`에 아래 같은 절을 더합니다. 맡기지 않으면 사람이 9절의 명령으로 만듭니다.
+정한 것(사용자 결정, 2026-12-19): 세 단계를 나눕니다.
+
+1. 사람이 출시에 넣을 수정을 고릅니다. 고른 PR에 `cp:` 라벨을 붙입니다(6절). Claude에게 붙이라고 시켜도 됩니다.
+2. Claude가 `scripts/cherry-pick.sh pending`의 목록으로 cherry-pick PR을 만듭니다(9절).
+3. 사람이 `scripts/merge-pr.sh <번호>`로 merge합니다.
+
+`pr-work` skill(`templates/skills/pr-work.md`)은 `gh pr create --base <base 브랜치>`로 PR을 엽니다. 출시 브랜치로 가는 PR은 프로젝트 `CLAUDE.md`의 "cherry-pick PR" 절을 따릅니다. 그 절이 없으면 "push 전 절차"가 cherry-pick 브랜치에서 그대로 실행됩니다. `/simplify`와 4번의 수정이 출시 브랜치에만 있는 코드를 만듭니다(4절: trunk에서 cherry-pick한 커밋만). 리뷰와 PR 본문도 default branch와 비교해서, 출시 브랜치를 자른 뒤의 다른 cherry-pick까지 봅니다. 그래서 Branch for release를 고른 프로젝트는 `CLAUDE.md`에 아래 절을 넣습니다. 사람도 9절의 명령으로 만들 수 있습니다.
 
 두 프로젝트가 라벨 규칙을 각자 `pr-work` skill에 썼고, 두 곳 모두 조건이 느슨하다는 리뷰를 받았습니다(2026-12-18). 아래 절의 라벨 줄을 그대로 씁니다. 이 절을 넣은 프로젝트에서 리뷰가 두 가지를 더 지적했습니다. 이 절이 `CLAUDE.md`의 다른 규칙(브랜치를 default branch에서 만든다, push마다 push 전 절차를 한다)과 충돌한다는 것과, 출시 브랜치에서 자른 브랜치에는 `scripts/cherry-pick.sh`가 없거나 옛 파일이라는 것입니다. 아래 절의 첫 줄과 verify 줄이 그 지적을 반영합니다.
 
@@ -463,7 +503,8 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 - 통과하지 않으면(충돌을 풀었으면) push 전 절차를 실행하되 `/simplify`는 실행하지 않는다. 리뷰는 `/code-review medium origin/release/<x.y>..HEAD`로 실행하고, `/security-review` 프롬프트에 "비교 기준은 origin/release/<x.y> 다"를 더한다. 리뷰의 발견 사항은 고치지 않고 보고한다. 고칠 것은 trunk에서 고치고 다시 cherry-pick한다.
 - merge 확인은 `pr-work` skill대로 `<default branch>`의 `scripts/merge-gate.sh`에 `--cherry-pick`을 붙여 실행한다. 스크립트가 verify를 직접 실행한다.
 - 원격에 출시 브랜치(`release/*`)가 생긴 뒤부터 `cp: rc`와 `cp: live` 라벨을 쓴다. 그 전에는 붙이지 않고 묻지 않는다.
-- 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 어느 라벨인지 모르면 사용자에게 묻는다.
+- 라벨은 base가 `<default branch>`인 수정 PR에만 붙인다. `cp: rc`는 다음 정규 출시에, `cp: live`는 출시한 버전의 hotfix에 넣을 수정이다. cherry-pick PR에는 붙이지 않는다. 라벨을 지우지 않는다. 출시에 넣을지와 어느 라벨인지는 사용자가 정한다. 사용자가 말하지 않았으면 묻는다.
+- 사용자가 cherry-pick PR을 요청하면 `scripts/cherry-pick.sh pending origin/release/<x.y> <rc 또는 live>`의 목록에 있는 PR만 출력 순서대로 넣는다.
 - 출시 브랜치와 태그에 push하지 않는다.
 ```
 
@@ -509,7 +550,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | 항목 | 값 | 정한 쪽 |
 |---|---|---|
 | trunk에 넣는 방법 (2절) | 짧은 feature 브랜치 + PR | 플레이북 (계층 2–5가 PR에서 실행) |
-| 출시 방법 (3절) | `<Release from trunk / Branch for release>` | 미정 |
+| 출시 방법 (3절) | `<Release from trunk / Branch for release>`. 기본값 없음 | 프로젝트를 설정할 때 사용자가 정함 (사용자 결정, 2026-12-19) |
 | 출시 브랜치 이름 (4절) | `release/x.y`(hotfix는 같은 브랜치) 또는 `release/x.y.z`(hotfix는 출시 태그에서 자름). 두 형식을 모두 다룸 | 사용자 결정 |
 | merge 방식 (5절) | squash | 사용자 결정 |
 | GitHub 저장소의 PR 설정 (5절) | squash merge만 허용, 기본 메시지는 `Pull request title and commit details`. 출시 브랜치를 쓰면 필수 | 사용자 결정 |
@@ -523,8 +564,8 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 | hotfix의 베타·QA (8절) | 생략 | 사용자 결정 |
 | cherry-pick을 넣는 방법 (9절) | 출시 브랜치를 대상으로 한 PR. 변경이 같으면 AI 리뷰를 다시 요구하지 않음(13절 5번) | 사용자 결정 (2026-12-18) |
 | `main`이 깨졌을 때의 revert PR (10절) | AI 리뷰를 기다린다 | 사용자 결정 |
-| 출시 브랜치와 태그 보호 (13절) | `<deny 규칙 / pre-push hook의 RELEASE_BRANCHES / ruleset / 조합 / 안 함>` | 미정 |
-| cherry-pick PR을 만드는 쪽 (13절) | `<사람 / Claude>` | 미정 |
+| 출시 브랜치 보호 (13절, Branch for release일 때) | pre-push hook의 `RELEASE_BRANCHES`. ruleset을 쓸 수 있으면 ruleset도 함께 | 사용자 결정 (2026-12-19) |
+| cherry-pick PR을 만드는 쪽 (13절, Branch for release일 때) | 사람이 라벨로 고르고, Claude가 PR을 만들고, 사람이 merge | 사용자 결정 (2026-12-19) |
 | merge 뒤 trunk의 CI (13절) | 쓴다. 템플릿 `trunk-ci.yml`. 실패하면 issue를 열고 통과하면 닫음 | 사용자 결정 (2026-12-19) |
 
 ## 15. 확인하지 못한 것

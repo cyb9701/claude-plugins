@@ -215,7 +215,7 @@ gate는 `observe` 모드로 시작한다. 모드를 바꾸지 않는다(D1-24).
 
 **14번 (4.2).** `section.sh 4.2`와 `section.sh 4.1`의 "예외"를 읽는다. `install.sh security-review`를 실행한다. 내용은 바꾸지 않는다.
 
-**15번.** `install.sh merge-scripts`를 실행한다. 설정하지 않은 계층이 있으면 `scripts/merge-gate.sh`의 `REQUIRED_REVIEW`에서 그 줄을 지운다(5.4). Branch for release를 골랐으면 `trunk-based-rules.md` 5절의 squash 기본 메시지가 필수다. 지금 값을 읽고, 다르면 바꾸는 명령을 ① 승인 묶음에 쓴다. 승인을 받은 뒤에 실행한다. `cp: rc`, `cp: live` 라벨도 승인 뒤에 만든다.
+**15번.** `install.sh merge-scripts`를 실행한다. Branch for release를 골랐을 때만 `install.sh release-branch`도 실행한다(`scripts/cherry-pick.sh`와 그 테스트). 설정하지 않은 계층이 있으면 `scripts/merge-gate.sh`의 `REQUIRED_REVIEW`에서 그 줄을 지운다(5.4). Branch for release를 골랐으면 `trunk-based-rules.md` 5절의 squash 기본 메시지가 필수다. 지금 값을 읽고, 다르면 바꾸는 명령을 ① 승인 묶음에 쓴다. 승인을 받은 뒤에 실행한다. `cp: rc`, `cp: live` 라벨도 승인 뒤에 만든다.
 
 **16번 (5.4).** `section.sh 5.4`와 `section.sh 5.1`의 "`.github/risk-paths`의 형식"을 읽는다. `install.sh risk`를 실행한다. 저장소를 읽고 민감한 경로의 후보를 고른다. 기준은 5.1의 high의 뜻이다. 후보는 승인 묶음에 적고, 승인받은 경로만 `high`로 적는다(5.4의 3번).
 
@@ -368,7 +368,7 @@ preflight를 다시 실행하고 아래를 보고한다.
 | 쓰기 권한이 있는 사람이 두 명 이상이다 | 부록 B. 실행으로 확인하지 않았다고 알린다. |
 | Windows | 1.1의 예외 "Windows" |
 | merge 큐, 배포, 롤백 등 merge 뒤의 일을 요청받았다 | 6.6. 이 플레이북의 범위 밖이다. 예외로 merge 뒤 trunk의 CI는 `ci` 묶음의 `trunk-ci.yml`이 맡는다(`section.sh 2.5`). 브랜치, 배포, 출시, hotfix의 규칙은 `playbook/trunk-based-rules.md`에 템플릿으로 있다. 테스트하지 않은 문서라고 알린다. |
-| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR을 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방법은 프로젝트를 설정할 때 사용자가 정한다(준비 3번). Branch for release의 보호 방법과 cherry-pick PR을 만드는 쪽은 13절 1, 2번에 정해져 있다. 템플릿에 있는 것은 셋이다. `merge-scripts` 묶음의 `scripts/cherry-pick.sh`, `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. `RELEASE_BRANCHES`가 비어 있으면 `'release/*'`로, squash 기본 메시지가 다르면 5절의 값으로 바꾸자고 제안하고, 승인을 받은 뒤에 바꾼다. |
+| release 브랜치를 쓴다. release 브랜치와 태그를 보호하거나, cherry-pick PR을 요청받았다 | `playbook/trunk-based-rules.md`의 6절(라벨), 9절(cherry-pick), "프로젝트가 정할 설정" 절. 출시 방법은 프로젝트를 설정할 때 사용자가 정한다(준비 3번). Branch for release의 보호 방법과 cherry-pick PR을 만드는 쪽은 13절 1, 2번에 정해져 있다. 템플릿에 있는 것은 셋이다. `release-branch` 묶음의 `scripts/cherry-pick.sh`(없으면 `install.sh release-branch`로 넣는다), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정, `.githooks/pre-push`의 `RELEASE_BRANCHES`(빈 값이 기본)다. preflight가 출시 브랜치를 찾으면 `RELEASE_BRANCHES`와 squash 기본 메시지를 출력한다. `RELEASE_BRANCHES`가 비어 있으면 `'release/*'`로, squash 기본 메시지가 다르면 5절의 값으로 바꾸자고 제안하고, 승인을 받은 뒤에 바꾼다. |
 | Git Flow다(`develop` 같은 통합 브랜치가 있다) | 위 "준비"의 3번. `playbook/trunk-based-rules.md`의 "Git Flow에서 옮길 때" 절. |
 
 ## 이미 설정된 저장소

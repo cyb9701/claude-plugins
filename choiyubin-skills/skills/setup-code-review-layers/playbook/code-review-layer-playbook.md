@@ -1358,7 +1358,8 @@ GitHub는 이 조건에서 check가 실패한 PR의 merge를 막지 않습니다
 
 | 템플릿 | 프로젝트에 둘 곳 | 쓰는 조건 |
 |---|---|---|
-| [templates/scripts/merge-pr.sh](templates/scripts/merge-pr.sh), [templates/scripts/merge-gate.sh](templates/scripts/merge-gate.sh), [templates/scripts/cherry-pick.sh](templates/scripts/cherry-pick.sh), [templates/scripts/cherry-pick-test.sh](templates/scripts/cherry-pick-test.sh) | `scripts/merge-pr.sh`, `scripts/merge-gate.sh`, `scripts/cherry-pick.sh`, `scripts/cherry-pick-test.sh` | 비공개 + GitHub Free. 네 파일을 함께 복사합니다. 계층 3–5를 설정하지 않았으면 `merge-gate.sh`의 `REQUIRED_REVIEW`를 비웁니다. `cherry-pick.sh`는 출시 브랜치가 있을 때만 씁니다([trunk-based-rules.md](trunk-based-rules.md) 9절). |
+| [templates/scripts/merge-pr.sh](templates/scripts/merge-pr.sh), [templates/scripts/merge-gate.sh](templates/scripts/merge-gate.sh) | `scripts/merge-pr.sh`, `scripts/merge-gate.sh` | 비공개 + GitHub Free. 두 파일을 함께 복사합니다. 계층 3–5를 설정하지 않았으면 `merge-gate.sh`의 `REQUIRED_REVIEW`를 비웁니다. |
+| [templates/scripts/cherry-pick.sh](templates/scripts/cherry-pick.sh), [templates/scripts/cherry-pick-test.sh](templates/scripts/cherry-pick-test.sh) | `scripts/cherry-pick.sh`, `scripts/cherry-pick-test.sh` | 출시 브랜치를 쓰는 프로젝트만([trunk-based-rules.md](trunk-based-rules.md) 3절, 9절). 두 파일을 함께 복사합니다. |
 | [templates/reference/ruleset-required-ci.json](templates/reference/ruleset-required-ci.json) | 복사하지 않습니다. API에 한 번 보냅니다. | ruleset을 쓸 수 있는 저장소 |
 | [templates/reference/ruleset-required-all.json](templates/reference/ruleset-required-all.json) | 복사하지 않습니다. API에 한 번 보냅니다. | ruleset을 쓸 수 있는 저장소에서 계층 2–5를 모두 강제할 때([5.6](#56-merge를-실제로-막을-수-있는-조건)) |
 

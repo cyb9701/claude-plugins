@@ -70,7 +70,7 @@ PR 본문은 이 대화를 모르는 새 서브에이전트가 쓴다. 코드를
 - 리뷰 스레드를 닫아도 `merge:*` 라벨은 바뀌지 않는다. GitHub Actions에는 스레드를 닫을 때 시작하는 이벤트가 없다. 그래서 스레드를 닫은 뒤에는 Merge Gate workflow를 실행해서 라벨을 맞춘다. 사용자가 merge 명령을 받기 전에 라벨이 `merge:ready`여야 한다.
   - 라벨 맞추기: `gh workflow run merge-gate.yml -f pr=<번호>`를 실행한다. 출력은 실행의 URL이다. URL의 마지막 숫자가 실행 번호다. `gh run watch <실행 번호> --exit-status`로 실행이 끝나기를 기다린다. 그다음 `gh pr view <번호> --json labels --jq '[.labels[].name] | join(",")'`의 출력에 `merge:ready`가 있는지 확인한다.
   - 열린 스레드 가운데 마지막 것을 직접 닫았으면 바로 "라벨 맞추기"를 한다. cherry-pick PR이면 하지 않는다(아래). 라벨과 `scripts/merge-gate.sh <번호>`의 결과를 보고한다.
-  - cherry-pick PR(base가 default branch가 아닌 PR)에서는 이 절의 `scripts/merge-gate.sh <번호>`를 default branch의 파일로 실행하고 `--cherry-pick`을 붙인다. 작업 폴더의 파일은 출시 브랜치의 옛 파일이거나 없을 수 있기 때문이다.
+  - 프로젝트 `CLAUDE.md`에 "cherry-pick PR" 절이 있을 때만 cherry-pick PR(base가 출시 브랜치인 PR)을 다르게 다룬다. 절이 없으면 아래 방법과 `--cherry-pick`을 쓰지 않는다. cherry-pick PR에서는 이 절의 `scripts/merge-gate.sh <번호>`를 default branch의 파일로 실행하고 `--cherry-pick`을 붙인다. 작업 폴더의 파일은 출시 브랜치의 옛 파일이거나 없을 수 있기 때문이다.
     1. 아래 명령을 한 번의 Bash 호출로 실행한다. `refs/heads/`를 붙인다. 원격에 이름이 같은 태그가 있으면 짧은 이름은 태그를 가져온다.
        `git fetch -q origin refs/heads/<default branch> && sha=$(git rev-parse FETCH_HEAD) && git show "$sha:scripts/merge-gate.sh" > <임시 폴더>/merge-gate.sh`
     2. `FETCH_HEAD`를 바로 commit으로 바꿔 쓴다. 편집기나 다른 도구가 그 사이에 fetch하면 `FETCH_HEAD`가 다른 브랜치를 가리킨다. `origin/<default branch>`를 쓰지 않는다. `--single-branch` clone이면 옛 파일을 읽는다. `scripts/merge-pr.sh`도 같은 방법을 쓴다.

@@ -302,7 +302,20 @@ echo "[11] .github/pull_request_template.md: $(cmp_tpl .github/pull_request_temp
 echo "[12] PR 을 여는 절차의 실행: 파일로 알 수 없습니다. PR 의 본문으로 확인합니다(2.4 의 설정 절차)."
 echo "[13] .github/workflows/claude-code-review.yml: $(cmp_tpl .github/workflows/claude-code-review.yml) ($(on_remote .github/workflows/claude-code-review.yml))"
 echo "[14] .github/workflows/claude-security-review.yml: $(cmp_tpl .github/workflows/claude-security-review.yml) ($(on_remote .github/workflows/claude-security-review.yml))"
-echo "[15] scripts/merge-pr.sh: $(cmp_tpl scripts/merge-pr.sh)$(exec_bit scripts/merge-pr.sh) | scripts/merge-gate.sh: $(cmp_tpl scripts/merge-gate.sh)$(exec_bit scripts/merge-gate.sh) ($(on_remote scripts/merge-gate.sh)) | scripts/cherry-pick.sh: $(cmp_tpl scripts/cherry-pick.sh)$(exec_bit scripts/cherry-pick.sh) ($(on_remote scripts/cherry-pick.sh)) | scripts/cherry-pick-test.sh: $(cmp_tpl scripts/cherry-pick-test.sh)"
+echo "[15] scripts/merge-pr.sh: $(cmp_tpl scripts/merge-pr.sh)$(exec_bit scripts/merge-pr.sh) | scripts/merge-gate.sh: $(cmp_tpl scripts/merge-gate.sh)$(exec_bit scripts/merge-gate.sh) ($(on_remote scripts/merge-gate.sh))"
+# 출시 브랜치를 쓰는 프로젝트만 넣는 파일이다. 쓰지 않는 프로젝트에 "없음"이라고만 알리면 빠뜨린 파일로 읽힌다.
+# 출시 방법은 프로젝트의 CLAUDE.md 의 "출시 방법:" 줄에 있다(trunk-based-rules.md 3절).
+RM=$(sed -n 's/^.*출시 방법: *//p' CLAUDE.md 2>/dev/null | head -n 1)
+CP="scripts/cherry-pick.sh: $(cmp_tpl scripts/cherry-pick.sh)$(exec_bit scripts/cherry-pick.sh) ($(on_remote scripts/cherry-pick.sh)) | scripts/cherry-pick-test.sh: $(cmp_tpl scripts/cherry-pick-test.sh)"
+case "$RM" in
+  "Release from trunk"*)
+    if [ -e scripts/cherry-pick.sh ] || [ -e scripts/cherry-pick-test.sh ]; then
+      echo "[15] 출시 브랜치용: $CP  → 출시 방법이 Release from trunk 입니다. 쓰지 않는 파일입니다. 지울지 사용자에게 물으세요."
+    else
+      echo "[15] 출시 브랜치용: 넣지 않음 (출시 방법: Release from trunk)"
+    fi ;;
+  *) echo "[15] 출시 브랜치용(Branch for release 를 고른 프로젝트만): $CP" ;;
+esac
 if [ -f .github/risk-paths ]; then
   R="$(cmp_tpl .github/risk-paths), high $(grep -c '^high ' .github/risk-paths)줄, medium $(grep -c '^medium ' .github/risk-paths)줄 ($(on_remote .github/risk-paths))"
 else

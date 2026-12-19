@@ -83,7 +83,7 @@ TBD 사이트는 출시 빈도로 두 방법을 나눕니다.
 
 - 사람이 확인하는 방식의 예는 Vercel입니다. `Auto-assign Custom Production Domains`를 끄면 production 빌드가 만들어지고, 사람이 Promote할 때까지 도메인에 연결되지 않습니다. 이 빌드는 production 환경 변수를 씁니다. 그래서 확인하는 동안 운영 데이터에 닿을 수 있습니다. ([Vercel: Environments](https://vercel.com/docs/deployments/environments), 문서만 읽었고 실행하지 않았습니다)
 - 확인하는 동안 trunk에 들어온 커밋은 다음 빌드에 들어갑니다. 확인한 빌드를 그대로 출시하면 섞이지 않습니다.
-- 4절의 출시 브랜치, 6절의 `cp:` 라벨, 9절, 13절의 1, 2, 4, 5번을 쓰지 않습니다.
+- 4절의 출시 브랜치, 6절의 `cp:` 라벨, 9절, 13절의 1, 2, 4, 5번을 쓰지 않습니다. `scripts/cherry-pick.sh`와 그 테스트(`release-branch` 묶음)도 넣지 않고, pre-push hook의 `RELEASE_BRANCHES`는 빈 값으로 둡니다.
 
 **Branch for release**
 
@@ -460,7 +460,7 @@ GitHub에서는 실행하지 않았습니다. 3–5번과 7번의 git 명령은 
 
 ## 13. 프로젝트가 정할 설정
 
-코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 예외는 3번의 merge 뒤 trunk CI이고, 플레이북의 템플릿이 넣습니다(플레이북 2.5). 아래는 출시 방식에 따라 달라지는 설정입니다. Branch for release를 고르면 `setup-code-review-layers` 스킬이 1번의 `RELEASE_BRANCHES`와 2번의 절을 넣습니다. 나머지는 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
+코드 리뷰 계층 플레이북은 trunk로 가는 PR을 merge하기 전까지를 다룹니다(플레이북 머리말, 6.6). 예외는 3번의 merge 뒤 trunk CI이고, 플레이북의 템플릿이 넣습니다(플레이북 2.5). 아래는 출시 방식에 따라 달라지는 설정입니다. Branch for release를 고르면 `setup-code-review-layers` 스킬이 1번의 `RELEASE_BRANCHES`와 2번의 절을 넣습니다. 나머지는 프로젝트가 정해서 넣습니다. 템플릿에는 출시 브랜치가 있을 때만 쓰는 장치가 셋 있습니다. `scripts/cherry-pick.sh`(9절, `release-branch` 묶음), `scripts/merge-gate.sh --cherry-pick`의 cherry-pick 판정(5번), pre-push hook의 `RELEASE_BRANCHES`(1번)입니다. 3절에서 Release from trunk를 고르면 1, 2, 4, 5번은 필요 없습니다.
 
 **1. 출시 브랜치와 태그 보호**
 - 정한 것(사용자 결정, 2026-12-19): 출시 브랜치는 pre-push hook의 `RELEASE_BRANCHES`로 보호합니다. ruleset을 쓸 수 있는 저장소는 ruleset도 함께 씁니다. 아래의 deny 규칙과 태그 보호는 프로젝트가 필요할 때 더합니다.

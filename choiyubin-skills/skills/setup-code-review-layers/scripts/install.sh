@@ -13,6 +13,7 @@
 # 묶음 (괄호는 6.4 의 번호):
 #   contract-test (2)   hooks (4)   procedures (5)   review-md (8)   commit-gate (9)   push-guard (9, D5-13)   ci (10)   pr-template (11)
 #   code-review (13)    security-review (14)        merge-scripts (15)          risk (16)
+#   release-branch (15, 출시 브랜치를 쓰는 프로젝트만)
 #
 # 이 스크립트가 복사하지 않는 것:
 #   .claude/settings.json   merge-settings.sh 가 합친다 (3).
@@ -44,15 +45,17 @@ files_of() {
     pr-template) echo ".github/pull_request_template.md" ;;
     code-review) echo ".github/workflows/claude-code-review.yml" ;;
     security-review) echo ".github/workflows/claude-security-review.yml" ;;
-    merge-scripts) echo "scripts/merge-pr.sh scripts/merge-gate.sh scripts/cherry-pick.sh scripts/cherry-pick-test.sh" ;;
+    merge-scripts) echo "scripts/merge-pr.sh scripts/merge-gate.sh" ;;
+    # trunk 에서 바로 출시하는 프로젝트에 넣으면 쓰지 않는 절차가 남는다. 그래서 merge-scripts 와 나눈다(trunk-based-rules.md 3절).
+    release-branch) echo "scripts/cherry-pick.sh scripts/cherry-pick-test.sh" ;;
     risk) echo ".github/risk-paths .github/workflows/merge-gate.yml" ;;
     *) return 1 ;;
   esac
 }
-GROUPS_ALL="contract-test hooks procedures review-md commit-gate push-guard ci pr-template code-review security-review merge-scripts risk"
+GROUPS_ALL="contract-test hooks procedures review-md commit-gate push-guard ci pr-template code-review security-review merge-scripts release-branch risk"
 
 usage() {
-  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 

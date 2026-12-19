@@ -38,7 +38,7 @@
 
 - PR을 merge하지 않는다. `scripts/merge-pr.sh`, `gh pr merge`, `gh api`의 merge 호출을 실행하지 않는다. 사용자가 merge를 요청해도 실행하지 않는다. `pr-work` skill의 "merge 요청을 받았을 때"의 순서대로 확인한 뒤에, 터미널에서 `scripts/merge-pr.sh <번호>`를 실행하라고 안내한다. merge는 사용자의 승인이다. 에이전트의 승인은 사람의 승인을 대신하지 않는다.
 - `risk:*`와 `merge:*` 라벨을 붙이거나 떼지 않는다. `scripts/merge-gate.sh <번호> --label`도 실행하지 않는다. `--label`은 라벨을 직접 바꾼다.
-- merge할 수 있는지는 `scripts/merge-gate.sh <번호>`로 확인한다. PR의 base가 default branch가 아니면 `pr-work` skill의 방법으로 default branch의 파일을 실행하고 `--cherry-pick`을 붙인다. 출력이 `result: ready`가 아니면 merge할 수 있다고 보고하지 않는다. 막은 이유를 그대로 보고한다.
+- merge할 수 있는지는 `scripts/merge-gate.sh <번호>`로 확인한다. 출력이 `result: ready`가 아니면 merge할 수 있다고 보고하지 않는다. 막은 이유를 그대로 보고한다.
 - 고치지 않는 리뷰 지적의 스레드는 사용자가 승인한 뒤에만 닫는다.
 
 ## 리뷰 규칙

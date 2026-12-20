@@ -1,0 +1,17 @@
+{
+  "skill_name": "spec-handoff",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/choiyubin-skills:spec-handoff 할 일에 태그를 붙이고 싶어. 하나의 할 일에 태그 여러 개, 목록 조회할 때 태그로 거를 수 있어야 해. 구현은 다른 세션에서 pstack 으로 할 거야.",
+      "expected_output": "specs/<YYYY-MM-DD>-<이름>/spec.md 하나. 요청 원문이 그대로 있고, 태그 정규화·개수 제한·필터 방식 같은 제품 결정이 D 항목으로, 실제로 있는 npm test 를 쓰는 실행 가능한 성공 기준이 S 항목으로 있다. 구현 세부(파일 구조 등)는 '구현에 맡기는 것'에 있다. 인계 프롬프트가 요구사항을 다시 쓰지 않는다.",
+      "files": ["fixture-todo-api/"]
+    },
+    {
+      "id": 2,
+      "prompt": "/choiyubin-skills:spec-handoff data/todos.json 파일 저장소를 SQLite 로 옮기자. 기존 데이터는 그대로 살아 있어야 하고 API 동작은 바뀌면 안 돼.",
+      "expected_output": "마이그레이션 섹션(현재 동작 고정, 롤백, 데이터 검증)이 채워진 spec.md. API 동작 불변이 기존 동작을 잡는 테스트로 검증되고, 데이터 보존이 건수·내용 비교로 검증된다.",
+      "files": ["fixture-todo-api/"]
+    }
+  ]
+}

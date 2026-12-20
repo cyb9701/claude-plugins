@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-orange)](https://github.com/anthropics/claude-code)
 
-> 제가 Claude Code 작업에 쓰려고 직접 만든 스킬 모음입니다. 프롬프트 정제, 스킬 탐색, git 워크트리 정리, 구현 후 검사, 코드 리뷰 계층 설정과 유지보수를 담았습니다.
+> 제가 Claude Code 작업에 쓰려고 직접 만든 스킬 모음입니다. 프롬프트 정제, spec 작성, 스킬 탐색, git 워크트리 정리, 구현 후 검사, 코드 리뷰 계층 설정과 유지보수를 담았습니다.
 > **공식 Anthropic 제품이 아닌 개인 프로젝트입니다.**
 
 ## 스킬 목록
@@ -13,13 +13,14 @@
 | 스킬            | 호출 형식                                                    | 용도                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prompt-refine` | `/choiyubin-skills:prompt-refine <텍스트>`                   | 초안 프롬프트를 에이전트가 한 번에 끝낼 수 있는 프롬프트로 바꿉니다. 의도와 용어는 그대로 두고, 빠진 목표·대상·완료 기준·검증 방법·범위를 프로젝트를 읽거나 질문해서 채웁니다. |
+| `spec-handoff`  | `/choiyubin-skills:spec-handoff <요구사항 또는 파일 경로>`           | 기획이나 요구사항을, 다른 세션의 구현 에이전트가 문서만 읽고 구현할 수 있는 spec 으로 만듭니다. 요청을 정리하고, 결정할 부분을 `grilling`·`domain-modeling` 으로 정한 뒤, 요구사항·결정·실행 가능한 성공 기준을 `specs/<날짜>-<이름>/spec.md` 에 씁니다. 새 서브에이전트가 검토하고, 특정 에이전트를 부르지 않는 인계 프롬프트를 출력해, 구현 에이전트가 구현 방식을 스스로 정하게 합니다. |
 | `skill-tree`    | `/choiyubin-skills:skill-tree [<lang>] [<query>]`            | 활성 플러그인·user·project 영역의 모든 스킬을 마크다운 표로 출력합니다. 키워드 필터와 ISO 언어 코드 기반 description 번역을 지원합니다.                                         |
 | `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <저장소 경로>] [dry-run] [no-fetch]` | 끝난 작업의 git 워크트리와 브랜치(로컬·원격)를 찾아 표로 보여 주고, 사용자가 고른 것만 지웁니다. CLI, paseo, orca, Claude 데스크톱에서 만든 워크트리를 모두 다룹니다.            |
 | `impl-check`    | `/choiyubin-skills:impl-check [문서 경로…] [범위] [요구사항]` | 구현을 마친 변경을 simplify → code-review(문서를 주면 요구사항 대조) → lint·typecheck·test → 실행 검증 순서로 검사하고 고칩니다. 검사는 별도 서브에이전트가 합니다.             |
 | `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [범위나 요청]` | 코드 리뷰 계층 플레이북의 계층 1–5(PR 전 검증, 필수 CI·merge 뒤 trunk CI·PR 템플릿, PR마다 AI 리뷰, 보안 리뷰, 위험 등급·사람 승인)를 지금 프로젝트에 설정합니다. 이어서 설정하거나 상태만 점검할 수도 있습니다. |
 | `maintain-code-review-layers` | `/choiyubin-skills:maintain-code-review-layers [대상이나 요청]` | 설정 뒤에 프로젝트가 바뀌어 낡은 계층 파일(`scripts/check.sh`, `verify` skill, `REVIEW.md`의 경로, `.github/risk-paths`, risk prompt의 등급 예시, setup action과 CI 러너)을 찾습니다. 프로젝트의 `review-rules` 절차로 리뷰 규칙 후보도 모읍니다. 사용자가 고른 항목만 고쳐서 PR로 넣습니다. 플러그인의 템플릿이 새 판이면, setup 스킬의 템플릿 갱신 절차로 템플릿 파일도 별도 PR로 바꿉니다. 점검만 할 수도 있습니다. |
 
-여섯 스킬 모두 `disable-model-invocation: true` 라서 슬래시 명령으로만 부릅니다. 자연어 요청으로는 실행되지 않습니다.
+일곱 스킬 모두 `disable-model-invocation: true` 라서 슬래시 명령으로만 부릅니다. 자연어 요청으로는 실행되지 않습니다.
 
 ## 설치
 
@@ -47,6 +48,7 @@ claude --plugin-dir ./claude-plugins/choiyubin-skills
 | 스킬            | 필요한 것                                                                                                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prompt-refine` | 없음. 프로젝트를 읽기·검색만 하고 `AskUserQuestion` 으로 묻습니다. 파일을 고치거나 명령을 실행하지 않습니다.                                                |
+| `spec-handoff`  | `grilling`·`domain-modeling` 을 위한 `mattpocock-skills` 플러그인. 없으면 `grilling` 방식의 인터뷰를 스킬이 직접 합니다. 이미 있는 `GLOSSARY.md` 는 읽기만 하고, 용어집과 ADR 은 새로 만들지 않습니다. `specs/` 아래와, `domain-modeling` 을 부를 때 `GLOSSARY.md`·`docs/adr/` 에만 씁니다. 커밋하지 않습니다. |
 | `skill-tree`    | `python3` (표준 라이브러리만 씀)                                                                                                                           |
 | `git-tidy`      | `python3`, `git`. `gh`, `paseo`, `orca`, `lsof` 가 있으면 판정에 씁니다. 응답하지 않는 도구의 워크트리는 '건드리지 않음'으로 둡니다.                        |
 | `impl-check`    | `git`. 실행 검증은 대상에 따라 웹이면 ego-browser, 모바일이면 `adb`·`xcrun simctl` 을 씁니다. 러너 에이전트 `choiyubin-skills:impl-check-runner` 가 함께 설치됩니다. |
@@ -66,6 +68,9 @@ claude --plugin-dir ./claude-plugins/choiyubin-skills
 ```shell
 # 프롬프트 정제
 /choiyubin-skills:prompt-refine 이 프롬프트 다듬어줘: "코드 리뷰 부탁해"
+
+# 구현 에이전트에 넘길 spec 작성
+/choiyubin-skills:spec-handoff docs/feature-request.md
 
 # 활성 스킬 목록 (키워드 필터, 설명 번역)
 /choiyubin-skills:skill-tree
@@ -132,9 +137,13 @@ choiyubin-skills/
     │   ├── evals/
     │   ├── playbook/          # 플레이북 원문, 테스트 기록, 프로젝트에 복사할 templates/
     │   └── scripts/           # section.sh, preflight.sh, install.sh 등
-    └── skill-tree/
+    ├── skill-tree/
+    │   ├── SKILL.md
+    │   └── list-skills.py
+    └── spec-handoff/
         ├── SKILL.md
-        └── list-skills.py
+        ├── evals/
+        └── references/        # spec-template.md
 ```
 
 ## 라이선스

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-orange)](https://github.com/anthropics/claude-code)
 
-> Skills I build for my own Claude Code workflow: prompt refinement, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup and maintenance.
+> Skills I build for my own Claude Code workflow: prompt refinement, spec writing, skill discovery, git worktree cleanup, post-implementation checks, and code review layer setup and maintenance.
 > **This is a personal project, not an official Anthropic product.**
 
 ## Skills
@@ -13,13 +13,14 @@
 | Skill           | Invocation                                                               | Purpose                                                                                                                                                                                     |
 | --------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prompt-refine` | `/choiyubin-skills:prompt-refine <text>`                                 | Turns a draft prompt into one an agent can finish in one pass: keeps the intent and terms, fills in missing goal, target, done criteria, verification and scope by reading the project or asking you. |
+| `spec-handoff`  | `/choiyubin-skills:spec-handoff <requirements or file path>`                     | Turns a plan or requirements into a spec an implementation agent in another session can build from alone: organizes the request, settles open decisions with `grilling` and `domain-modeling`, writes requirements, decisions, and runnable success criteria to `specs/<date>-<name>/spec.md`, has a fresh subagent review it, and prints a hand-off prompt that names no particular agent, so the implementing agent picks its own approach. |
 | `skill-tree`    | `/choiyubin-skills:skill-tree [<lang>] [<query>]`                        | Prints a Markdown table of all active plugin, user, and project skills. Supports keyword filtering and ISO language description translation.                                               |
 | `git-tidy`      | `/choiyubin-skills:git-tidy [all \| <repo path>] [dry-run] [no-fetch]`   | Finds git worktrees and branches (local and remote) of finished work, shows them in a table, and deletes only the ones you pick. Handles worktrees made by the CLI, paseo, orca, and Claude desktop. |
 | `impl-check`    | `/choiyubin-skills:impl-check [doc paths…] [scope] [requirements]`       | Checks and fixes a finished change in order: simplify → code-review (plus a requirements check when you pass docs) → lint·typecheck·test → runtime verification. A separate subagent runs the checks. |
 | `setup-code-review-layers` | `/choiyubin-skills:setup-code-review-layers [scope or request]` | Sets up layers 1–5 of the code review layer playbook in the current project: pre-PR checks, required CI (plus a post-merge trunk CI that opens an issue on failure) and PR template, AI review on every PR, security review, and risk tiers with human approval. It can resume a partial setup or only check the current state. |
 | `maintain-code-review-layers` | `/choiyubin-skills:maintain-code-review-layers [target or request]` | Keeps those layers in step with the project after setup: finds the files setup wrote from the project (`scripts/check.sh`, the `verify` skill, `REVIEW.md` paths, `.github/risk-paths`, the risk prompt examples, the setup action and CI runner) that went stale as packages, run commands, folders, or tool versions changed, collects review rule candidates through the project's `review-rules` procedure, and fixes only the items you pick in a PR. When the plugin ships newer templates, it also updates the template-copied files in a separate PR, following the setup skill's template update procedure. It can also only report. |
 
-All six skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
+All seven skills set `disable-model-invocation: true`, so they run only from their slash command. A natural-language request does not start them.
 
 ## Installation
 
@@ -47,6 +48,7 @@ Run `/reload-plugins` to apply changes without restarting.
 | Skill           | Needs                                                                                                                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prompt-refine` | Nothing. It only reads and searches the project and asks with `AskUserQuestion`. It never edits files or runs commands.                                                |
+| `spec-handoff`  | The `mattpocock-skills` plugin for `grilling` and `domain-modeling`. Without it, the skill runs the `grilling` interview itself, reads an existing `GLOSSARY.md` without changing it, and creates no glossary or ADRs. It writes only under `specs/`, plus `GLOSSARY.md` and `docs/adr/` when `domain-modeling` runs. It never commits. |
 | `skill-tree`    | `python3` (standard library only)                                                                                                                                      |
 | `git-tidy`      | `python3`, `git`. It uses `gh`, `paseo`, `orca`, and `lsof` when present. Worktrees of a tool that does not answer are marked "leave alone".                            |
 | `impl-check`    | `git`. Runtime verification uses ego-browser for web targets and `adb` / `xcrun simctl` for mobile targets. The runner agent `choiyubin-skills:impl-check-runner` ships with the plugin. |
@@ -66,6 +68,9 @@ The other skills follow Claude Code's standard permission flow.
 ```shell
 # Refine a prompt
 /choiyubin-skills:prompt-refine Rewrite this: "please review my code"
+
+# Write a spec to hand to an implementation agent
+/choiyubin-skills:spec-handoff docs/feature-request.md
 
 # List active skills (keyword filter, translated descriptions)
 /choiyubin-skills:skill-tree
@@ -132,9 +137,13 @@ choiyubin-skills/
     │   ├── evals/
     │   ├── playbook/          # playbook, test records, and templates/ copied into the project
     │   └── scripts/           # section.sh, preflight.sh, install.sh, ...
-    └── skill-tree/
+    ├── skill-tree/
+    │   ├── SKILL.md
+    │   └── list-skills.py
+    └── spec-handoff/
         ├── SKILL.md
-        └── list-skills.py
+        ├── evals/
+        └── references/        # spec-template.md
 ```
 
 ## License
